@@ -41,6 +41,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
 import net.neoforged.neoforge.fluids.BaseFlowingFluid;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -332,6 +333,8 @@ public class AddonBlocks {
         .initialProperties(() -> Blocks.TNT)
         .properties(properties -> properties
             .noOcclusion()
+            // 多部件方块被活塞推走任何一件都会让整块结构判成不完整而直接崩掉，故彻底禁止推动
+            .pushReaction(PushReaction.BLOCK)
             .isViewBlocking((state, level, pos) -> false))
         .blockstate((ctx, provider) -> provider.getVariantBuilder(ctx.getEntry()).forAllStates(state ->
             ConfiguredModel.builder()
@@ -352,6 +355,8 @@ public class AddonBlocks {
         .properties(properties -> properties
             .sound(SoundType.WOOL)
             .noOcclusion()
+            // 多部件方块被活塞推走任何一件都会让整块结构判成不完整而直接崩掉，故彻底禁止推动
+            .pushReaction(PushReaction.BLOCK)
             .isViewBlocking((state, level, pos) -> false))
         .blockstate((ctx, provider) -> provider.getVariantBuilder(ctx.getEntry()).forAllStates(state ->
             ConfiguredModel.builder()

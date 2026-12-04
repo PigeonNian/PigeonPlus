@@ -1,0 +1,267 @@
+{
+  "type": "anvilcraft:multiblock_conversion",
+  "inputPattern": {
+    "grid": [
+      [
+        "0A0",
+        "A0A",
+        "0A0"
+      ],
+      [
+        "A0A",
+        "0A0",
+        "A0A"
+      ],
+      [
+        "0A0",
+        "A0A",
+        "0A0"
+      ]
+    ],
+    "mapping": {
+      "0": {
+        "blocks": "anvilcraft:gunpowder_block"
+      },
+      "A": {
+        "blocks": "minecraft:smooth_sandstone"
+      }
+    }
+  },
+  "outputPattern": {
+    "grid": [
+      [
+        "0AB",
+        "CDE",
+        "FGH"
+      ],
+      [
+        "IJK",
+        "LMN",
+        "OPQ"
+      ],
+      [
+        "RST",
+        "UVW",
+        "XYZ"
+      ]
+    ],
+    "mapping": {
+      "0": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_wn"
+          }
+        ]
+      },
+      "A": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_n"
+          }
+        ]
+      },
+      "B": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_en"
+          }
+        ]
+      },
+      "C": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_w"
+          }
+        ]
+      },
+      "D": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_center"
+          }
+        ]
+      },
+      "E": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_e"
+          }
+        ]
+      },
+      "F": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_ws"
+          }
+        ]
+      },
+      "G": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_s"
+          }
+        ]
+      },
+      "H": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "bottom_es"
+          }
+        ]
+      },
+      "I": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_wn"
+          }
+        ]
+      },
+      "J": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_n"
+          }
+        ]
+      },
+      "K": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_en"
+          }
+        ]
+      },
+      "L": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_w"
+          }
+        ]
+      },
+      "M": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_center"
+          }
+        ]
+      },
+      "N": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_e"
+          }
+        ]
+      },
+      "O": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_ws"
+          }
+        ]
+      },
+      "P": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_s"
+          }
+        ]
+      },
+      "Q": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "mid_es"
+          }
+        ]
+      },
+      "R": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_wn"
+          }
+        ]
+      },
+      "S": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_n"
+          }
+        ]
+      },
+      "T": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_en"
+          }
+        ]
+      },
+      "U": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_w"
+          }
+        ]
+      },
+      "V": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_center"
+          }
+        ]
+      },
+      "W": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_e"
+          }
+        ]
+      },
+      "X": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_ws"
+          }
+        ]
+      },
+      "Y": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_s"
+          }
+        ]
+      },
+      "Z": {
+        "blocks": "anvilcraft_pigeon_plus:large_tnt",
+        "properties": [
+          {
+            "part": "top_es"
+          }
+        ]
+      }
+    }
+  }
+}

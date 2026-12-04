@@ -1,11 +1,14 @@
 package dev.anvilcraft.pigeonplus.entity;
 
 import dev.anvilcraft.lib.v2.explosion.AnvilLibExplosion;
+import dev.dubhe.anvilcraft.init.item.ModItemTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -124,6 +127,10 @@ public final class LargeTntExplosion {
             if (state.isAir()) {
                 return;
             }
+            // 爆炸免疫方块（超限合金、余烬金属等）一律保持原样：既不炸掉也不熔融。
+            if (isExplosionProof(state)) {
+                return;
+            }
             double distance = Math.sqrt(pos.distToCenterSqr(this.centerX, this.centerY, this.centerZ));
             if (distance <= LargeTntEntity.BLAST_RADIUS) {
                 this.destroy(pos, state);
@@ -173,6 +180,11 @@ public final class LargeTntExplosion {
             this.level.setBlock(pos, melted.defaultBlockState(), Block.UPDATE_ALL, 512);
             this.level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(this.source, state));
         }
+    }
+
+    private static boolean isExplosionProof(BlockState state) {
+        Item item = state.getBlock().asItem();
+        return item != Items.AIR && item.builtInRegistryHolder().is(ModItemTags.EXPLOSION_PROOF);
     }
 
     private static boolean isExposed(ServerLevel level, BlockPos pos) {
