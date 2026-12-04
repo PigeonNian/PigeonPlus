@@ -5,6 +5,8 @@ import dev.anvilcraft.pigeonplus.fluid.PotionBottleTypes;
 import dev.anvilcraft.pigeonplus.fluid.PotionFluid;
 import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
+import dev.dubhe.anvilcraft.block.StorageFluidPortBlock;
+import dev.dubhe.anvilcraft.block.entity.StorageFluidPortBlockEntity;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -111,6 +113,7 @@ public class PotionBottleFillEventListener {
         if (!level.isClientSide()) {
             handler.fill(toFill, IFluidHandler.FluidAction.EXECUTE);
             level.playSound(null, pos, SoundEvents.BOTTLE_EMPTY, SoundSource.BLOCKS, 1.0F, 1.0F);
+            markFilledPort(level, pos);
         }
         player.setItemInHand(
             event.getHand(),
@@ -118,5 +121,16 @@ public class PotionBottleFillEventListener {
         );
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
+    }
+
+    private static void markFilledPort(Level level, BlockPos pos) {
+        if (!(level.getBlockState(pos).getBlock() instanceof StorageFluidPortBlock)
+            || !(level.getBlockEntity(pos) instanceof StorageFluidPortBlockEntity port)) {
+            return;
+        }
+        FluidStack stored = port.getTank().getFluid();
+        if (!stored.isEmpty()) {
+            port.markFluid(stored);
+        }
     }
 }

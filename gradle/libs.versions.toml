@@ -1,9 +1,9 @@
 [versions]
 minecraft = "1.21.1"
 neoForge = "21.1.248"
-anvillib = "2.0.0+snapshot.698"
-anvilcraft = "1.6.0+snapshot.2917"
-jei = "19.50.0.414"
+anvillib = "2.0.1+snapshot.714"
+anvilcraft = "1.6.0"
+jei = "19.70.0.469"
 modDevGradle = "2.0.144"
 lombok = "8.7.1"
 

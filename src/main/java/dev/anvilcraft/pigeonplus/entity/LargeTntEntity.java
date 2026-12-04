@@ -24,8 +24,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class LargeTntEntity extends Entity {
     public static final int DEFAULT_FUSE = 80;
-    /** 碰撞箱边长：比方块结构小 0.1 格，刚生成时不会卡在 3×3×3 坑口的边缘方块上。 */
-    public static final float SIZE = 2.8F;
+    /** 碰撞箱边长：比方块结构小 0.02 格，刚生成时不会卡在 3×3×3 坑口的边缘方块上。 */
+    public static final float SIZE = 2.98F;
     public static final int BLAST_RADIUS = 11;
     public static final int PROBABILITY_RADIUS = 13;
     public static final int MELTING_RADIUS = 15;
