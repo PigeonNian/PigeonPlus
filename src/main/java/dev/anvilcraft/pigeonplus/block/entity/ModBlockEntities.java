@@ -29,6 +29,10 @@ public class ModBlockEntities {
         BLOCK_ENTITIES.register("anvil_pump", () ->
             BlockEntityType.Builder.of(AnvilPumpBlockEntity::new, AddonBlocks.ANVIL_PUMP.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AirIntakeBlockEntity>> AIR_INTAKE =
+        BLOCK_ENTITIES.register("air_intake", () ->
+            BlockEntityType.Builder.of(AirIntakeBlockEntity::new, AddonBlocks.AIR_INTAKE.get()).build(null));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FeedSpreaderBlockEntity>> FEED_SPREADER =
         BLOCK_ENTITIES.register("feed_spreader", () ->
             BlockEntityType.Builder.of(FeedSpreaderBlockEntity::new, AddonBlocks.FEED_SPREADER.get()).build(null));
@@ -64,6 +68,19 @@ public class ModBlockEntities {
             Capabilities.FluidHandler.BLOCK,
             ANVIL_PUMP.get(),
             (blockEntity, side) -> AnvilPumpFluidHandler.INSTANCE
+        );
+        // 进气口只在泵接口那一面提供流体能力，其余面返回 null，管网就不会把管道接到进气面。
+        //
+        // side == null 必须一并放行：管道节点判断邻居走的是不带方向的 isFluidHandler(level, pos)，
+        // 拿不到朝向；若对 null 返回 null，节点会把进气口当成非流体方块而完全不连接。
+        // 放行 null 不会造成错误的流体通路：端点登记走 findAll(level, pos, sideToPipe)，传的是具体朝向，
+        // 非泵接口面依旧返回 null，因此不会从进气面抽气。
+        event.registerBlockEntity(
+            Capabilities.FluidHandler.BLOCK,
+            AIR_INTAKE.get(),
+            (blockEntity, side) -> side == null || side == blockEntity.portDirection()
+                ? blockEntity.getFluidHandler()
+                : null
         );
         event.registerItem(
             Capabilities.FluidHandler.ITEM,

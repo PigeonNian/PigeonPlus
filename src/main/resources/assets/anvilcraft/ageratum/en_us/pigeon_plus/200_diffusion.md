@@ -26,11 +26,11 @@ Within one network, every gas container balances its pressure automatically:
 
 ## Pumps and Pressure
 
-A pump's headlift also takes part in gas diffusion. The higher the headlift, the more easily gas is pushed into a tank; drawing compressed air from a drain depends on the pump's thrust in particular. As with liquids, pumps can be chained in series to increase the thrust applied to gas.
+A pump's headlift also takes part in gas diffusion. The higher the headlift, the more easily gas is pushed into a tank; drawing compressed air through an air intake depends on the pump's thrust in particular. As with liquids, pumps can be chained in series to increase the thrust applied to gas.
 
 ## Extracting Compressed Air
 
-Compressed air can only be drawn from a drain with **at least one face exposed to open air**. Air entering the pump spreads through the fluid network and ends up stored in tanks and other containers.
+Compressed air can only be drawn by **an air intake whose intake face opens onto air**, and the intake's pump port side must be connected to a network with a working pump. Air entering the pump spreads through the fluid network and ends up stored in tanks and other containers.
 
 ## Liquefaction
 

@@ -8,6 +8,7 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -25,7 +26,7 @@ public class GasEscapeUtil {
     public static void escapeDrainGas(Level level, BlockPos pos, IFluidHandler handler) {
         if (level.isClientSide()
             || level.getGameTime() % DRAIN_GAS_ESCAPE_INTERVAL_TICKS != 0
-            || !CompressedAirDrainFluidHandler.isDrainAirExposed(level, pos)) {
+            || !isDrainAirExposed(level, pos)) {
             return;
         }
         for (int tank = 0; tank < handler.getTanks(); tank++) {
@@ -39,6 +40,21 @@ public class GasEscapeUtil {
                 spawnDrainGasParticles((ServerLevel) level, pos, drained);
             }
         }
+    }
+
+    /** 排气口（排水口）是否至少有一面朝着开阔空气，气体才会逸散。 */
+    public static boolean isDrainAirExposed(Level level, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            BlockPos checkPos = pos.relative(direction);
+            if (!level.isLoaded(checkPos)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(checkPos);
+            if (state.isAir() && state.getFluidState().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean hasStoredBiogas(IFluidHandler handler) {

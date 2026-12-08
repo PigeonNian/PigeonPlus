@@ -19,6 +19,6 @@ Liquid oxygen is the oxidizer source for nozzle exhaust.
 
 ## Compressed Air
 
-The pump can draw compressed air from a drain. Compressed air sits at only about 1 MPa, so it has to be fed into a large tank and liquefied.
+An air intake draws compressed air out of the air and the pump feeds it into the network. Compressed air sits at only about 1 MPa, so it has to be fed into a large tank and liquefied.
 
 See [Gases and Liquefaction](200_diffusion.md).

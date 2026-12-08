@@ -14,6 +14,7 @@ public class AddonShapedRecipeLoader {
         this.blender(provider);
         this.stasisBeacon(provider);
         this.anvilPump(provider);
+        this.airIntake(provider);
         this.feedSpreader(provider);
         this.pigeonAnvil(provider);
         this.paperBlockStairs(provider);
@@ -106,8 +107,19 @@ public class AddonShapedRecipeLoader {
             .save(provider);
     }
 
-    private void feedSpreader(RegistrumRecipeProvider provider) {
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, AddonBlocks.FEED_SPREADER)
+    private void airIntake(RegistrumRecipeProvider provider) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, AddonBlocks.AIR_INTAKE)
+            .pattern("I I")
+            .pattern("ITI")
+            .pattern("III")
+            .define('I', Items.IRON_INGOT)
+            .define('T', ModBlocks.FLUID_TANK)
+            .unlockedBy("has_iron_ingot", RegistrumRecipeProvider.has(Items.IRON_INGOT))
+            .unlockedBy("has_fluid_tank", RegistrumRecipeProvider.has(ModBlocks.FLUID_TANK))
+            .save(provider);
+    }
+
+    private void feedSpreader(RegistrumRecipeProvider provider) {        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, AddonBlocks.FEED_SPREADER)
             .pattern(" A ")
             .pattern(" B ")
             .pattern("CCC")

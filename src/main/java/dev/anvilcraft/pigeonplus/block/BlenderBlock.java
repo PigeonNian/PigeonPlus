@@ -93,8 +93,14 @@ public class BlenderBlock extends BaseEntityBlock implements IHammerRemovable {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
+        Direction facing = context.getHorizontalDirection().getOpposite();
+        Player player = context.getPlayer();
+        // 蹲下放置时风机朝向反向，与铁砧泵、进气口的操作习惯保持一致。
+        if (player != null && player.isShiftKeyDown()) {
+            facing = facing.getOpposite();
+        }
         return this.defaultBlockState()
-            .setValue(FACING, context.getHorizontalDirection().getOpposite())
+            .setValue(FACING, facing)
             .setValue(WORKING, false)
             .setValue(HEAD, BlenderHead.NONE);
     }

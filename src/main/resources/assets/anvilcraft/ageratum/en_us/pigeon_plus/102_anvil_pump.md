@@ -22,11 +22,11 @@ When the pump keeps feeding gas into a large tank that is already full of that g
 - Compressed air can also liquefy into liquid hydrogen.
 - Both ordinary pumps and piston pumps can drive liquefaction.
 
-## Intake from a Drain
+## Venting
 
-When the six faces of a drain are not all blocked, the pump can draw compressed air from that drain. The check ignores pipes and pumps themselves, so a structure never blocks itself.
+Gas fed into a drain enters storage first, then escapes from the drain and spawns particles in the matching colour. The drain only vents gas; it no longer produces air.
 
-Gas fed into a drain enters storage first, then escapes from the drain and spawns particles in the matching colour.
+For where compressed air now comes from, see [Air Intake](108_air_intake.md).
 
 ## Recipe
 

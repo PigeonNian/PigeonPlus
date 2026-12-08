@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "T": {
+      "item": "anvilcraft:fluid_tank"
+    }
+  },
+  "pattern": [
+    "I I",
+    "ITI",
+    "III"
+  ],
+  "result": {
+    "count": 1,
+    "id": "anvilcraft_pigeon_plus:air_intake"
+  }
+}

@@ -32,6 +32,12 @@ public final class AddonItemTooltipManager {
                 The flow rate and head are determined by the falling height of the anvil"""
         );
         normal(AddonBlocks.FEED_SPREADER.asItem(), "Spreads feed or bone meal when pressed by an anvil");
+        normal(
+            AddonBlocks.AIR_INTAKE.asItem(),
+            """
+                Draws compressed air in through its intake face
+                The face must open onto air, and a running pump must be attached to its back"""
+        );
         normal(AddonBlocks.BLENDER.asItem(), "Blends fluid ingredients under a cauldron");
         normal(
             AddonBlocks.ELECTRIC_BLENDER.asItem(),
@@ -50,7 +56,7 @@ public final class AddonItemTooltipManager {
             AddonItems.COMPRESSED_AIR_BUCKET.asItem(),
                 """
                 Compressed gas, can be liquefied into liquid oxygen and liquid hydrogen
-                Can be obtained by pumping from the drain port exposed to air"""
+                Drawn in by an air intake whose intake face opens onto air"""
         );
         normal(
             AddonItems.MIXED_BIOMASS_BUCKET.asItem(), """

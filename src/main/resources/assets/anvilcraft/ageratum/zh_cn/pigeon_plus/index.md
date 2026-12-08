@@ -20,6 +20,7 @@ items:
 - [喷管](100_nozzle.md)
 - [静滞信标](101_stasis_beacon.md)
 - [铁砧泵](102_anvil_pump.md)
+- [进气口](108_air_intake.md)
 - [饲料撒布器](103_feed_spreader.md)
 - [气动搅拌机](104_blender.md)
 - [电搅拌机](105_electric_blender.md)

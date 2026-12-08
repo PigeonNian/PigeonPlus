@@ -88,7 +88,7 @@ public class AddonLangHandler {
         provider.add("advancements.anvilcraft_pigeon_plus.compressed_air.title", "Put the Air In");
         provider.add(
             "advancements.anvilcraft_pigeon_plus.compressed_air.description",
-            "Extract compressed air through a drain driven by a pump"
+            "Place an air intake, then drive it with a pump"
         );
         provider.add("advancements.anvilcraft_pigeon_plus.liquid_oxygen.title", "Liquid Oxygen");
         provider.add(

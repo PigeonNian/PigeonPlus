@@ -27,7 +27,3 @@ Right-click the filled pillar with an empty bucket to draw one bucket of the mat
 ## Leaking
 
 The chocolate inside flows out through the pillar's **two axial openings**.
-
-## Drops and Pick Block
-
-The filled pillar has no item form and can only be obtained by filling a cookie pillar. Breaking it drops a **plain cookie pillar**, and pick block likewise gives only a cookie pillar.

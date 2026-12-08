@@ -17,7 +17,7 @@ The large fireworks rocket is a 3×3×9 multiblock. Once lit it lifts off.
 
 ## Building
 
-It is built from paper blocks, gunpowder blocks, stripped logs and similar materials. See the "Multiblock" category in JEI for the exact shape and ingredient list.
+It is built from paper blocks, gunpowder blocks, stripped logs and similar materials.
 
 ## Loading
 

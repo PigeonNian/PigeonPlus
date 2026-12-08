@@ -15,9 +15,7 @@
 				"north": {"uv": [1, 6, 5, 12], "texture": "#wool"},
 				"east": {"uv": [1, 6, 5, 12], "texture": "#wool"},
 				"south": {"uv": [1, 6, 5, 12], "texture": "#wool"},
-				"west": {"uv": [1, 6, 5, 12], "texture": "#wool"},
-				"up": {"uv": [0, 0, 0, 0], "texture": "#wool"},
-				"down": {"uv": [0, 0, 0, 0], "texture": "#wool"}
+				"west": {"uv": [1, 6, 5, 12], "texture": "#wool"}
 			}
 		}
 	]

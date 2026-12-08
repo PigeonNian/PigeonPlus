@@ -20,6 +20,7 @@ This guide covers the machines, fluids and large structure behaviour this mod ad
 - [Nozzle](100_nozzle.md)
 - [Stasis Beacon](101_stasis_beacon.md)
 - [Anvil Pump](102_anvil_pump.md)
+- [Air Intake](108_air_intake.md)
 - [Feed Spreader](103_feed_spreader.md)
 - [Air Blender](104_blender.md)
 - [Electric Blender](105_electric_blender.md)

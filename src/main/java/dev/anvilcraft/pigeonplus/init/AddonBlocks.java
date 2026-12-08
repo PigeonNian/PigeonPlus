@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.init;
 import dev.anvilcraft.lib.v2.registrum.util.entry.BlockEntry;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.block.AddonLiquidCauldronBlock;
+import dev.anvilcraft.pigeonplus.block.AirIntakeBlock;
 import dev.anvilcraft.pigeonplus.block.AnvilPumpBlock;
 import dev.anvilcraft.pigeonplus.block.BlenderBlock;
 import dev.anvilcraft.pigeonplus.block.ElectricBlenderBlock;
@@ -31,6 +32,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -135,6 +137,38 @@ public class AddonBlocks {
         .item(BlockItem::new)
         .model((ctx, prov) -> prov.withExistingParent(ctx.getName(),
             ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "block/anvil_pump_full")))
+        .build()
+        .tag(BlockTags.MINEABLE_WITH_PICKAXE)
+        .register();
+
+    public static final BlockEntry<AirIntakeBlock> AIR_INTAKE = REGISTRUM
+        .block("air_intake", AirIntakeBlock::new)
+        .initialProperties(() -> Blocks.IRON_BLOCK)
+        .properties(properties -> properties.noOcclusion().sound(SoundType.METAL))
+        .blockstate((ctx, provider) -> provider.getVariantBuilder(ctx.getEntry()).forAllStates(state -> {
+            int[] rotation = AirIntakeBlock.getModelRotation(state.getValue(AirIntakeBlock.ORIENTATION));
+            return ConfiguredModel.builder()
+                .modelFile(provider.models().getExistingFile(ResourceLocation.fromNamespaceAndPath(
+                    AnvilCraftPigeonPlus.MOD_ID,
+                    "block/air_intake"
+                )))
+                .rotationX(rotation[0])
+                .rotationY(rotation[1])
+                .build();
+        }))
+        .item(BlockItem::new)
+        .model((ctx, prov) -> prov.withExistingParent(ctx.getName(),
+                ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "block/air_intake"))
+            .transforms()
+            .transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(0, 45, 0).translation(0, -1.5F, 0).scale(0.35F).end()
+            .transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(0, 45, 0).translation(0, -1.5F, 0).scale(0.35F).end()
+            .transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 25, 0).translation(0, 1.6F, 0).scale(0.35F).end()
+            .transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 25, 0).translation(0, 1.6F, 0).scale(0.35F).end()
+            .transform(ItemDisplayContext.HEAD).translation(0, 8.8F, 0).scale(0.5F).end()
+            .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.625F).end()
+            .transform(ItemDisplayContext.GROUND).translation(0, 3, 0).scale(0.25F).end()
+            .transform(ItemDisplayContext.FIXED).rotation(90, 0, 0).scale(0.5F).end()
+            .end())
         .build()
         .tag(BlockTags.MINEABLE_WITH_PICKAXE)
         .register();
