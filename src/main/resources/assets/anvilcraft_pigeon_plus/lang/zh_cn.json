@@ -136,7 +136,7 @@
     "tooltip.anvilcraft_pigeon_plus.item.blender": "在炼药锅下方搅拌流体原料",
     "tooltip.anvilcraft_pigeon_plus.item.compressed_air_bucket": "压缩气体，可液化为液氧与液氢\n通过泵抽取暴露在空气的排水口获取",
     "tooltip.anvilcraft_pigeon_plus.item.feed_spreader": "被铁砧压下时撒布饲料或骨粉",
-    "tooltip.anvilcraft_pigeon_plus.item.feed_spreader.shift": "铁砧高度决定方形作用范围，最大 9x9\n催熟作物时，每株作物有 30% 概率消耗骨粉",
+    "tooltip.anvilcraft_pigeon_plus.item.feed_spreader.shift": "铁砧高度决定方形作用范围，最大 9x9\n催熟作物时，每株作物有 30%% 概率消耗骨粉",
     "tooltip.anvilcraft_pigeon_plus.item.gaseous_biogas_bucket": "气体，可通过持续泵入液化",
     "tooltip.anvilcraft_pigeon_plus.item.liquefied_biogas_bucket": "富含甲烷的火箭燃料",
     "tooltip.anvilcraft_pigeon_plus.item.liquid_oxygen_bucket": "推进剂反应所需的氧化剂",

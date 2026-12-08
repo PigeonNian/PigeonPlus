@@ -28,6 +28,7 @@ public final class LargeTntExplosion {
     private static final int BLOCKS_PER_TICK = 512;
     private static final float DROP_CHANCE = 0.3F;
     private static final double MAX_PROBABILITY = 0.8;
+    private static final float OBSIDIAN_BLAST_RESISTANCE = 1200.0F;
 
     private LargeTntExplosion() {
     }
@@ -131,6 +132,10 @@ public final class LargeTntExplosion {
             if (isExplosionProof(state)) {
                 return;
             }
+            // 抗性不低于黑曜石的方块炸不动，判定与原版 TNT 一致。
+            if (isTooHardToBlast(state)) {
+                return;
+            }
             double distance = Math.sqrt(pos.distToCenterSqr(this.centerX, this.centerY, this.centerZ));
             if (distance <= LargeTntEntity.BLAST_RADIUS) {
                 this.destroy(pos, state);
@@ -185,6 +190,10 @@ public final class LargeTntExplosion {
     private static boolean isExplosionProof(BlockState state) {
         Item item = state.getBlock().asItem();
         return item != Items.AIR && item.builtInRegistryHolder().is(ModItemTags.EXPLOSION_PROOF);
+    }
+
+    private static boolean isTooHardToBlast(BlockState state) {
+        return state.getBlock().getExplosionResistance() >= LargeTntExplosion.OBSIDIAN_BLAST_RESISTANCE;
     }
 
     private static boolean isExposed(ServerLevel level, BlockPos pos) {
