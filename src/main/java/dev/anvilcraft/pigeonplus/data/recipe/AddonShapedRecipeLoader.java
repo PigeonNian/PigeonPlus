@@ -109,11 +109,13 @@ public class AddonShapedRecipeLoader {
 
     private void airIntake(RegistrumRecipeProvider provider) {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, AddonBlocks.AIR_INTAKE)
-            .pattern("I I")
-            .pattern("ITI")
-            .pattern("III")
-            .define('I', Items.IRON_INGOT)
-            .define('T', ModBlocks.FLUID_TANK)
+            .pattern(" O ")
+            .pattern("BDB")
+            .pattern("BPB")
+            .define('O', Items.CLOCK)
+            .define('B', ModBlocks.BRASS_PRESSURE_PLATE)
+            .define('D', ModBlocks.DRAIN)
+            .define('P', ModItems.PIPE)
             .unlockedBy("has_iron_ingot", RegistrumRecipeProvider.has(Items.IRON_INGOT))
             .unlockedBy("has_fluid_tank", RegistrumRecipeProvider.has(ModBlocks.FLUID_TANK))
             .save(provider);

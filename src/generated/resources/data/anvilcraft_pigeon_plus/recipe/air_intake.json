@@ -2,17 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "B": {
+      "item": "anvilcraft:brass_pressure_plate"
     },
-    "T": {
-      "item": "anvilcraft:fluid_tank"
+    "D": {
+      "item": "anvilcraft:drain"
+    },
+    "O": {
+      "item": "minecraft:clock"
+    },
+    "P": {
+      "item": "anvilcraft:pipe"
     }
   },
   "pattern": [
-    "I I",
-    "ITI",
-    "III"
+    " O ",
+    "BDB",
+    "BPB"
   ],
   "result": {
     "count": 1,
