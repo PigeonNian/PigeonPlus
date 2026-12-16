@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.init;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.recipe.FermentationRecipe;
 import dev.anvilcraft.pigeonplus.recipe.GasLiquefactionRecipe;
+import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
 import dev.anvilcraft.pigeonplus.recipe.ReformingRecipe;
 import dev.anvilcraft.pigeonplus.recipe.anvil.wrap.BlendingRecipe;
 import net.minecraft.core.registries.Registries;
@@ -35,6 +36,11 @@ public class AddonRecipeTypes {
         registerType("reforming");
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<ReformingRecipe>> REFORMING_SERIALIZER =
         RECIPE_SERIALIZERS.register("reforming", ReformingRecipe.Serializer::new);
+
+    public static final DeferredHolder<RecipeType<?>, RecipeType<NozzleJetRecipe>> NOZZLE_JET_TYPE =
+        registerType("nozzle_jet");
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<NozzleJetRecipe>> NOZZLE_JET_SERIALIZER =
+        RECIPE_SERIALIZERS.register("nozzle_jet", NozzleJetRecipe.Serializer::new);
 
     private static <T extends Recipe<?>> DeferredHolder<RecipeType<?>, RecipeType<T>> registerType(String name) {
         return RECIPE_TYPES.register(

@@ -79,7 +79,7 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
                 blockEntity.getLevel(),
                 outletPos,
                 facing,
-                NozzleExhaustUtil.JET_VISUAL_HEIGHT
+                NozzleExhaustRenderer.RENDER_LENGTH
             ),
             flameProgress
         );
@@ -114,6 +114,6 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
         if (facing == null || outletPos == null) {
             return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, PIGEONPLUS_MAX_RENDER_Y, pos.getZ() + 1.0);
         }
-        return NozzleExhaustUtil.getJetEffectBounds(outletPos, facing, NozzleExhaustUtil.JET_VISUAL_HEIGHT).inflate(2.0);
+        return NozzleExhaustUtil.getJetEffectBounds(outletPos, facing, NozzleExhaustRenderer.RENDER_LENGTH).inflate(2.0);
     }
 }

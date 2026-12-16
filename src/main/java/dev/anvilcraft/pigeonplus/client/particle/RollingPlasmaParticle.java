@@ -41,7 +41,14 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
         this.gCol = 1.0F;
         this.bCol = 1.0F;
         this.alpha = colorProfile.maxAlpha();
-        this.hasPhysics = false;
+        boolean methane = colorProfile == ColorProfile.METHANE;
+        this.hasPhysics = methane;
+        if (methane) {
+            this.gravity = 0;
+            this.friction = 0.985F;
+            this.lifetime = 16 + this.random.nextInt(5);
+            this.quadSize = 0.045F + this.random.nextFloat() * 0.04F;
+        }
         this.setSpriteFromAge(sprites);
         this.pigeonplus$setColorFromAge(0, this.lifetime);
     }
@@ -52,9 +59,16 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
         if (this.removed) {
             return;
         }
-        this.xd *= 0.96D;
-        this.yd = this.yd * 0.94D + 0.002D;
-        this.zd *= 0.96D;
+        if (this.colorProfile == ColorProfile.METHANE) {
+            if (this.xd * this.xd + this.yd * this.yd + this.zd * this.zd < 0.25) {
+                this.remove();
+                return;
+            }
+        } else {
+            this.xd *= 0.96D;
+            this.yd = this.yd * 0.94D + 0.002D;
+            this.zd *= 0.96D;
+        }
         this.setAlpha(this.colorProfile.maxAlpha() * (1.0F - (float) this.age / this.lifetime));
         this.pigeonplus$setColorFromAge(this.age, this.lifetime);
         this.setSpriteFromAge(this.sprites);
@@ -130,7 +144,7 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
             double ySpeed,
             double zSpeed
         ) {
-            return new RollingPlasmaParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.sprites, ColorProfile.AIR);
+            return new RollingPlasmaParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.sprites, ColorProfile.METHANE);
         }
     }
 
@@ -175,11 +189,17 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
             0.78F, 0.82F, 0.86F,
             0.90F
         );
+        private static final ColorProfile METHANE = new ColorProfile(
+            0.90F, 0.97F, 1.00F,
+            0.65F, 0.74F, 1.00F,
+            0.98F, 0.76F, 0.93F,
+            0.93F
+        );
         private static final ColorProfile HYDROGEN = new ColorProfile(
             1.00F, 0.98F, 0.93F,
             1.00F, 0.90F, 0.72F,
             0.99F, 0.79F, 0.50F,
-            0.42F
+            0.72F
         );
     }
 }

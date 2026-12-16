@@ -2,23 +2,25 @@ package dev.anvilcraft.pigeonplus.util;
 
 import com.mojang.datafixers.util.Pair;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
-import dev.anvilcraft.pigeonplus.init.AddonFluids;
+import dev.anvilcraft.pigeonplus.init.AddonRecipeTypes;
+import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import dev.dubhe.anvilcraft.init.block.ModBlockTags;
-import dev.dubhe.anvilcraft.init.block.ModFluidTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,35 +35,43 @@ public final class NozzleExhaustUtil {
     public static final int JET_DAMAGE_HEIGHT = 16;
     public static final int JET_OUTLET_OFFSET_Y = 5;
     public static final int NOZZLE_MAIN_OFFSET_Y = 3;
-    public static final int PLASMA_CONSUME_AMOUNT = FluidType.BUCKET_VOLUME;
-    public static final int PLASMA_CONSUME_INTERVAL = 20;
 
     private NozzleExhaustUtil() {
     }
 
-    public enum JetPropellant {
-        KEROSENE,
-        METHANE,
-        HYDROGEN
-    }
+    // Kept as the visual/NBT identifier only. Multiple recipes may share a style.
+    public enum JetPropellant implements StringRepresentable {
+        KEROSENE, METHANE, HYDROGEN;
 
-    public static boolean hasMixedPropellant(LargeCauldronBlockEntity cauldron) {
-        return findMatchingFluid(cauldron, stack -> stack.is(ModFluidTags.OIL)) != null
-            && hasLiquidOxygen(cauldron);
-    }
-
-    public static boolean hasMethanePropellant(LargeCauldronBlockEntity cauldron) {
-        return findMatchingFluid(cauldron, stack -> stack.getFluid().isSame(AddonFluids.LIQUEFIED_BIOGAS.get())) != null
-            && hasLiquidOxygen(cauldron);
-    }
-
-    public static boolean hasHydrogenPropellant(LargeCauldronBlockEntity cauldron) {
-        return findMatchingFluid(cauldron, stack -> stack.getFluid().isSame(AddonFluids.LIQUID_HYDROGEN.get())) != null
-            && hasLiquidOxygen(cauldron);
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(java.util.Locale.ROOT);
+        }
     }
 
     public static boolean hasAnyPropellant(LargeCauldronBlockEntity cauldron) {
-        return hasMixedPropellant(cauldron) || hasMethanePropellant(cauldron) || hasHydrogenPropellant(cauldron);
+        return findRecipe(cauldron) != null;
+    }
+
+    public static @Nullable NozzleJetRecipe findRecipe(LargeCauldronBlockEntity cauldron) {
+        Level level = cauldron.getLevel();
+        // A block entity can restore its ignition flag before it is attached to a level.
+        if (level == null) {
+            var server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null) return null;
+            level = server.overworld();
+            if (level == null) return null;
+        }
+        var input = new NozzleJetRecipe.Input(cauldron.getFluids());
+        if (input.isEmpty()) return null;
+        RecipeHolder<NozzleJetRecipe> best = null;
+        for (var holder : level.getRecipeManager().getAllRecipesFor(AddonRecipeTypes.NOZZLE_JET_TYPE.get())) {
+            NozzleJetRecipe recipe = holder.value();
+            if (best != null && (recipe.priority() < best.value().priority()
+                || (recipe.priority() == best.value().priority() && holder.id().compareTo(best.id()) >= 0))) continue;
+            if (recipe.matches(input, level)) best = holder;
+        }
+        return best == null ? null : best.value();
     }
 
     public static void spawnPropellantParticles(
@@ -156,18 +166,9 @@ public final class NozzleExhaustUtil {
     }
 
     public static @Nullable JetPropellant getAvailableJetPropellant(LargeCauldronBlockEntity cauldron) {
-        if (hasMethanePropellant(cauldron)) {
-            return JetPropellant.METHANE;
-        }
-        if (hasHydrogenPropellant(cauldron)) {
-            return JetPropellant.HYDROGEN;
-        }
-        if (hasMixedPropellant(cauldron)) {
-            return JetPropellant.KEROSENE;
-        }
-        return null;
+        NozzleJetRecipe recipe = findRecipe(cauldron);
+        return recipe == null ? null : recipe.renderType();
     }
-
 
     private static void spawnHydrogenParticles(ServerLevel level, BlockPos cauldronPos) {
         RandomSource random = level.getRandom();
@@ -200,31 +201,6 @@ public final class NozzleExhaustUtil {
         level.sendParticles(ParticleTypes.CLOUD, centerX, cauldronPos.getY() + 0.62, centerZ, 3, 0.28, 0.10, 0.28, 0.010);
     }
 
-    private static boolean hasLiquidOxygen(LargeCauldronBlockEntity cauldron) {
-        return findMatchingFluid(cauldron, stack -> stack.getFluid().isSame(AddonFluids.LIQUID_OXYGEN.get())) != null;
-    }
-
-    private static @Nullable MatchingFluid findMatchingFluid(
-        LargeCauldronBlockEntity cauldron,
-        Predicate<FluidStack> predicate
-    ) {
-        FluidStack selected = FluidStack.EMPTY;
-        int maxAmount = 0;
-        for (FluidStack stack : cauldron.getFluids().copyFluids()) {
-            if (stack.isEmpty() || !predicate.test(stack)) {
-                continue;
-            }
-            if (stack.getAmount() > maxAmount) {
-                selected = stack.copy();
-                maxAmount = stack.getAmount();
-            }
-        }
-        return maxAmount > 0 ? new MatchingFluid(selected, maxAmount) : null;
-    }
-
-    private record MatchingFluid(FluidStack stack, int amount) {
-    }
-
     public static BlockPos getJetOutletPos(BlockPos cauldronMainPos, Direction facing) {
         return cauldronMainPos.relative(facing, JET_OUTLET_OFFSET_Y);
     }
@@ -237,14 +213,7 @@ public final class NozzleExhaustUtil {
         BlockPos nozzlePos = cauldron.getBlockPos().relative(facing, NOZZLE_MAIN_OFFSET_Y);
         return !isNozzlePowered(level, nozzlePos)
             && cauldron.isIgnited()
-            && getJetPropellant(level, cauldron) != null;
-    }
-
-    public static @Nullable JetPropellant getJetPropellant(
-        Level level,
-        LargeCauldronBlockEntity cauldron
-    ) {
-        return getAvailableJetPropellant(cauldron);
+            && hasAnyPropellant(cauldron);
     }
 
     public static LargeCauldronBlockEntity getStructuralCauldron(Level level, BlockPos nozzlePos) {
@@ -477,60 +446,18 @@ public final class NozzleExhaustUtil {
         }
     }
 
-    /**
-     * 每 1 mB 燃料完全燃烧所需的液氧量（mB）。
-     *
-     * <p>取完全燃烧的化学计量比（煤油约 2.56、甲烷 4、氢 8 质量份氧）再按体积折算，
-     * 取整到常用档位。三个值刻意拉开档次：推力越高的燃气，单位燃料耗氧越多，
-     * 于是「煤油最强但最费氧、氢氧最省氧但推力最低」这条取舍才成立。
-     */
-    private static final double OXYGEN_PER_FUEL_KEROSENE = 2.0;
-    private static final double OXYGEN_PER_FUEL_METHANE = 1.5;
-    private static final double OXYGEN_PER_FUEL_HYDROGEN = 0.5;
-
-    /**
-     * 该燃气的最佳混合比：每消耗 1 mB 燃料需要多少 mB 液氧。
-     */
-    public static double oxygenPerFuel(JetPropellant propellant) {
-        return switch (propellant) {
-            case KEROSENE -> OXYGEN_PER_FUEL_KEROSENE;
-            case METHANE -> OXYGEN_PER_FUEL_METHANE;
-            case HYDROGEN -> OXYGEN_PER_FUEL_HYDROGEN;
-        };
-    }
-
-    /**
-     * 消耗一轮推进剂：燃料，以及按最佳混合比同步折算的液氧。
-     *
-     * <p>燃料与液氧必须同时够用：先按氧的存量反推这一轮最多能烧多少燃料，再按这个
-     * 实际量等比扣氧。这样燃料只剩小半桶时不会按整桶扣氧，氧先见底时也不会白烧燃料。
-     */
-    public static boolean consumePropellantOnce(
-        LargeCauldronBlockEntity cauldron,
-        JetPropellant propellant
-    ) {
+    public static boolean consumePropellantOnce(LargeCauldronBlockEntity cauldron, NozzleJetRecipe recipe) {
         LargeCauldronFluidHandler handler = cauldron.getFluids();
-        Predicate<FluidStack> fuelFilter = stack -> matchesFuel(stack, propellant);
-        Predicate<FluidStack> oxygenFilter =
-            stack -> stack.getFluid().isSame(AddonFluids.LIQUID_OXYGEN.get());
-
-        int fuelAvailable = totalStored(handler, fuelFilter);
-        int oxygenAvailable = totalStored(handler, oxygenFilter);
-        if (fuelAvailable <= 0 || oxygenAvailable <= 0) return false;
-
-        double ratio = oxygenPerFuel(propellant);
-        // 向下取整：这一轮烧掉的燃料不会超过氧能支撑的量
-        int fuelToConsume = Math.min(
-            Math.min(fuelAvailable, PLASMA_CONSUME_AMOUNT),
-            (int) Math.floor(oxygenAvailable / ratio)
-        );
-        if (fuelToConsume <= 0) return false;
-        int oxygenToConsume = Math.min(oxygenAvailable, (int) Math.ceil(fuelToConsume * ratio));
-
-        if (drainStored(handler, fuelFilter, fuelToConsume) != fuelToConsume) return false;
-        if (drainStored(handler, oxygenFilter, oxygenToConsume) != oxygenToConsume) return false;
-
-        if (!hasPropellant(cauldron, propellant)) {
+        int fuel = totalStored(handler, recipe::acceptsFuel);
+        int oxidizer = totalStored(handler, recipe.oxidizer()::test);
+        // Allow a partial final batch. Round oxidizer up without floating point drift.
+        int burn = (int) Math.min(Math.min(fuel, recipe.fuelAmount()),
+            (long) oxidizer * recipe.fuelAmount() / recipe.oxidizerAmount());
+        if (burn <= 0) return false;
+        int cost = (int) Math.ceilDiv((long) burn * recipe.oxidizerAmount(), recipe.fuelAmount());
+        if (drainStored(handler, recipe::acceptsFuel, burn) != burn) return false;
+        if (drainStored(handler, recipe.oxidizer()::test, cost) != cost) return false;
+        if (!recipe.matches(new NozzleJetRecipe.Input(handler), cauldron.getLevel())) {
             cauldron.setIgnited(false);
         }
         return true;
@@ -575,25 +502,6 @@ public final class NozzleExhaustUtil {
             remaining -= drained;
         }
         return amount - remaining;
-    }
-
-    private static boolean matchesFuel(FluidStack stack, JetPropellant propellant) {
-        return switch (propellant) {
-            case KEROSENE -> stack.is(ModFluidTags.OIL);
-            case METHANE -> stack.getFluid().isSame(AddonFluids.LIQUEFIED_BIOGAS.get());
-            case HYDROGEN -> stack.getFluid().isSame(AddonFluids.LIQUID_HYDROGEN.get());
-        };
-    }
-
-    private static boolean hasPropellant(
-        LargeCauldronBlockEntity cauldron,
-        JetPropellant propellant
-    ) {
-        return switch (propellant) {
-            case KEROSENE -> hasMixedPropellant(cauldron);
-            case METHANE -> hasMethanePropellant(cauldron);
-            case HYDROGEN -> hasHydrogenPropellant(cauldron);
-        };
     }
 
     public static @Nullable Direction getNozzleFacing(Level level, BlockPos cauldronMainPos) {

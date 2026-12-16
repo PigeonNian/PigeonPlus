@@ -15,6 +15,7 @@ import dev.anvilcraft.pigeonplus.client.render.SlamHandAnimation;
 import dev.anvilcraft.pigeonplus.client.render.SlamIndicatorRenderer;
 import dev.anvilcraft.pigeonplus.client.render.UppercutHandAnimation;
 import dev.anvilcraft.pigeonplus.client.particle.RollingPlasmaParticle;
+import dev.anvilcraft.pigeonplus.client.renderer.NozzleExhaustRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.AnvilPumpBlockEntityRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.BlenderBlockEntityRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.FeedSpreaderBlockEntityRenderer;
@@ -77,6 +78,7 @@ public class AnvilCraftPigeonPlusClient {
         modBus.addListener(AddonModelBlockSelection::reload);
         modBus.addListener(this::onRegisterAdditionalModels);
         modBus.addListener(this::onRegisterBER);
+        modBus.addListener(NozzleExhaustRenderer::registerShader);
         modBus.addListener(this::onClientSetup);
         modBus.addListener(this::onRegisterClientExtensions);
         modBus.addListener(this::onRegisterBlockColors);
@@ -110,6 +112,7 @@ public class AnvilCraftPigeonPlusClient {
      */
     private void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        NozzleExhaustRenderer.invalidateDepth();
         SlamIndicatorRenderer.render(
             event.getPoseStack(),
             event.getModelViewMatrix(),

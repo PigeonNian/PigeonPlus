@@ -6,6 +6,7 @@ import dev.anvilcraft.pigeonplus.init.AddonDamageTypes;
 import dev.anvilcraft.pigeonplus.init.AddonHeaterInfos;
 import dev.anvilcraft.pigeonplus.init.AddonParticles;
 import dev.anvilcraft.pigeonplus.init.ModCriterionTriggers;
+import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.dubhe.anvilcraft.api.chargecollector.ChargeCollectorManager;
@@ -45,9 +46,6 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     public static final int STARTUP_TICKS = 28;
     public static final int VISUAL_PARTICLE_DELAY_TICKS = 10;
     public static final double NOZZLE_ACTIVATION_RADIUS = 8.0;
-    private static final double KEROSENE_ACCELERATION_PER_TICK = 320.0 / StasisTimeFreezeManager.MAX_FREEZE_TICKS;
-    private static final double METHANE_ACCELERATION_PER_TICK = 192.0 / StasisTimeFreezeManager.MAX_FREEZE_TICKS;
-    private static final double HYDROGEN_ACCELERATION_PER_TICK = 160.0 / StasisTimeFreezeManager.MAX_FREEZE_TICKS;
     private static final int CENTER_HEAT_INTERVAL_TICKS = 10;
     private static final int CENTER_HEAT_DURATION_TICKS = 20 * 20;
     private static final int CHARGE_PER_HEATABLE = 512;
@@ -75,10 +73,6 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     }
 
     private void serverTick(ServerLevel level) {
-        if (!NozzleExhaustUtil.isNozzleActive(level, this.worldPosition)) {
-            this.stopExhaust();
-            return;
-        }
         LargeCauldronBlockEntity cauldron = NozzleExhaustUtil.getStructuralCauldron(level, this.worldPosition);
         if (cauldron == null) {
             this.stopExhaust();
@@ -90,15 +84,16 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             this.stopExhaust();
             return;
         }
-        NozzleExhaustUtil.JetPropellant propellant = NozzleExhaustUtil.getJetPropellant(level, cauldron);
-        if (propellant == null || !NozzleExhaustUtil.canSustainJet(level, cauldron)) {
+        NozzleJetRecipe recipe = NozzleExhaustUtil.findRecipe(cauldron);
+        if (recipe == null || !cauldron.isIgnited() || NozzleExhaustUtil.isNozzlePowered(level, this.worldPosition)) {
             this.stopExhaust();
             return;
         }
-        this.activePropellant = propellant;
+        boolean styleChanged = this.activePropellant != recipe.renderType();
+        this.activePropellant = recipe.renderType();
 
-        if (level.getGameTime() % NozzleExhaustUtil.PLASMA_CONSUME_INTERVAL == 0
-            && !NozzleExhaustUtil.consumePropellantOnce(cauldron, propellant)) {
+        if (level.getGameTime() % recipe.intervalTicks() == 0
+            && !NozzleExhaustUtil.consumePropellantOnce(cauldron, recipe)) {
             this.stopExhaust();
             return;
         }
@@ -116,12 +111,12 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
 
         HeaterManager.addProducer(this.worldPosition, level, AddonHeaterInfos.NO_MAGNET_NOZZLE_EXHAUST);
         HeaterManager.addProducer(this.worldPosition, level, AddonHeaterInfos.MAGNET_NOZZLE_EXHAUST);
-        this.accelerateEntities(level, outletPos, facing, propellant);
+        this.accelerateEntities(level, outletPos, facing, recipe.momentum());
         this.hurtEntities(level, outletPos, facing);
         this.igniteObstructingBlock(level, outletPos, facing);
         this.provideCharge(level);
         boolean activating = this.duration == 0;
-        this.tickExhaust();
+        this.tickExhaust(styleChanged);
         if (activating) {
             this.grantNozzleActivation(level);
         }
@@ -159,10 +154,10 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         return this.activePropellant;
     }
 
-    private void tickExhaust() {
+    private void tickExhaust(boolean styleChanged) {
         ExhaustPhase previous = this.getExhaustPhase();
         this.duration++;
-        if (previous != this.getExhaustPhase()) {
+        if (styleChanged || previous != this.getExhaustPhase()) {
             this.syncToClient();
         } else {
             this.setChanged();
@@ -315,7 +310,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         ServerLevel level,
         BlockPos startPos,
         Direction facing,
-        NozzleExhaustUtil.JetPropellant propellant
+        double momentum
     ) {
         int effectiveHeight = NozzleExhaustUtil.getEffectiveJetLength(
             level,
@@ -326,7 +321,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         if (effectiveHeight <= 0) {
             return;
         }
-        Vec3 acceleration = Vec3.atLowerCornerOf(facing.getNormal()).scale(accelerationPerTick(propellant));
+        Vec3 acceleration = Vec3.atLowerCornerOf(facing.getNormal()).scale(momentum);
         Collection<Entity> entities = level.getEntitiesOfClass(
             Entity.class,
             NozzleExhaustUtil.getJetEffectBounds(startPos, facing, effectiveHeight),
@@ -355,17 +350,6 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         }
     }
 
-    private static double accelerationPerTick(NozzleExhaustUtil.JetPropellant propellant) {
-        if (propellant == null) {
-            return KEROSENE_ACCELERATION_PER_TICK;
-        }
-        return switch (propellant) {
-            case METHANE -> METHANE_ACCELERATION_PER_TICK;
-            case HYDROGEN -> HYDROGEN_ACCELERATION_PER_TICK;
-            default -> KEROSENE_ACCELERATION_PER_TICK;
-        };
-    }
-
     private void spawnParticles(Level level) {
         RandomSource random = level.getRandom();
         Direction facing = NozzleExhaustUtil.getStructuralFacing(level, this.worldPosition);
@@ -374,29 +358,41 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             return;
         }
         NozzleExhaustUtil.JetPropellant propellant = this.activePropellant;
-        boolean methane = propellant == NozzleExhaustUtil.JetPropellant.METHANE;
-        var rollingParticle = switch (propellant) {
-            case METHANE -> AddonParticles.ROLLING_METHANE_PLASMA.get();
-            case HYDROGEN -> AddonParticles.ROLLING_HYDROGEN_PLASMA.get();
-            default -> AddonParticles.ROLLING_PLASMA.get();
-        };
+        var intakeParticle = propellant == NozzleExhaustUtil.JetPropellant.HYDROGEN
+            ? AddonParticles.ROLLING_HYDROGEN_PLASMA.get()
+            : AddonParticles.ROLLING_PLASMA.get();
         double baseAxis = -0.92;
-
-        for (int i = 0; i < 6; i++) {
-            Vec3 pos = point(
-                outletPos,
-                facing,
-                -0.55 + random.nextDouble() * 2.1,
-                baseAxis + random.nextDouble() * 0.28,
-                -0.55 + random.nextDouble() * 2.1
-            );
-            Vec3 velocity = vector(
-                facing,
-                (random.nextDouble() - 0.5) * 0.08,
-                0.9 + random.nextDouble() * 0.9,
-                (random.nextDouble() - 0.5) * 0.08
-            );
-            level.addParticle(ModParticles.PLASMA_JETS.get(), true, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
+        if (propellant == NozzleExhaustUtil.JetPropellant.METHANE) {
+            for (int i = 0; i < 4; i++) {
+                double angle = random.nextDouble() * Math.PI * 2.0;
+                double radius = 0.77 + random.nextDouble() * 0.38;
+                double dx = Math.cos(angle);
+                double dz = Math.sin(angle);
+                Vec3 pos = point(outletPos, facing, 0.5 + dx * radius, baseAxis, 0.5 + dz * radius);
+                Vec3 velocity = vector(facing, -dz * 0.022, 0.85 + random.nextDouble() * 0.38, dx * 0.022);
+                level.addParticle(AddonParticles.ROLLING_METHANE_PLASMA.get(), pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
+            }
+        } else {
+            boolean hydrogen = propellant == NozzleExhaustUtil.JetPropellant.HYDROGEN;
+            int jetCount = hydrogen ? 10 : 6;
+            for (int i = 0; i < jetCount; i++) {
+                double angle = hydrogen ? (i + random.nextDouble()) * Math.PI * 2.0 / jetCount : 0.0;
+                double radius = hydrogen ? 0.86 + random.nextDouble() * 0.30 : 0.0;
+                Vec3 pos = point(
+                    outletPos,
+                    facing,
+                    hydrogen ? 0.5 + radius * Math.cos(angle) : -0.55 + random.nextDouble() * 2.1,
+                    baseAxis + random.nextDouble() * 0.28,
+                    hydrogen ? 0.5 + radius * Math.sin(angle) : -0.55 + random.nextDouble() * 2.1
+                );
+                Vec3 velocity = vector(
+                    facing,
+                    (random.nextDouble() - 0.5) * 0.08,
+                    0.9 + random.nextDouble() * 0.9,
+                    (random.nextDouble() - 0.5) * 0.08
+                );
+                level.addParticle(ModParticles.PLASMA_JETS.get(), true, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
+            }
         }
 
         for (int i = 0; i < 10; i++) {
@@ -434,8 +430,8 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
                 inwardY * 0.56 + (random.nextDouble() - 0.5) * 0.010,
                 inwardZ * 0.56 + (random.nextDouble() - 0.5) * 0.010
             );
-            level.addParticle(rollingParticle, pos.x, pos.y, pos.z, fastVelocity.x, fastVelocity.y, fastVelocity.z);
-            level.addParticle(rollingParticle, pos.x, pos.y, pos.z, slowVelocity.x, slowVelocity.y, slowVelocity.z);
+            level.addParticle(intakeParticle, pos.x, pos.y, pos.z, fastVelocity.x, fastVelocity.y, fastVelocity.z);
+            level.addParticle(intakeParticle, pos.x, pos.y, pos.z, slowVelocity.x, slowVelocity.y, slowVelocity.z);
         }
 
         this.spawnImpactParticles(level, outletPos, facing);
