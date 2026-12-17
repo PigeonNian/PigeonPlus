@@ -3,6 +3,8 @@ in vec3 localPos;
 flat in vec3 eye;
 flat in vec2 jet; // clock in ticks, unobstructed portion in blocks
 flat in float progress;
+flat in float shutdown;
+flat in float bound;
 flat in int fuel;
 uniform sampler2D SceneDepth;
 uniform mat4 ProjMat;
@@ -14,10 +16,28 @@ vec4 sampleJet(vec3 p, float height, float width) {
     float wave = 32.0 * t - 0.62 * jet.x;
     vec2 offset = vec2(sin(wave), cos(1.32 * wave)) * (0.004 + 0.035 * t * t);
     float r = length(p.xz / width - offset);
+    float front = 1.0;
+    float flare = 0.0;
+    float pressure = 1.0;
+    float gas = 1.0;
+    if (progress < 1.0 || shutdown > 0.0) {
+        float churn = sin(wave * 1.63 + 2.0 * p.x) * cos(1.3 * wave + 2.4 * p.z);
+        float arrival = progress - 0.39 * t;
+        float release = shutdown - 0.56 * t;
+        front = smoothstep(0.0, 0.10, arrival + 0.26 * shutdown - 0.014 * churn);
+        float ignition = smoothstep(0.0, 0.075, progress);
+        flare = ignition * (1.0 - smoothstep(0.16, 0.55, arrival)) * (1.0 - smoothstep(0.0, 0.25, shutdown));
+        pressure = smoothstep(0.25, 0.60, arrival) * (1.0 - smoothstep(0.0, 0.17, release));
+        gas = ignition * (1.0 - smoothstep(0.0, 0.31, release + 0.035 * churn * shutdown))
+            * (1.0 - smoothstep(0.0, 0.94, shutdown));
+        float spread = flare * smoothstep(0.0, 0.30, t) * (2.45 + 0.34 * churn);
+        r /= 1.0 + spread + 0.26 * smoothstep(0.0, 0.24, release);
+    }
     float phase = (t * (9.7 + 1.5 * t) + 0.50 + 0.012 * sin(jet.x * 0.41));
     float cell = fract(phase);
     // Phase starts halfway through the nozzle cell. Only cells 1, 2 and 3 form diamonds.
     float shocks = smoothstep(1.0, 1.04, phase) * (1.0 - smoothstep(3.75, 4.0, phase));
+    shocks *= pressure;
     float strength = exp(-7.4 * t) * shocks;
     float radius = (0.47 - 0.15 * t + 0.065 * strength * sin(phase * 6.28318))
         * (1.0 + (0.012 + t * 0.055) * sin(wave + 4.0 * r));
@@ -65,14 +85,19 @@ vec4 sampleJet(vec3 p, float height, float width) {
     }
     vec3 color = mix(base * (0.82 + 0.28 * halo), core, hot);
     float mass = (envelope + 0.32 * halo + 4.0 * glow) * density * tip * (1.0 - 0.53 * t);
+    if (progress < 1.0 || shutdown > 0.0) {
+        vec3 flash = mix(vec3(1.0, 0.52, 0.24), vec3(1.0, 0.99, 0.96), 1.0 - smoothstep(0.44, 1.12, d));
+        color = mix(color, flash, flare);
+        mass *= front * gas * (1.0 + 0.85 * flare) * (1.0 - smoothstep(0.80 * bound, 0.94 * bound, length(p.xz)));
+    }
     return vec4(color * mass, mass);
 }
 
 void main() {
     vec3 ray = normalize(localPos - eye);
     vec3 inv = 1.0 / mix(ray, vec3(0.000001), lessThan(abs(ray), vec3(0.000001)));
-    vec3 a = (vec3(-1.5, 0.0, -1.5) - eye) * inv;
-    vec3 b = (vec3(1.5, jet.y, 1.5) - eye) * inv;
+    vec3 a = (vec3(-bound, 0.0, -bound) - eye) * inv;
+    vec3 b = (vec3(bound, jet.y, bound) - eye) * inv;
     vec3 lo = min(a, b), hi = max(a, b);
     float start = max(0.0, max(lo.x, max(lo.y, lo.z)));
     float end = min(hi.x, min(hi.y, hi.z));
@@ -85,8 +110,8 @@ void main() {
         end = min(end, sceneW * gl_FragCoord.w * length(localPos - eye));
     }
     if (end <= start) discard;
-    float height = max(0.001, 16.0 * smoothstep(0.0, 1.0, progress));
-    float width = (0.35 + 0.65 * progress) * 1.6;
+    float height = 16.0;
+    float width = 1.6;
     int steps = int(clamp(ceil((end - start) * 8.0 / width), 12.0, 56.0));
     float ds = (end - start) / float(steps);
     vec4 sum = vec4(0.0);
@@ -95,5 +120,5 @@ void main() {
         sum += sampleJet(p, height, width);
     }
     if (sum.a < 0.001) discard;
-    fragColor = vec4(sum.rgb / sum.a, 1.0 - exp(-sum.a * ds * progress / width));
+    fragColor = vec4(sum.rgb / sum.a, 1.0 - exp(-sum.a * ds / width));
 }

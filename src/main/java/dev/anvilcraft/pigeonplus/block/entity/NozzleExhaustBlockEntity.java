@@ -374,7 +374,8 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             }
         } else {
             boolean hydrogen = propellant == NozzleExhaustUtil.JetPropellant.HYDROGEN;
-            int jetCount = hydrogen ? 10 : 6;
+            int jetCount = hydrogen ? 2 : 6;
+            var jetParticle = hydrogen ? AddonParticles.ROLLING_HYDROGEN_PLASMA.get() : ModParticles.PLASMA_JETS.get();
             for (int i = 0; i < jetCount; i++) {
                 double angle = hydrogen ? (i + random.nextDouble()) * Math.PI * 2.0 / jetCount : 0.0;
                 double radius = hydrogen ? 0.86 + random.nextDouble() * 0.30 : 0.0;
@@ -391,7 +392,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
                     0.9 + random.nextDouble() * 0.9,
                     (random.nextDouble() - 0.5) * 0.08
                 );
-                level.addParticle(ModParticles.PLASMA_JETS.get(), true, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
+                level.addParticle(jetParticle, true, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
             }
         }
 

@@ -54,8 +54,8 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
         } else {
             NozzleSoundController.beginShutdown(blockEntity.getBlockPos());
         }
-        float flameProgress = NozzleSoundController.getFlameProgress(blockEntity.getBlockPos());
-        if (flameProgress <= 0.0F) {
+        var flame = NozzleSoundController.getFlameFrame(blockEntity.getBlockPos());
+        if (flame.ignition() <= 0 || flame.shutdown() >= 1) {
             return;
         }
         poseStack.pushPose();
@@ -81,7 +81,8 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
                 facing,
                 NozzleExhaustRenderer.RENDER_LENGTH
             ),
-            flameProgress
+            flame.ignition(),
+            flame.shutdown()
         );
         poseStack.popPose();
     }
@@ -114,6 +115,6 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
         if (facing == null || outletPos == null) {
             return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, PIGEONPLUS_MAX_RENDER_Y, pos.getZ() + 1.0);
         }
-        return NozzleExhaustUtil.getJetEffectBounds(outletPos, facing, NozzleExhaustRenderer.RENDER_LENGTH).inflate(2.0);
+        return NozzleExhaustUtil.getJetEffectBounds(outletPos, facing, NozzleExhaustRenderer.RENDER_LENGTH).inflate(NozzleExhaustRenderer.IGNITION_RADIUS * 1.5);
     }
 }

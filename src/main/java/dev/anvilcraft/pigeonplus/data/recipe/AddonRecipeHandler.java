@@ -13,6 +13,7 @@ public class AddonRecipeHandler {
         AddonFermentationRecipeLoader.init(provider);
         AddonReformingRecipeLoader.init(provider);
         AddonGasLiquefactionRecipeLoader.init(provider);
+        AddonNozzleJetRecipeLoader.init(provider);
         AddonMultiblockRecipeLoader.init(provider);
         AddonMultiblockConversionRecipeLoader.init(provider);
         AddonEnchantmentRecipeLoader.init(provider);

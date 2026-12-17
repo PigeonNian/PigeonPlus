@@ -26,7 +26,7 @@ import java.io.UncheckedIOException;
 public final class NozzleExhaustRenderer {
     private static final float SCALE = 1.5F;
     public static final int RENDER_LENGTH = (int) Math.ceil(NozzleExhaustUtil.JET_VISUAL_HEIGHT * SCALE);
-    private static final float RADIUS = 1.5F;
+    public static final float IGNITION_RADIUS = 3.6F;
     // Each corner encodes x, y and z in bits 0, 1 and 2 respectively.
     private static final int[][] FACES = {
         {0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}
@@ -53,10 +53,9 @@ public final class NozzleExhaustRenderer {
 
     public static void render(
         PoseStack poseStack, MultiBufferSource buffers, float time, BlockPos pos, Direction facing,
-        Propellant propellant, float visibleLength, float flameProgress
+        Propellant propellant, float visibleLength, float ignition, float shutdown
     ) {
-        float height = NozzleExhaustUtil.JET_VISUAL_HEIGHT * flameProgress * flameProgress * (3 - 2 * flameProgress);
-        float length = Math.min(visibleLength / SCALE, height);
+        float length = Math.min(visibleLength / SCALE, NozzleExhaustUtil.JET_VISUAL_HEIGHT);
         if (shader == null || length < 0.001F) {
             return;
         }
@@ -73,11 +72,12 @@ public final class NozzleExhaustRenderer {
         int eyeX = fixed(eye.x);
         int eyeY = fixed(eye.y);
         int eyeZ = fixed(eye.z);
-        int progress = Math.round(flameProgress * 255);
+        int progress = Math.round(ignition * 255) | (Math.round(shutdown * 127) << 8);
+        float radius = (progress & 255) < 255 ? IGNITION_RADIUS : 1.5F;
         for (int face = 0; face < FACES.length; face++) {
             int axis = face / 2;
-            float min = axis == 1 ? 0 : -RADIUS;
-            float max = axis == 1 ? length : RADIUS;
+            float min = axis == 1 ? 0 : -radius;
+            float max = axis == 1 ? length : radius;
             // Rasterize the exit face for each ray, including when the eye is inside.
             // Entry faces can vanish behind the near plane before the eye crosses them.
             if ((face & 1) == 0 ? eye.get(axis) <= min : eye.get(axis) >= max) {
@@ -87,7 +87,7 @@ public final class NozzleExhaustRenderer {
                 int x = corner & 1;
                 int y = (corner >> 1) & 1;
                 int z = (corner >> 2) & 1;
-                buffer.addVertex(pose, (2 * x - 1) * RADIUS, y * length, (2 * z - 1) * RADIUS)
+                buffer.addVertex(pose, (2 * x - 1) * radius, y * length, (2 * z - 1) * radius)
                     .setColor(x * 255, y * 255, z * 255, propellant.id)
                     .setUv(clock, length)
                     .setUv1(eyeX, eyeY)

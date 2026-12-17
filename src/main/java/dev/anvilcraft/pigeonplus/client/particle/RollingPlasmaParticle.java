@@ -48,6 +48,11 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
             this.friction = 0.985F;
             this.lifetime = 16 + this.random.nextInt(5);
             this.quadSize = 0.045F + this.random.nextFloat() * 0.04F;
+        } else if (colorProfile == ColorProfile.HYDROGEN && xSpeed * xSpeed + ySpeed * ySpeed + zSpeed * zSpeed > 0.25) {
+            this.hasPhysics = true;
+            this.gravity = 0;
+            this.quadSize = 0.022F + this.random.nextFloat() * 0.016F;
+            this.lifetime = 8 + this.random.nextInt(5);
         }
         this.setSpriteFromAge(sprites);
         this.pigeonplus$setColorFromAge(0, this.lifetime);

@@ -1,11 +1,11 @@
 {
   "type": "anvilcraft_pigeon_plus:nozzle_jet",
   "fuel": "anvilcraft_pigeon_plus:liquefied_biogas",
-  "oxidizer": "anvilcraft_pigeon_plus:liquid_oxygen",
   "fuel_amount": 1000,
-  "oxidizer_amount": 1500,
   "interval_ticks": 20,
   "momentum": 0.32,
-  "render_type": "methane",
-  "priority": 30
+  "oxidizer": "anvilcraft_pigeon_plus:liquid_oxygen",
+  "oxidizer_amount": 1500,
+  "priority": 30,
+  "render_type": "methane"
 }

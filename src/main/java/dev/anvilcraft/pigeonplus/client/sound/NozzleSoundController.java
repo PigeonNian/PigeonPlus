@@ -15,12 +15,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -28,105 +27,85 @@ public final class NozzleSoundController {
     private static final Map<BlockPos, SoundState> SOUND_STATES = new HashMap<>();
     private static final Map<BlockPos, ShutdownState> SHUTDOWN_STATES = new HashMap<>();
     private static final Set<BlockPos> ACTIVE_HINTS = new HashSet<>();
-    private static final long NANOS_PER_MILLI = 1_000_000L;
+    private static final long TICK_NANOS = 50_000_000L;
     private static final int DISCOVERY_INTERVAL_TICKS = 10;
     private static final int DISCOVERY_RADIUS = 96;
 
     public static final int FLAME_DELAY_TICKS = 10;
-    public static final int FLAME_GROWTH_TICKS = 8;
+    public static final int FLAME_GROWTH_TICKS = 6;
     public static final int FLAME_SHUTDOWN_TICKS = 12;
-    private static final int FIRST_FLAME_SHUTDOWN_BURST_TICKS = 4;
-    private static final int SECOND_FLAME_SHUTDOWN_BURST_TICKS = 8;
-    private static final int THIRD_FLAME_SHUTDOWN_BURST_TICKS = 12;
-    private static final int STARTUP_FLAME_BURST_TICKS = 10;
+    private static final int STARTUP_FLAME_BURST_TICKS = FLAME_DELAY_TICKS;
     private static final int LAST_STARTUP_GAS_TICK = NozzleStartupParticleUtil.STARTUP_RING_TICKS - 1;
-    private static final int STARTUP_FLAME_BURST_PARTICLES = 44;
-    private static final int SHUTDOWN_BURST_PARTICLES = 28;
-    private static final int LARGE_SHUTDOWN_BURST_PARTICLES = 56;
+    private static final int STARTUP_FLAME_BURST_PARTICLES = 12;
     private static ClientLevel observedLevel;
 
-    private record SoundState(
-        List<NozzleSoundInstance> playingSounds,
-        long startNanos,
-        long nextFireNanos,
-        int lastStartupRingAge,
-        boolean startupFlameBurstSpawned
-    ) {
-        private SoundState withNextFireNanos(long nextFireNanos) {
-            return new SoundState(
-                this.playingSounds,
-                this.startNanos,
-                nextFireNanos,
-                this.lastStartupRingAge,
-                this.startupFlameBurstSpawned
-            );
+    private static final class SoundState {
+        private static final int CROSSFADE_TICKS = 12;
+        private final long startNanos;
+        private final BlockPos outlet;
+        private @Nullable NozzleSoundInstance ignition;
+        private NozzleSoundInstance loop;
+        private int audioTicks;
+        private int lastStartupRingAge;
+        private boolean startupFlameBurstSpawned;
+
+        private SoundState(Minecraft minecraft, BlockPos outlet, long now, boolean firing) {
+            this.outlet = outlet;
+            this.startNanos = firing ? now - (FLAME_DELAY_TICKS + FLAME_GROWTH_TICKS) * TICK_NANOS : now;
+            this.lastStartupRingAge = firing ? LAST_STARTUP_GAS_TICK : 0;
+            this.startupFlameBurstSpawned = firing;
+            if (!firing) {
+                this.ignition = new NozzleSoundInstance(outlet, true);
+                minecraft.getSoundManager().play(this.ignition);
+            }
+            this.loop = new NozzleSoundInstance(outlet, false);
+            this.loop.mix(firing ? 1 : 0);
+            minecraft.getSoundManager().play(this.loop);
         }
 
-        private SoundState withLastStartupRingAge(int lastStartupRingAge) {
-            return new SoundState(
-                this.playingSounds,
-                this.startNanos,
-                this.nextFireNanos,
-                lastStartupRingAge,
-                this.startupFlameBurstSpawned
-            );
+        private void tickAudio(Minecraft minecraft) {
+            this.audioTicks++;
+            var sounds = minecraft.getSoundManager();
+            if (this.audioTicks % 20 == 0 && !sounds.isActive(this.loop)) {
+                this.loop.forceStop();
+                this.loop = new NozzleSoundInstance(this.outlet, false);
+                sounds.play(this.loop);
+            }
+            if (this.ignition != null) {
+                float progress = Math.clamp((this.audioTicks - FLAME_DELAY_TICKS) / (float) CROSSFADE_TICKS, 0f, 1f);
+                this.loop.mix(progress);
+                this.ignition.mix(progress);
+                if (progress >= 1) {
+                    this.ignition.forceStop();
+                    this.ignition = null;
+                }
+            }
         }
 
-        private SoundState withStartupFlameBurstSpawned() {
-            return new SoundState(
-                this.playingSounds,
-                this.startNanos,
-                this.nextFireNanos,
-                this.lastStartupRingAge,
-                true
-            );
+        private void stop() {
+            this.loop.forceStop();
+            if (this.ignition != null) {
+                this.ignition.forceStop();
+            }
+        }
+
+        private void fadeOut() {
+            this.loop.fadeOut();
+            if (this.ignition != null) {
+                this.ignition.fadeOut();
+            }
         }
     }
 
-    private record ShutdownState(
-        long startNanos,
-        float startProgress,
-        BlockPos outletPos,
-        Direction facing,
-        boolean firstBurstSpawned,
-        boolean secondBurstSpawned,
-        boolean thirdBurstSpawned
-    ) {
-        private ShutdownState withFirstBurstSpawned() {
-            return new ShutdownState(
-                this.startNanos,
-                this.startProgress,
-                this.outletPos,
-                this.facing,
-                true,
-                this.secondBurstSpawned,
-                this.thirdBurstSpawned
-            );
+    private record ShutdownState(long startNanos, float startProgress) {
+        private float elapsed(long now) {
+            return Math.clamp((now - startNanos) / (float) (TICK_NANOS * FLAME_SHUTDOWN_TICKS), 0f, 1f);
         }
+    }
 
-        private ShutdownState withSecondBurstSpawned() {
-            return new ShutdownState(
-                this.startNanos,
-                this.startProgress,
-                this.outletPos,
-                this.facing,
-                this.firstBurstSpawned,
-                true,
-                this.thirdBurstSpawned
-            );
-        }
-
-        private ShutdownState withThirdBurstSpawned() {
-            return new ShutdownState(
-                this.startNanos,
-                this.startProgress,
-                this.outletPos,
-                this.facing,
-                this.firstBurstSpawned,
-                this.secondBurstSpawned,
-                true
-            );
-        }
+    public record FlameFrame(float ignition, float shutdown) {
+        private static final FlameFrame OFF = new FlameFrame(0, 1);
+        private static final FlameFrame RUNNING = new FlameFrame(1, 0);
     }
 
     private NozzleSoundController() {
@@ -195,51 +174,26 @@ public final class NozzleSoundController {
 
         SoundState state = SOUND_STATES.get(pos);
         if (state == null) {
-            if (blockEntity.isExhaustFiring()) {
-                SOUND_STATES.put(pos, createFiringState(minecraft, pos, now));
-                return;
+            boolean firing = blockEntity.isExhaustFiring();
+            SOUND_STATES.put(pos, new SoundState(minecraft, outletPos, now, firing));
+            if (!firing) {
+                spawnStartupGasPulses(minecraft.level, outletPos, facing, 0);
             }
-            NozzleSoundInstance created = new NozzleSoundInstance(pos, true);
-            minecraft.getSoundManager().play(created);
-            spawnStartupGasPulses((ClientLevel) minecraft.level, outletPos, facing, 0);
-            List<NozzleSoundInstance> sounds = new ArrayList<>();
-            sounds.add(created);
-            SOUND_STATES.put(pos, new SoundState(
-                sounds,
-                now,
-                now + millisToNanos(NozzleSoundInstance.ENGINE_ON_MILLIS - NozzleSoundInstance.ENGINE_ON_TO_FIRE_LEAD_MILLIS),
-                0,
-                false
-            ));
             return;
         }
 
-        state.playingSounds().removeIf(NozzleSoundInstance::isStopped);
-
-        int startupRingAge = elapsedTicks(now, state.startNanos());
-        int lastStartupRingAge = state.lastStartupRingAge();
+        state.tickAudio(minecraft);
+        int startupRingAge = elapsedTicks(now, state.startNanos);
+        int lastStartupRingAge = state.lastStartupRingAge;
         int targetStartupRingAge = Math.min(startupRingAge, LAST_STARTUP_GAS_TICK);
         for (int age = lastStartupRingAge + 1; age <= targetStartupRingAge; age++) {
             spawnStartupGasPulses((ClientLevel) minecraft.level, outletPos, facing, age);
         }
-        state = state.withLastStartupRingAge(Math.max(lastStartupRingAge, targetStartupRingAge));
-        state = tickStartupFlameBurst(state, outletPos, facing, now);
-
-        if (now >= state.nextFireNanos()) {
-            NozzleSoundInstance fireSound = new NozzleSoundInstance(pos, false);
-            minecraft.getSoundManager().play(fireSound);
-            state.playingSounds().add(fireSound);
-            long nextFireNanos = state.nextFireNanos();
-            long fireIntervalNanos = millisToNanos(
-                NozzleSoundInstance.ENGINE_FIRE_MILLIS - NozzleSoundInstance.ENGINE_FIRE_TO_FIRE_LEAD_MILLIS
-            );
-            do {
-                nextFireNanos += fireIntervalNanos;
-            } while (nextFireNanos <= now);
-            state = state.withNextFireNanos(nextFireNanos);
+        state.lastStartupRingAge = Math.max(lastStartupRingAge, targetStartupRingAge);
+        if (!state.startupFlameBurstSpawned && startupRingAge >= STARTUP_FLAME_BURST_TICKS) {
+            spawnNozzleBurst(outletPos, facing, STARTUP_FLAME_BURST_PARTICLES, 1, 0.8, 1.15);
+            state.startupFlameBurstSpawned = true;
         }
-
-        SOUND_STATES.put(pos, state);
     }
 
     private static void discoverLoadedExhausts(ClientLevel level, BlockPos center, Set<BlockPos> activePositions) {
@@ -271,27 +225,11 @@ public final class NozzleSoundController {
         }
     }
 
-    private static SoundState createFiringState(Minecraft minecraft, BlockPos pos, long now) {
-        NozzleSoundInstance fireSound = new NozzleSoundInstance(pos, false);
-        minecraft.getSoundManager().play(fireSound);
-        List<NozzleSoundInstance> sounds = new ArrayList<>();
-        sounds.add(fireSound);
-        long fireIntervalNanos = millisToNanos(
-            NozzleSoundInstance.ENGINE_FIRE_MILLIS - NozzleSoundInstance.ENGINE_FIRE_TO_FIRE_LEAD_MILLIS
-        );
-        return new SoundState(
-            sounds,
-            now - millisToNanos((FLAME_DELAY_TICKS + FLAME_GROWTH_TICKS) * NozzleSoundInstance.TICK_MILLIS),
-            now + fireIntervalNanos,
-            LAST_STARTUP_GAS_TICK,
-            true
-        );
-    }
-
     private static void refreshObservedLevel(ClientLevel level) {
         if (observedLevel == level) {
             return;
         }
+        SOUND_STATES.values().forEach(SoundState::stop);
         observedLevel = level;
         SOUND_STATES.clear();
         SHUTDOWN_STATES.clear();
@@ -301,50 +239,16 @@ public final class NozzleSoundController {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (level == null) {
-            for (SoundState state : SOUND_STATES.values()) {
-                for (NozzleSoundInstance sound : state.playingSounds()) {
-                    if (!sound.isStopped()) {
-                        sound.forceStop();
-                    }
-                }
-            }
+            SOUND_STATES.values().forEach(SoundState::stop);
+            ACTIVE_HINTS.clear();
             SOUND_STATES.clear();
             SHUTDOWN_STATES.clear();
             observedLevel = null;
             return;
         }
 
-        Iterator<Map.Entry<BlockPos, SoundState>> iterator = SOUND_STATES.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<BlockPos, SoundState> entry = iterator.next();
-            BlockPos pos = entry.getKey();
-            SoundState state = entry.getValue();
-            state.playingSounds().removeIf(NozzleSoundInstance::isStopped);
-
-            boolean active = level.isLoaded(pos)
-                && level.getBlockEntity(pos) instanceof NozzleExhaustBlockEntity
-                && NozzleExhaustUtil.isNozzleActive(level, pos);
-            if (active) {
-                continue;
-            }
-
-            for (NozzleSoundInstance sound : state.playingSounds()) {
-                if (!sound.isStopped()) {
-                    sound.forceStop();
-                }
-            }
-            iterator.remove();
-        }
-        Iterator<Map.Entry<BlockPos, ShutdownState>> shutdownIterator = SHUTDOWN_STATES.entrySet().iterator();
-        while (shutdownIterator.hasNext()) {
-            Map.Entry<BlockPos, ShutdownState> entry = shutdownIterator.next();
-            ShutdownState shutdownState = tickShutdownBurst(entry.getValue(), System.nanoTime());
-            if (getShutdownProgress(shutdownState, System.nanoTime()) <= 0.0F) {
-                shutdownIterator.remove();
-            } else if (shutdownState != entry.getValue()) {
-                entry.setValue(shutdownState);
-            }
-        }
+        long now = System.nanoTime();
+        SHUTDOWN_STATES.values().removeIf(state -> state.elapsed(now) >= 1);
     }
 
     public static void stop(BlockPos pos) {
@@ -353,11 +257,7 @@ public final class NozzleSoundController {
             SHUTDOWN_STATES.remove(pos);
             return;
         }
-        for (NozzleSoundInstance sound : state.playingSounds()) {
-            if (!sound.isStopped()) {
-                sound.forceStop();
-            }
-        }
+        state.stop();
         SHUTDOWN_STATES.remove(pos);
     }
 
@@ -369,106 +269,28 @@ public final class NozzleSoundController {
         if (state == null) {
             return;
         }
-        for (NozzleSoundInstance sound : state.playingSounds()) {
-            if (!sound.isStopped()) {
-                sound.forceStop();
-            }
-        }
-        float progress = calculateStartupProgress(System.nanoTime(), state.startNanos());
-        if (progress > 0.0F) {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.level == null) {
-                return;
-            }
-            Direction facing = NozzleExhaustUtil.getStructuralFacing(minecraft.level, pos);
-            BlockPos outletPos = NozzleExhaustUtil.getStructuralOutletPos(minecraft.level, pos);
-            if (facing != null && outletPos != null) {
-                SHUTDOWN_STATES.put(pos, new ShutdownState(
-                    System.nanoTime(),
-                    progress,
-                    outletPos,
-                    facing,
-                    false,
-                    false,
-                    false
-                ));
-            }
+        state.fadeOut();
+        long now = System.nanoTime();
+        float progress = calculateStartupProgress(now, state.startNanos);
+        if (progress > 0) {
+            SHUTDOWN_STATES.put(pos, new ShutdownState(now, progress));
         }
     }
 
-    public static float getFlameProgress(BlockPos pos) {
+    public static FlameFrame getFlameFrame(BlockPos pos) {
         long now = System.nanoTime();
         SoundState state = SOUND_STATES.get(pos);
         if (state != null) {
-            return calculateStartupProgress(now, state.startNanos());
+            float ignition = calculateStartupProgress(now, state.startNanos);
+            return ignition >= 1 ? FlameFrame.RUNNING : new FlameFrame(ignition, 0);
         }
-        ShutdownState shutdownState = SHUTDOWN_STATES.get(pos);
-        if (shutdownState == null) {
-            return 0.0F;
-        }
-        shutdownState = tickShutdownBurst(shutdownState, now);
-        SHUTDOWN_STATES.put(pos, shutdownState);
-        float progress = getShutdownProgress(shutdownState, now);
-        if (progress <= 0.0F) {
-            SHUTDOWN_STATES.remove(pos);
-            return 0.0F;
-        }
-        return progress;
+        ShutdownState shutdown = SHUTDOWN_STATES.get(pos);
+        return shutdown == null ? FlameFrame.OFF : new FlameFrame(shutdown.startProgress(), shutdown.elapsed(now));
     }
 
-    private static float calculateStartupProgress(long nowNanos, long startNanos) {
-        int age = elapsedTicks(nowNanos, startNanos);
-        if (age <= FLAME_DELAY_TICKS) {
-            return 0.0F;
-        }
-        float progress = (age - FLAME_DELAY_TICKS) / (float) FLAME_GROWTH_TICKS;
-        return Math.min(1.0F, Math.max(0.0F, progress));
-    }
-
-    private static float getShutdownProgress(ShutdownState state, long nowNanos) {
-        int age = elapsedTicks(nowNanos, state.startNanos());
-        float progress = 1.0F - age / (float) FLAME_SHUTDOWN_TICKS;
-        return state.startProgress() * Math.min(1.0F, Math.max(0.0F, progress));
-    }
-
-    private static ShutdownState tickShutdownBurst(ShutdownState state, long nowNanos) {
-        int age = elapsedTicks(nowNanos, state.startNanos());
-        ShutdownState current = state;
-        if (!current.firstBurstSpawned() && age >= FIRST_FLAME_SHUTDOWN_BURST_TICKS) {
-            spawnNozzleBurst(current.outletPos(), current.facing(), false);
-            current = current.withFirstBurstSpawned();
-        }
-        if (!current.secondBurstSpawned() && age >= SECOND_FLAME_SHUTDOWN_BURST_TICKS) {
-            spawnNozzleBurst(current.outletPos(), current.facing(), false);
-            current = current.withSecondBurstSpawned();
-        }
-        if (!current.thirdBurstSpawned() && age >= THIRD_FLAME_SHUTDOWN_BURST_TICKS) {
-            spawnNozzleBurst(current.outletPos(), current.facing(), true);
-            current = current.withThirdBurstSpawned();
-        }
-        return current;
-    }
-
-    private static SoundState tickStartupFlameBurst(SoundState state, BlockPos outletPos, Direction facing, long nowNanos) {
-        if (state.startupFlameBurstSpawned()) {
-            return state;
-        }
-        if (elapsedTicks(nowNanos, state.startNanos()) < STARTUP_FLAME_BURST_TICKS) {
-            return state;
-        }
-        spawnNozzleBurst(outletPos, facing, STARTUP_FLAME_BURST_PARTICLES, 1.45, 1.45, 1.15);
-        return state.withStartupFlameBurstSpawned();
-    }
-
-    private static void spawnNozzleBurst(BlockPos outletPos, Direction facing, boolean large) {
-        spawnNozzleBurst(
-            outletPos,
-            facing,
-            large ? LARGE_SHUTDOWN_BURST_PARTICLES : SHUTDOWN_BURST_PARTICLES,
-            large ? 1.0 : 1.0,
-            large ? 1.0 : 1.0,
-            large ? 1.0 : 1.0
-        );
+    private static float calculateStartupProgress(long now, long start) {
+        float age = (now - start) / (float) TICK_NANOS;
+        return Math.clamp((age - FLAME_DELAY_TICKS) / FLAME_GROWTH_TICKS, 0f, 1f);
     }
 
     private static void spawnNozzleBurst(
@@ -486,13 +308,12 @@ public final class NozzleSoundController {
         RandomSource random = level.getRandom();
         for (int i = 0; i < count; i++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
-            boolean large = count >= LARGE_SHUTDOWN_BURST_PARTICLES;
-            double radius = random.nextDouble() * (large ? 1.05 : 0.55) * radiusScale;
+            double radius = random.nextDouble() * 0.55 * radiusScale;
             double sideX = 0.5 + Math.cos(angle) * radius;
             double sideZ = 0.5 + Math.sin(angle) * radius;
-            double axis = -0.75 + random.nextDouble() * (large ? 0.50 : 0.30);
-            double axialSpeed = ((large ? 1.30 : 1.10) + random.nextDouble() * (large ? 0.75 : 0.55)) * speedScale;
-            double spread = ((large ? 0.16 : 0.08) + random.nextDouble() * (large ? 0.22 : 0.10)) * spreadScale;
+            double axis = -0.75 + random.nextDouble() * 0.30;
+            double axialSpeed = (1.10 + random.nextDouble() * 0.55) * speedScale;
+            double spread = (0.08 + random.nextDouble() * 0.10) * spreadScale;
             Vec3 pos = point(outletPos, facing, sideX, axis, sideZ);
             Vec3 velocity = vector(
                 facing,
@@ -543,10 +364,6 @@ public final class NozzleSoundController {
     }
 
     private static int elapsedTicks(long nowNanos, long startNanos) {
-        return (int) Math.max(0L, (nowNanos - startNanos) / millisToNanos(NozzleSoundInstance.TICK_MILLIS));
-    }
-
-    private static long millisToNanos(long millis) {
-        return millis * NANOS_PER_MILLI;
+        return (int) Math.max(0L, (nowNanos - startNanos) / TICK_NANOS);
     }
 }
