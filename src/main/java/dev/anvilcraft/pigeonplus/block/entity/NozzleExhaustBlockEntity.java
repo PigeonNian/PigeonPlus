@@ -241,7 +241,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             level,
             startPos,
             facing,
-            NozzleExhaustUtil.JET_DAMAGE_HEIGHT
+            NozzleExhaustUtil.JET_RENDER_LENGTH
         );
         if (effectiveHeight <= 0) {
             return;
@@ -267,7 +267,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             level,
             startPos,
             facing,
-            NozzleExhaustUtil.JET_VISUAL_HEIGHT
+            NozzleExhaustUtil.JET_RENDER_LENGTH
         );
         if (obstructionPos == null) {
             return;
@@ -430,7 +430,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             level,
             outletPos,
             facing,
-            NozzleExhaustUtil.JET_VISUAL_HEIGHT
+            NozzleExhaustUtil.JET_RENDER_LENGTH
         );
         if (obstructionPos == null) {
             return;

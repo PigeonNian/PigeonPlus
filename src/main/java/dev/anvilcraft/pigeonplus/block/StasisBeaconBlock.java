@@ -86,6 +86,19 @@ public class StasisBeaconBlock extends BaseEntityBlock implements BeaconBeamBloc
     }
 
     @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof StasisBeaconBlockEntity beacon) {
+            return beacon.getComparatorOutput();
+        }
+        return 0;
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }

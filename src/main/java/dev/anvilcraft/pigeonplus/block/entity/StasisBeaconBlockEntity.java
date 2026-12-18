@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.block.entity;
 import dev.anvilcraft.pigeonplus.block.StasisBeaconBlock;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
+import lombok.Getter;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -30,14 +31,19 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     private static final int MAX_LEVELS = 4;
     private static final int BLOCKS_CHECK_PER_TICK = 10;
 
+    @Getter
     private int levels;
+    @Getter
     private int beamHeight;
     private int checkingBeamHeight;
     private int lastCheckY;
     private @Nullable UUID frozenEntityId;
+    @Getter
     private int frozenEntityClientId = -1;
     private @Nullable UUID forceReleasedEntityId;
+    @Getter
     private float frozenAccumulatedDamage;
+    @Getter
     private double frozenAccumulatedSpeed;
     private long frozenSince;
 
@@ -74,7 +80,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
             int lastLevels = blockEntity.levels;
             blockEntity.levels = updateBase(level, x, y, z);
             if (!level.isClientSide) {
-                boolean shouldLit = blockEntity.levels > 0;
+                boolean shouldLit = blockEntity.levels > 0 && !level.hasNeighborSignal(pos);
                 boolean isLit = state.hasProperty(StasisBeaconBlock.LIT) && state.getValue(StasisBeaconBlock.LIT);
                 if (shouldLit && !isLit) {
                     setBeaconStatus(level, pos, state, blockEntity, true);
@@ -145,6 +151,14 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     }
 
     private void tickStasis(ServerLevel level, BlockPos pos) {
+        if (level.hasNeighborSignal(pos)) {
+            this.releaseFrozenEntity(level, true);
+            this.forceReleasedEntityId = null;
+            if (this.getBlockState().getValue(StasisBeaconBlock.LIT)) {
+                setBeaconStatus(level, pos, this.getBlockState(), this, false);
+            }
+            return;
+        }
         boolean beamActive = this.levels > 0 && this.beamHeight > pos.getY() + 1;
         if (!beamActive) {
             this.releaseFrozenEntity(level, true);
@@ -174,6 +188,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
                 if (this.frozenAccumulatedDamage != info.damage() || this.frozenAccumulatedSpeed != info.speed()) {
                     this.frozenAccumulatedDamage = info.damage();
                     this.frozenAccumulatedSpeed = info.speed();
+                    this.level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
                     this.syncToClient();
                 }
             }
@@ -232,6 +247,9 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         this.frozenSince = 0;
         this.frozenAccumulatedDamage = 0;
         this.frozenAccumulatedSpeed = 0;
+        if (this.level != null && !this.level.isClientSide) {
+            this.level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
+        }
         this.syncToClient();
     }
 
@@ -308,24 +326,21 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         this.beamHeight = level.getMaxBuildHeight();
     }
 
-    public int getLevels() {
-        return this.levels;
+    public int getComparatorOutput() {
+        return speedToComparatorSignal(this.frozenAccumulatedSpeed);
     }
 
-    public int getBeamHeight() {
-        return this.beamHeight;
-    }
-
-    public int getFrozenEntityClientId() {
-        return this.frozenEntityClientId;
-    }
-
-    public float getFrozenAccumulatedDamage() {
-        return this.frozenAccumulatedDamage;
-    }
-
-    public double getFrozenAccumulatedSpeed() {
-        return this.frozenAccumulatedSpeed;
+    private static int speedToComparatorSignal(double speed) {
+        if (speed < 32.0) {
+            return (int) Math.floor(speed * 9.0 / 32.0);
+        }
+        if (speed < 128.0) {
+            return 9 + (int) Math.floor((speed - 32.0) * 4.0 / 96.0);
+        }
+        if (speed < 256.0) {
+            return 13 + (int) Math.floor((speed - 128.0) * 2.0 / 128.0);
+        }
+        return 15;
     }
 
     public int getFrozenTicks() {
