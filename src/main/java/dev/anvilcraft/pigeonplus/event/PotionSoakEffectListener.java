@@ -115,8 +115,7 @@ public class PotionSoakEffectListener {
     // getPersistentData 是 Entity 上的方法，所以对任何生物都适用。
     private static boolean claimCheck(LivingEntity living, long tick) {
         CompoundTag data = living.getPersistentData();
-        long last = data.getLong(CHECK_STAMP);
-        if (last != 0L && tick - last < CHECK_INTERVAL_TICKS) {
+        if (data.contains(CHECK_STAMP) && tick - data.getLong(CHECK_STAMP) < CHECK_INTERVAL_TICKS) {
             return false;
         }
         data.putLong(CHECK_STAMP, tick);
