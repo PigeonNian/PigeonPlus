@@ -362,41 +362,22 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             ? AddonParticles.ROLLING_HYDROGEN_PLASMA.get()
             : AddonParticles.ROLLING_PLASMA.get();
         double baseAxis = -0.92;
-        if (propellant == NozzleExhaustUtil.JetPropellant.METHANE) {
-            for (int i = 0; i < 4; i++) {
-                double angle = random.nextDouble() * Math.PI * 2.0;
-                double radius = 0.77 + random.nextDouble() * 0.38;
-                double dx = Math.cos(angle);
-                double dz = Math.sin(angle);
-                Vec3 pos = point(outletPos, facing, 0.5 + dx * radius, baseAxis, 0.5 + dz * radius);
-                Vec3 velocity = vector(facing, -dz * 0.022, 0.85 + random.nextDouble() * 0.38, dx * 0.022);
-                level.addParticle(AddonParticles.ROLLING_METHANE_PLASMA.get(), pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
-            }
-        } else {
-            boolean hydrogen = propellant == NozzleExhaustUtil.JetPropellant.HYDROGEN;
-            int jetCount = hydrogen ? 2 : 6;
-            var jetParticle = hydrogen ? AddonParticles.ROLLING_HYDROGEN_PLASMA.get() : ModParticles.PLASMA_JETS.get();
-            for (int i = 0; i < jetCount; i++) {
-                double angle = hydrogen ? (i + random.nextDouble()) * Math.PI * 2.0 / jetCount : 0.0;
-                double radius = hydrogen ? 0.86 + random.nextDouble() * 0.30 : 0.0;
-                Vec3 pos = point(
-                    outletPos,
-                    facing,
-                    hydrogen ? 0.5 + radius * Math.cos(angle) : -0.55 + random.nextDouble() * 2.1,
-                    baseAxis + random.nextDouble() * 0.28,
-                    hydrogen ? 0.5 + radius * Math.sin(angle) : -0.55 + random.nextDouble() * 2.1
-                );
-                Vec3 velocity = vector(
-                    facing,
-                    (random.nextDouble() - 0.5) * 0.08,
-                    0.9 + random.nextDouble() * 0.9,
-                    (random.nextDouble() - 0.5) * 0.08
-                );
-                level.addParticle(jetParticle, true, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
-            }
+        if (this.duration % 3 == 0) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double radius = 0.64 + random.nextDouble() * 0.3;
+            double dx = Math.cos(angle);
+            double dz = Math.sin(angle);
+            Vec3 pos = point(outletPos, facing, 0.5 + dx * radius, baseAxis, 0.5 + dz * radius);
+            Vec3 velocity = vector(facing, -dz * 0.022, 0.85 + random.nextDouble() * 0.38, dx * 0.022);
+            var spark = switch (propellant) {
+                case HYDROGEN -> AddonParticles.ROLLING_HYDROGEN_PLASMA.get();
+                case METHANE -> AddonParticles.ROLLING_METHANE_PLASMA.get();
+                default -> ModParticles.PLASMA_JETS.get();
+            };
+            level.addParticle(spark, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
         }
 
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 2; i++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double radius = 2.0 + random.nextDouble() * 0.4;
             double dirX = Math.cos(angle);

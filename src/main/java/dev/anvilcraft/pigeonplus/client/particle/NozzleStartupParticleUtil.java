@@ -32,7 +32,7 @@ public final class NozzleStartupParticleUtil {
             double rise = focused
                 ? 0.28 + progress * 0.30 + ring * 0.04
                 : 0.10 + progress * 0.14 + ring * 0.02;
-            int count = focused ? 16 + ring * 6 : 20 + ring * 8;
+            int count = focused ? 4 + ring * 2 : 20 + ring * 8;
             for (int i = 0; i < count; i++) {
                 double angle = (Math.PI * 2.0 * i) / count + random.nextDouble() * 0.08;
                 double sideX = 0.5 + Math.cos(angle) * radius;

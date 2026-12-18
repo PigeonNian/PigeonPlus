@@ -36,7 +36,7 @@ public final class NozzleSoundController {
     public static final int FLAME_SHUTDOWN_TICKS = 12;
     private static final int STARTUP_FLAME_BURST_TICKS = FLAME_DELAY_TICKS;
     private static final int LAST_STARTUP_GAS_TICK = NozzleStartupParticleUtil.STARTUP_RING_TICKS - 1;
-    private static final int STARTUP_FLAME_BURST_PARTICLES = 12;
+    private static final int STARTUP_FLAME_BURST_PARTICLES = 3;
     private static ClientLevel observedLevel;
 
     private static final class SoundState {

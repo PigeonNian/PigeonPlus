@@ -114,7 +114,8 @@ public final class NozzleExhaustRenderer {
     }
 
     private static final class VolumeShader extends ShaderInstance {
-        private int depthTexture;
+        private final int depthTexture = GlStateManager._genTexture();
+        private final int colorTexture = GlStateManager._genTexture();
         private int width;
         private int height;
 
@@ -124,25 +125,18 @@ public final class NozzleExhaustRenderer {
 
         @Override
         public void apply() {
-            // Snapshot opaque depth only on the first nozzle draw of the frame. Sampling
-            // an attachment of the active draw framebuffer directly is undefined.
+            // 同帧喷管共享绘制前的场景，避免读取正在写入的附件或重复折射其他喷管。
             var target = Minecraft.getInstance().getMainRenderTarget();
-            if (depthDirty || width != target.width || height != target.height) {
+            boolean resize = width != target.width || height != target.height;
+            if (depthDirty || resize) {
                 int previous = GL30.glGetInteger(GL30.GL_TEXTURE_BINDING_2D);
                 int read = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
                 try {
-                    if (depthTexture == 0) depthTexture = GlStateManager._genTexture();
-                    GlStateManager._bindTexture(depthTexture);
-                    if (width != target.width || height != target.height) {
-                        width = target.width;
-                        height = target.height;
-                        GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MIN_FILTER, GL30.GL_NEAREST);
-                        GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MAG_FILTER, GL30.GL_NEAREST);
-                        GL30.glTexImage2D(GL30.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT24, width, height,
-                            0, GL30.GL_DEPTH_COMPONENT, GL30.GL_UNSIGNED_INT, 0L);
-                    }
                     GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
-                    GL30.glCopyTexSubImage2D(GL30.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+                    width = target.width;
+                    height = target.height;
+                    copyScene(depthTexture, GL30.GL_DEPTH_COMPONENT24, GL30.GL_NEAREST, resize);
+                    copyScene(colorTexture, GL30.GL_RGBA8, GL30.GL_LINEAR, resize);
                     depthDirty = false;
                 } finally {
                     GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
@@ -150,12 +144,25 @@ public final class NozzleExhaustRenderer {
                 }
             }
             setSampler("SceneDepth", depthTexture);
+            setSampler("SceneColor", colorTexture);
             super.apply();
+        }
+
+        private void copyScene(int texture, int format, int filter, boolean resize) {
+            GlStateManager._bindTexture(texture);
+            if (resize) {
+                GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MIN_FILTER, filter);
+                GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MAG_FILTER, filter);
+                GL30.glCopyTexImage2D(GL30.GL_TEXTURE_2D, 0, format, 0, 0, width, height, 0);
+            } else {
+                GL30.glCopyTexSubImage2D(GL30.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+            }
         }
 
         @Override
         public void close() {
-            if (depthTexture != 0) GlStateManager._deleteTexture(depthTexture);
+            GlStateManager._deleteTexture(depthTexture);
+            GlStateManager._deleteTexture(colorTexture);
             super.close();
         }
     }

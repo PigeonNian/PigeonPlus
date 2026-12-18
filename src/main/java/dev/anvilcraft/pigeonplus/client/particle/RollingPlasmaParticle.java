@@ -195,16 +195,16 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
             0.90F
         );
         private static final ColorProfile METHANE = new ColorProfile(
-            0.90F, 0.97F, 1.00F,
-            0.65F, 0.74F, 1.00F,
-            0.98F, 0.76F, 0.93F,
-            0.93F
+            0.87F, 0.98F, 1F,
+            0.44F, 0.74F, 1F,
+            0.79F, 0.55F, 0.84F,
+            0.42F
         );
         private static final ColorProfile HYDROGEN = new ColorProfile(
-            1.00F, 0.98F, 0.93F,
-            1.00F, 0.90F, 0.72F,
-            0.99F, 0.79F, 0.50F,
-            0.72F
+            0.96F, 0.99F, 1F,
+            0.86F, 0.93F, 1F,
+            0.76F, 0.81F, 0.88F,
+            0.22F
         );
     }
 }
