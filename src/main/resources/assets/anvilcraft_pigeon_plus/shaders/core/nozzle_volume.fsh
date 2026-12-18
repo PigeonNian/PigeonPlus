@@ -78,7 +78,7 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
     } else if (kerosene) {
         float mixing = smoothstep(0.035, 0.65, t);
         float roll = flowNoise(vec2(dot(q, vec2(2.6, 3.1)) + streak, 14.0 * (t - 0.072 * jet.x) + detail));
-        radius = 0.62 + 0.23 * smoothstep(0.025, 0.32, t) + 0.15 * mixing;
+        radius = (0.62 + 0.23 * smoothstep(0.025, 0.32, t) + 0.15 * mixing) * 0.90;
         radius *= 1.0 + 0.025 * shock * sin(6.283185 * phase) + mixing * (0.23 * roll + 0.10 * detail);
     } else {
         float expansion = smoothstep(0.09, 0.75, t);
