@@ -36,6 +36,10 @@ record StasisAnchor(BlockPos beacon, Vec3 position, float yaw, float pitch) {
         if (entity instanceof LivingEntity living) {
             // 清除锁定前尚未走完的网络插值，避免解锁时向旧目标移动。
             living.lerpTo(position.x, position.y, position.z, yaw, pitch, 0);
+            living.hurtTime = 0;
+            living.hurtDuration = 0;
+            living.walkAnimation.setSpeed(0);
+            living.walkDistO = living.walkDist;
         }
         hold(entity);
     }
