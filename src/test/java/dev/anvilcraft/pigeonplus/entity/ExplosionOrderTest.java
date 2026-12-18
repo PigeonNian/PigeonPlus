@@ -1,0 +1,30 @@
+package dev.anvilcraft.pigeonplus.entity;
+
+import net.minecraft.core.BlockPos;
+
+import java.util.Comparator;
+import java.util.List;
+
+/** 位置次序会影响爆炸逐刻处理和随机数的分配。 */
+public final class ExplosionOrderTest {
+    private ExplosionOrderTest() {
+    }
+
+    public static void verify() {
+        int radius = LargeTntEntity.MELTING_RADIUS;
+        BlockPos center = new BlockPos(-135, 65, 287);
+        List<BlockPos> expected = BlockPos.betweenClosedStream(
+                center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius))
+            .filter(pos -> pos.distSqr(center) <= radius * radius)
+            .map(BlockPos::immutable)
+            .sorted(Comparator.comparingDouble((BlockPos pos) -> pos.distSqr(center))
+                .thenComparingInt(BlockPos::getX)
+                .thenComparingInt(BlockPos::getY)
+                .thenComparingInt(BlockPos::getZ))
+            .toList();
+        assert expected.size() == LargeTntExplosion.OFFSETS.size();
+        for (int i = 0; i < expected.size(); i++) {
+            assert expected.get(i).equals(center.offset(LargeTntExplosion.OFFSETS.get(i))) : i;
+        }
+    }
+}

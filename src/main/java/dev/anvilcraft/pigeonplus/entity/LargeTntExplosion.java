@@ -30,16 +30,18 @@ public final class LargeTntExplosion {
     private static final double MAX_PROBABILITY = 0.8;
     private static final float OBSIDIAN_BLAST_RESISTANCE = 1200.0F;
 
+    private static final Direction[] NEIGHBORS = Direction.values();
+    static final List<BlockPos> OFFSETS = collectOffsets();
+
     private LargeTntExplosion() {
     }
 
     public static void detonate(ServerLevel level, Entity source, double centerX, double centerY, double centerZ) {
-        List<BlockPos> targets = collect(BlockPos.containing(centerX, centerY, centerZ));
         damageEntities(level, source, centerX, centerY, centerZ);
-        new Session(level, source, centerX, centerY, centerZ, targets).start();
+        new Session(level, source, centerX, centerY, centerZ).start();
     }
 
-    private static List<BlockPos> collect(BlockPos center) {
+    private static List<BlockPos> collectOffsets() {
         int radius = LargeTntEntity.MELTING_RADIUS;
         int radiusSqr = radius * radius;
         List<BlockPos> targets = new ArrayList<>();
@@ -49,13 +51,13 @@ public final class LargeTntExplosion {
                     if (dx * dx + dy * dy + dz * dz > radiusSqr) {
                         continue;
                     }
-                    targets.add(center.offset(dx, dy, dz));
+                    targets.add(new BlockPos(dx, dy, dz));
                 }
             }
         }
-        targets.sort(Comparator.comparingDouble(pos -> pos.distToCenterSqr(center.getX() + 0.5, center.getY() + 0.5,
-            center.getZ() + 0.5)));
-        return targets;
+        // 同距离的方块保持生成顺序，避免改变随机掉落和熔融的判定顺序。
+        targets.sort(Comparator.comparingDouble(pos -> pos.distSqr(BlockPos.ZERO)));
+        return List.copyOf(targets);
     }
 
     private static void damageEntities(ServerLevel level, Entity source, double x, double y, double z) {
@@ -90,17 +92,16 @@ public final class LargeTntExplosion {
         private final double centerX;
         private final double centerY;
         private final double centerZ;
-        private final List<BlockPos> targets;
+        private final BlockPos center;
         private int index;
 
-        private Session(ServerLevel level, Entity source, double centerX, double centerY, double centerZ,
-                        List<BlockPos> targets) {
+        private Session(ServerLevel level, Entity source, double centerX, double centerY, double centerZ) {
             this.level = level;
             this.source = source;
             this.centerX = centerX;
             this.centerY = centerY;
             this.centerZ = centerZ;
-            this.targets = targets;
+            this.center = BlockPos.containing(centerX, centerY, centerZ);
         }
 
         private void start() {
@@ -109,13 +110,11 @@ public final class LargeTntExplosion {
 
         @SubscribeEvent
         public void onServerTick(ServerTickEvent.Post event) {
-            int processed = 0;
-            while (this.index < this.targets.size() && processed < BLOCKS_PER_TICK) {
-                BlockPos pos = this.targets.get(this.index++);
-                processed++;
-                this.process(pos);
+            int end = Math.min(this.index + BLOCKS_PER_TICK, OFFSETS.size());
+            while (this.index < end) {
+                this.process(this.center.offset(OFFSETS.get(this.index++)));
             }
-            if (this.index >= this.targets.size()) {
+            if (this.index >= OFFSETS.size()) {
                 NeoForge.EVENT_BUS.unregister(this);
             }
         }
@@ -197,7 +196,7 @@ public final class LargeTntExplosion {
     }
 
     private static boolean isExposed(ServerLevel level, BlockPos pos) {
-        for (Direction direction : Direction.values()) {
+        for (Direction direction : NEIGHBORS) {
             if (level.getBlockState(pos.relative(direction)).isAir()) {
                 return true;
             }
