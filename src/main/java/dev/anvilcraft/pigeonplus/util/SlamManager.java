@@ -22,6 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -79,7 +80,7 @@ public final class SlamManager {
     /**
      * 已起跳、等待落地的玩家：UUID → 起跳时的 gameTime。
      */
-    private static final Map<UUID, Long> AIRBORNE = new HashMap<>();
+    private static final Map<UUID, AirborneState> AIRBORNE = new HashMap<>();
 
     /**
      * 正在扩散的冲击波。
@@ -101,6 +102,9 @@ public final class SlamManager {
      * <p>单人生存下两侧同 JVM、UUID 相同，同一个键会被两端各写一次；
      * 但两端只在各自的开始/结束时刻增删，语义一致，不会互相干扰。
      */
+    private record AirborneState(ServerLevel level, long startGameTime, Vec3 startPosition, @Nullable Vec3 landing) {
+    }
+
     private static final Set<UUID> CLIENT_BUSY = ConcurrentHashMap.newKeySet();
 
     private SlamManager() {
@@ -139,7 +143,7 @@ public final class SlamManager {
         if (SkillGate.isBusy(player)) return;
 
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.SEISMIC_SLAM);
-        AIRBORNE.put(player.getUUID(), level.getGameTime());
+        AIRBORNE.put(player.getUUID(), new AirborneState(level, level.getGameTime(), player.position(), null));
 
         // 方向取视线水平分量：朝哪看就往哪跃
         Vec3 look = player.getLookAngle();
@@ -188,9 +192,7 @@ public final class SlamManager {
         if (landing == null) return false;
 
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.SEISMIC_SLAM);
-        AIRBORNE.put(player.getUUID(), level.getGameTime());
-
-        PacketDistributor.sendToPlayer(player, SlamFlightPacket.of(landing));
+        AIRBORNE.put(player.getUUID(), new AirborneState(level, level.getGameTime(), player.position(), landing));
         level.playSound(
             null, player.getX(), player.getY(), player.getZ(),
             AddonSounds.SEISMIC_SLAM_LEAP.get(), SoundSource.PLAYERS, 1.0f, 1.2f
@@ -231,10 +233,24 @@ public final class SlamManager {
      */
     public static void impact(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
-        Long startTime = AIRBORNE.remove(player.getUUID());
-        if (startTime == null) return;
+        AirborneState state = AIRBORNE.get(player.getUUID());
+        if (state == null) {
+            return;
+        }
+        if (state.level != level) {
+            AIRBORNE.remove(player.getUUID());
+            return;
+        }
+        long elapsed = level.getGameTime() - state.startGameTime;
+        if (elapsed < MIN_AIRTIME_TICKS || (!player.onGround() && state.landing == null)) {
+            return;
+        }
+        if (state.landing != null && player.position().distanceToSqr(state.landing) > 4.0) {
+            return;
+        }
+        AIRBORNE.remove(player.getUUID());
 
-        int airtime = (int) (level.getGameTime() - startTime);
+        int airtime = (int) elapsed;
         float damage = damageForAirtime(airtime);
 
         applySectorDamage(level, player, damage);
