@@ -164,7 +164,21 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         }
     }
 
+    private void removeHeatProducers() {
+        if (this.level instanceof ServerLevel serverLevel) {
+            HeaterManager.removeProducer(this.worldPosition, serverLevel, AddonHeaterInfos.NO_MAGNET_NOZZLE_EXHAUST);
+            HeaterManager.removeProducer(this.worldPosition, serverLevel, AddonHeaterInfos.MAGNET_NOZZLE_EXHAUST);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        this.removeHeatProducers();
+        super.setRemoved();
+    }
+
     private void stopExhaust() {
+        this.removeHeatProducers();
         if (this.duration == 0 && this.blockedTicks == 0) {
             return;
         }

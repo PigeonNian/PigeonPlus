@@ -15,7 +15,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Objects;
 
 public class ElectricBlenderBlockEntity extends BlockEntity implements IPowerConsumer {
     public static final int POWER = 32;
@@ -60,7 +59,15 @@ public class ElectricBlenderBlockEntity extends BlockEntity implements IPowerCon
 
     @Override
     public Level getCurrentLevel() {
-        return Objects.requireNonNull(this.getLevel());
+        return this.getLevel();
+    }
+
+    @Override
+    public void setRemoved() {
+        if (this.level instanceof Level level && !level.isClientSide) {
+            HeaterManager.removeProducer(this.worldPosition, level, AddonHeaterInfos.ELECTRIC_BLENDER);
+        }
+        super.setRemoved();
     }
 
     @Override
