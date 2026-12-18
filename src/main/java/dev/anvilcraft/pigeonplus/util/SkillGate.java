@@ -1,6 +1,7 @@
 package dev.anvilcraft.pigeonplus.util;
 
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodData;
 
 /**
  * 铁拳技能的互斥门禁：任一技能处于「占用阶段」时，其他技能不得起手。
@@ -27,7 +28,13 @@ import net.minecraft.world.entity.player.Player;
  * {@code isUsingItem()} 尚为 false），因此不存在自我死锁。
  */
 public final class SkillGate {
+    private static final int PUNCH_HUNGER_COST = 3;
+
     private SkillGate() {
+    }
+
+    static void consumePunchHunger(FoodData food) {
+        food.setFoodLevel(Math.max(0, food.getFoodLevel() - PUNCH_HUNGER_COST));
     }
 
     /**

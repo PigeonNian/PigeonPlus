@@ -75,8 +75,6 @@ public final class RocketPunchManager {
 
     /** 撞墙眩晕时长（0.15 秒 = 3 tick）。 */
     private static final int WALL_STUN_TICKS = 3;
-    /** 火箭重拳成功释放时消耗的饱食度。 */
-    private static final int HUNGER_COST = 3;
 
     /** 冲刺的活跃状态，key 为玩家 UUID。 */
     private static final Map<UUID, DashState> ACTIVE_DASHES = new HashMap<>();
@@ -144,7 +142,7 @@ public final class RocketPunchManager {
         if (isOnCooldown(player, player.getMainHandItem())) {
             return;
         }
-        player.getFoodData().setFoodLevel(player.getFoodData().getFoodLevel() - HUNGER_COST);
+        SkillGate.consumePunchHunger(player.getFoodData());
 
         double ratio = Math.min(1.0, (double) chargeTicks / FULL_CHARGE_TICKS);
         double distance = MIN_DASH_DISTANCE + (MAX_DASH_DISTANCE - MIN_DASH_DISTANCE) * ratio;

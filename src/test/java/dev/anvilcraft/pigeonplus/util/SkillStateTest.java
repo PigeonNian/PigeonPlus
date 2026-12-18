@@ -1,5 +1,6 @@
 package dev.anvilcraft.pigeonplus.util;
 
+import net.minecraft.world.food.FoodData;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
@@ -17,6 +18,18 @@ final class SkillStateTest {
         climbingKeepsFirstImpulseUntilDashEnds();
         verticalAndHorizontalMovementKeepTheirOwnDuration();
         horizontalProjectionPreservesHeading();
+        punchHungerStopsAtZero();
+    }
+
+    private static void punchHungerStopsAtZero() {
+        FoodData food = new FoodData();
+        food.setFoodLevel(5);
+        SkillGate.consumePunchHunger(food);
+        assert food.getFoodLevel() == 2;
+        SkillGate.consumePunchHunger(food);
+        assert food.getFoodLevel() == 0;
+        SkillGate.consumePunchHunger(food);
+        assert food.getFoodLevel() == 0;
     }
 
     private static void horizontalProjectionPreservesHeading() {

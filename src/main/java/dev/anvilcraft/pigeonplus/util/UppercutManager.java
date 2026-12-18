@@ -107,6 +107,7 @@ public final class UppercutManager {
             return;
         }
 
+        SkillGate.consumePunchHunger(player.getFoodData());
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.UPPERCUT);
         // 登记服务端的上升状态，供技能互斥使用
         ASCENDING.put(player.getUUID(), ASCENT_TICKS);
