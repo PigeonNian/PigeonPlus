@@ -99,12 +99,13 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
         return vec4(0.0);
     }
 
-    // 将压缩锥和膨胀锥的薄壳叠在柔和的中心上，斜视时仍能看到锥面。
-    float cone = min(cell / 0.38, (1.0 - cell) / 0.62);
-    float shell = d - (methane ? 0.37 : 0.68) * cone;
-    float ridge = exp(-55.0 * shell * shell) * smoothstep(0.0, 0.34, cone);
-    float diamond = 1.0 - smoothstep(-0.21, 0.24, shell);
-    float compression = shock * (0.75 * ridge + 1.9 * diamond) * (kerosene ? 0.38 : 1.65);
+    // 每道亮锥从靠喷口的轴心向下游张开，周期交界处只淡出亮度，避免半径回缩形成菱形。
+    float cone = clamp((cell - 0.08) / 0.80, 0.0, 1.0);
+    float coneRadius = (methane ? 0.41 : 0.68) * cone;
+    float shell = (d - coneRadius) / mix(0.085, 0.14, cone);
+    float ridge = exp(-shell * shell);
+    float interior = 1.0 - smoothstep(-1.2, 1.2, shell);
+    float coneLight = shock * smoothstep(0.06, 0.16, cell) * (1.0 - smoothstep(0.84, 0.96, cell));
     float throat = exp(-t * (methane ? 62.0 : 32.0)) * (1.0 - smoothstep(0.55, 1.04, d));
     float core = exp(-2.9 * d * d);
     float mantle = 1.0 - smoothstep(0.62, 1.22, d);
@@ -117,7 +118,7 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
         float band = d - 0.82 - 0.07 * detail;
         float sheath = exp(-32.0 * band * band) * (1.0 + 0.42 * streak);
         float hot = 3.2 * throat + 0.46 * core * exp(-7.5 * t);
-        float shockLight = shock * (0.86 * ridge + 0.62 * diamond) * (1.0 - smoothstep(0.20, 0.50, t));
+        float shockLight = coneLight * (0.86 * ridge + 0.62 * interior) * (1.0 - smoothstep(0.20, 0.50, t));
         float mist = (0.19 * plume + 0.095 * sheath + 0.035 * halo) * (1.0 - 0.66 * t);
         vec3 vapor = mix(vec3(0.48, 0.69, 1.0), vec3(0.83, 0.81, 0.91), smoothstep(0.06, 0.48, t));
         vec3 emission = vec3(0.86, 0.95, 1.0) * hot + vec3(0.66, 0.72, 1.0) * shockLight + vapor * mist;
@@ -132,6 +133,9 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
         float curl = flowNoise(vec2(5.0 * d + detail, 21.0 * (t - 0.055 * jet.x) + 1.7 * streak));
         float breakup = smoothstep(0.06, 0.59, t) * rim * (curl + 0.55 * streak);
         float whiteCore = 1.0 - smoothstep(0.46, 0.94, d - 0.28 * breakup + 0.24 * tail);
+        // 白芯接近饱和时，压低锥面外的亮度才能看清激波边界。
+        whiteCore *= 1.0 - 0.86 * pressure * (1.0 - smoothstep(0.10, 0.48, t));
+        float compression = coneLight * (1.4 * ridge + 2.3 * interior);
         float hot = 3.5 * throat + compression + (2.55 + 0.85 * core) * whiteCore * (1.0 - 0.84 * tail);
         float gold = (2.25 + 0.95 * breakup) * plume;
         float fringeGlow = exp(-0.62 * d * d) * (0.82 + 0.32 * streak) + mantle * rim * (0.83 + 0.50 * breakup);
@@ -150,7 +154,7 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
     float shear = d - 0.92 - 0.095 * detail - 0.12 * mixing * streak;
     float jacket = exp(-34.0 * shear * shear) * (1.0 + 0.62 * streak);
     float blue = (0.50 * mantle + 0.18 * halo) * (1.0 - 0.90 * mixing);
-    float hot = 2.5 * throat + shock * smoothstep(0.0, 0.48, cone) * (0.84 * ridge + 1.12 * diamond + 0.14 * core);
+    float hot = 2.5 * throat + coneLight * (0.84 * ridge + 1.12 * interior + 0.14 * core);
     float wisps = smoothstep(-0.12, 0.65, streak + 0.32 * detail);
     float exhaust = smoothstep(0.0, 0.095, t) * (0.43 * jacket + mixing * (0.64 * plume + 0.62 * mantle * wisps));
     vec3 downstream = mix(vec3(0.92, 0.28, 0.45), vec3(1.0, 0.48, 0.76), mixing);
