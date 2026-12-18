@@ -393,8 +393,7 @@ public final class RocketPunchManager {
                 iterator.remove();
                 // 清除无敌帧，保证撞墙伤害必定结算
                 target.invulnerableTime = 0;
-                Entity attacker = level.getEntity(state.attackerId);
-                target.hurt(AddonDamageTypes.rocketPunchWallSlam(level, attacker), state.wallDamage);
+                target.hurt(AddonDamageTypes.rocketPunchWallSlam(level, level.getEntity(state.attackerId)), state.wallDamage);
                 applyStun(target);
                 level.playSound(
                     null, target.getX(), target.getY(), target.getZ(),

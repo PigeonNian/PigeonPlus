@@ -17,6 +17,7 @@ import java.util.List;
 public final class AddonCubeSelection {
     private static final AABB DYNAMIC_BOUNDS = new AABB(-2, -2, -2, 3, 3, 3);
     private static boolean enabled;
+    private static boolean excluded;
 
     private AddonCubeSelection() {
     }
@@ -30,6 +31,10 @@ public final class AddonCubeSelection {
     }
 
     public static void excludeFromPrecisePicking() {
+        if (excluded) {
+            return;
+        }
+        excluded = true;
         for (Block block : AddonModelSelectionDenylist.disabledPrecisePicking()) {
             CubeSelection.exclude(block);
         }

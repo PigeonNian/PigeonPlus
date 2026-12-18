@@ -59,21 +59,14 @@ public record NozzleJetRecipe(
 
     @Override
     public boolean matches(Input input, Level level) {
-        long fuelAvailable = 0;
-        long oxidizerAvailable = 0;
+        boolean hasFuel = false;
+        long available = 0;
         for (int i = 0; i < input.fluids.getTanks(); i++) {
             FluidStack stack = input.fluids.getFluidInTank(i);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            if (oxidizer.test(stack)) {
-                oxidizerAvailable += stack.getAmount();
-            } else if (fuel.test(stack)) {
-                fuelAvailable += stack.getAmount();
-            }
-            if (fuelAvailable >= fuelAmount && oxidizerAvailable >= oxidizerAmount) {
-                return true;
-            }
+            if (stack.isEmpty()) continue;
+            if (oxidizer.test(stack)) available += stack.getAmount();
+            else if (fuel.test(stack)) hasFuel = true;
+            if (hasFuel && available * fuelAmount >= oxidizerAmount) return true;
         }
         return false;
     }

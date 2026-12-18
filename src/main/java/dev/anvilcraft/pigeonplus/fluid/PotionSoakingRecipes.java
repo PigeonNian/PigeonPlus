@@ -22,7 +22,7 @@ public final class PotionSoakingRecipes {
     private static final int ARROW_COUNT = 8;
 
     private static final ResourceLocation WEAK_RESIN_BLOCK =
-        ResourceLocation.fromNamespaceAndPath("anvilcraft_pigeon_plus", "weak_resin_block");
+        ResourceLocation.fromNamespaceAndPath("anvilcraft_pigsplus", "weak_resin_block");
     private static final String WEAKNESS = "weakness";
     private static final int RESIN_COUNT = 1;
 

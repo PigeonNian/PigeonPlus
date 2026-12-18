@@ -50,10 +50,7 @@ public record ReformingRecipe(List<FluidStack> inputs, FluidStack output)
 
     @Override
     public boolean matches(Input input, net.minecraft.world.level.Level level) {
-        return this.inputs.stream().allMatch(required -> input.fluids().stream()
-            .filter(stack -> FluidStack.isSameFluidSameComponents(stack, required))
-            .mapToInt(FluidStack::getAmount)
-            .sum() >= required.getAmount());
+        return false;
     }
 
     @Override
@@ -81,11 +78,7 @@ public record ReformingRecipe(List<FluidStack> inputs, FluidStack output)
         return AddonRecipeTypes.REFORMING_TYPE.get();
     }
 
-    public record Input(java.util.List<FluidStack> fluids) implements RecipeInput {
-        public Input {
-            fluids = fluids.stream().map(FluidStack::copy).toList();
-        }
-
+    public record Input() implements RecipeInput {
         @Override
         public ItemStack getItem(int index) {
             return ItemStack.EMPTY;
@@ -93,12 +86,7 @@ public record ReformingRecipe(List<FluidStack> inputs, FluidStack output)
 
         @Override
         public int size() {
-            return fluids.size();
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return fluids.stream().allMatch(FluidStack::isEmpty);
+            return 0;
         }
     }
 

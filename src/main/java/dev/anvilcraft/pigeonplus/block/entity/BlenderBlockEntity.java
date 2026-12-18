@@ -78,7 +78,7 @@ public class BlenderBlockEntity extends BlockEntity {
 
     private void onAirChanged() {
         this.setChanged();
-        this.setWorking(this.hasHead() && this.compressedAirTank.getFluidAmount() > 0);
+        this.setWorking(this.compressedAirTank.getFluidAmount() > 0);
     }
 
     private void setWorking(boolean working) {

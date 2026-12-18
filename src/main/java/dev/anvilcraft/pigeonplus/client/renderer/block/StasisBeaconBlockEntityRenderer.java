@@ -114,10 +114,6 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
         NEXT_STASIS_EFFECT_ENTITY_IDS.clear();
     }
 
-    public static boolean hasDeferredChains() {
-        return !DEFERRED_CHAINS.isEmpty();
-    }
-
     public static void renderDeferredChains(PoseStack poseStack, MultiBufferSource bufferSource, Vec3 camera) {
         if (DEFERRED_CHAINS.isEmpty()) {
             return;
@@ -198,38 +194,32 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
     private record TintedChainVertexConsumer(VertexConsumer delegate, int alpha) implements VertexConsumer {
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
-            this.delegate.addVertex(x, y, z);
-            return this;
+            return this.delegate.addVertex(x, y, z);
         }
 
         @Override
         public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            this.delegate.setColor(CHAIN_R, CHAIN_G, CHAIN_B, this.alpha);
-            return this;
+            return this.delegate.setColor(CHAIN_R, CHAIN_G, CHAIN_B, this.alpha);
         }
 
         @Override
         public VertexConsumer setUv(float u, float v) {
-            this.delegate.setUv(u, v);
-            return this;
+            return this.delegate.setUv(u, v);
         }
 
         @Override
         public VertexConsumer setUv1(int u, int v) {
-            this.delegate.setUv1(u, v);
-            return this;
+            return this.delegate.setUv1(u, v);
         }
 
         @Override
         public VertexConsumer setUv2(int u, int v) {
-            this.delegate.setUv2(u, v);
-            return this;
+            return this.delegate.setUv2(u, v);
         }
 
         @Override
         public VertexConsumer setNormal(float x, float y, float z) {
-            this.delegate.setNormal(x, y, z);
-            return this;
+            return this.delegate.setNormal(x, y, z);
         }
     }
 

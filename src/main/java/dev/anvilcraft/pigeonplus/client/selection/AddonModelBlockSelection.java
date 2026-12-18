@@ -66,9 +66,6 @@ public final class AddonModelBlockSelection {
         boolean multipart = block instanceof AbstractMultiPartBlock<?>;
         List<SelectionPart> outline = snapshot.outlines().get(state);
         List<SelectionPart> extra = rendererParts(level, pos, state, partialTick);
-        if (outline == null && extra.isEmpty()) {
-            return;
-        }
         // 已被 anvillib 画过方块模型描边时，这里只补它画不到的渲染器部件，
         // 避免同一圈描边叠两次。
         boolean drawnByLib = event.isCanceled();

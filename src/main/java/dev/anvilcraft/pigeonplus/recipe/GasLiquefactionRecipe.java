@@ -34,10 +34,7 @@ public record GasLiquefactionRecipe(FluidStack input, FluidStack output) impleme
 
     @Override
     public boolean matches(Input input, net.minecraft.world.level.Level level) {
-        return input.fluids().stream()
-            .filter(stack -> FluidStack.isSameFluidSameComponents(stack, this.input))
-            .mapToInt(FluidStack::getAmount)
-            .sum() >= this.input.getAmount();
+        return false;
     }
 
     @Override
@@ -65,11 +62,7 @@ public record GasLiquefactionRecipe(FluidStack input, FluidStack output) impleme
         return dev.anvilcraft.pigeonplus.init.AddonRecipeTypes.GAS_LIQUEFACTION_TYPE.get();
     }
 
-    public record Input(java.util.List<FluidStack> fluids) implements RecipeInput {
-        public Input {
-            fluids = fluids.stream().map(FluidStack::copy).toList();
-        }
-
+    public record Input() implements RecipeInput {
         @Override
         public ItemStack getItem(int index) {
             return ItemStack.EMPTY;
@@ -77,12 +70,7 @@ public record GasLiquefactionRecipe(FluidStack input, FluidStack output) impleme
 
         @Override
         public int size() {
-            return fluids.size();
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return fluids.stream().allMatch(FluidStack::isEmpty);
+            return 0;
         }
     }
 

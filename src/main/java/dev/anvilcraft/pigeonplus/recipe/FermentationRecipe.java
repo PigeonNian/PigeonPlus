@@ -29,10 +29,7 @@ public record FermentationRecipe(FluidStack input, FluidStack output) implements
 
     @Override
     public boolean matches(Input input, net.minecraft.world.level.Level level) {
-        return input.fluids().stream()
-            .filter(stack -> FluidStack.isSameFluidSameComponents(stack, this.input))
-            .mapToInt(FluidStack::getAmount)
-            .sum() >= this.input.getAmount();
+        return false;
     }
 
     @Override
@@ -60,11 +57,7 @@ public record FermentationRecipe(FluidStack input, FluidStack output) implements
         return AddonRecipeTypes.FERMENTATION_TYPE.get();
     }
 
-    public record Input(java.util.List<FluidStack> fluids) implements RecipeInput {
-        public Input {
-            fluids = fluids.stream().map(FluidStack::copy).toList();
-        }
-
+    public record Input() implements RecipeInput {
         @Override
         public ItemStack getItem(int index) {
             return ItemStack.EMPTY;
@@ -72,12 +65,7 @@ public record FermentationRecipe(FluidStack input, FluidStack output) implements
 
         @Override
         public int size() {
-            return fluids.size();
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return fluids.stream().allMatch(FluidStack::isEmpty);
+            return 0;
         }
     }
 
