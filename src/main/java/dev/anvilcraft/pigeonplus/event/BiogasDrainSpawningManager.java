@@ -5,7 +5,6 @@ import dev.anvilcraft.pigeonplus.util.GasEscapeUtil;
 import dev.dubhe.anvilcraft.block.entity.fluid.DrainBlockEntity;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Enemy;
@@ -16,30 +15,23 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public class BiogasDrainSpawningManager {
-    public static final double BLOCKING_RANGE = 15.0;
+    public static final double BLOCKING_RANGE = 15;
 
-    private static final Map<Level, BiogasDrainSpawningManager> INSTANCES = new HashMap<>();
+    // 坐标集合不引用世界，世界卸载后可随弱键一起回收。
+    private static final Map<Level, Set<BlockPos>> DRAINS = Collections.synchronizedMap(new WeakHashMap<>());
 
-    private final Set<BlockPos> biogasDrains = Collections.synchronizedSet(new ObjectOpenHashSet<>());
-    private final Level level;
-
-    private BiogasDrainSpawningManager(Level level) {
-        this.level = level;
+    private BiogasDrainSpawningManager() {
     }
 
     public static void addBiogasDrain(Level level, BlockPos pos) {
-        getInstance(level).biogasDrains.add(pos.immutable());
-    }
-
-    private static BiogasDrainSpawningManager getInstance(Level level) {
-        return INSTANCES.computeIfAbsent(level, BiogasDrainSpawningManager::new);
+        DRAINS.computeIfAbsent(level, key -> Collections.synchronizedSet(new ObjectOpenHashSet<>())).add(pos.immutable());
     }
 
     public static AABB blockingArea(BlockPos pos) {
@@ -58,23 +50,27 @@ public class BiogasDrainSpawningManager {
         if (!(mob instanceof Enemy)) {
             return;
         }
-        Entity entity = event.getEntity();
-        Level level = entity.level();
-        BiogasDrainSpawningManager manager = getInstance(level);
-        Iterator<BlockPos> iterator = manager.biogasDrains.iterator();
-        while (iterator.hasNext()) {
-            BlockPos drainPos = iterator.next();
-            if (!level.isLoaded(drainPos)) {
-                continue;
-            }
-            if (!(level.getBlockEntity(drainPos) instanceof DrainBlockEntity drain)
-                || !GasEscapeUtil.hasStoredBiogas(drain.getFluidHandler())) {
-                iterator.remove();
-                continue;
-            }
-            if (blockingArea(drainPos).contains(entity.position())) {
-                event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
-                return;
+        Level level = mob.level();
+        Set<BlockPos> drains = DRAINS.get(level);
+        if (drains == null) {
+            return;
+        }
+        synchronized (drains) {
+            Iterator<BlockPos> iterator = drains.iterator();
+            while (iterator.hasNext()) {
+                BlockPos drainPos = iterator.next();
+                if (!level.isLoaded(drainPos)) {
+                    continue;
+                }
+                if (!(level.getBlockEntity(drainPos) instanceof DrainBlockEntity drain)
+                    || !GasEscapeUtil.hasStoredBiogas(drain.getFluidHandler())) {
+                    iterator.remove();
+                    continue;
+                }
+                if (blockingArea(drainPos).contains(mob.position())) {
+                    event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+                    return;
+                }
             }
         }
     }

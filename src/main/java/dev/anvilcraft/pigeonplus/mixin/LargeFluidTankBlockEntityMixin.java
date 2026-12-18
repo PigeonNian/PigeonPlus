@@ -8,6 +8,7 @@ import dev.dubhe.anvilcraft.block.entity.LargeFluidTankBlockEntity;
 import dev.dubhe.anvilcraft.block.state.Cube3x3PartHalf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -27,25 +28,34 @@ public abstract class LargeFluidTankBlockEntityMixin {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void pigeonplus$liquefyGasInTank(CallbackInfo ci) {
-        LargeFluidTankBlockEntity self = (LargeFluidTankBlockEntity) (Object) this;
-        Level level = self.getLevel();
+        LargeFluidTankBlockEntity thiz = (LargeFluidTankBlockEntity) (Object) this;
+        Level level = thiz.getLevel();
         if (level == null || level.isClientSide()) {
             return;
         }
-        if (!self.getBlockState().getValue(LargeFluidTankBlock.HALF).equals(Cube3x3PartHalf.MID_CENTER)) {
+        if (!thiz.getBlockState().getValue(LargeFluidTankBlock.HALF).equals(Cube3x3PartHalf.MID_CENTER)) {
             return;
         }
-        IFluidHandler handler = self.getFluidHandler();
-        BlockPos pos = self.getBlockPos();
+        IFluidHandler handler = thiz.getFluidHandler();
+        BlockPos pos = thiz.getBlockPos();
 
         List<GasLiquefactionRecipe> recipes = pigeonplus$findRecipes(level, handler);
         if (recipes.isEmpty()) {
             return;
         }
         Fluid gas = recipes.getFirst().input().getFluid();
-        int totalCapacity = pigeonplus$totalCapacity(handler);
-        int totalAmount = pigeonplus$totalAmount(handler);
-        int gasAmount = pigeonplus$gasAmount(handler, gas);
+        int totalCapacity = 0;
+        int totalAmount = 0;
+        int gasAmount = 0;
+        for (int i = 0; i < handler.getTanks(); i++) {
+            totalCapacity += handler.getTankCapacity(i);
+            FluidStack stored = handler.getFluidInTank(i);
+            int amount = stored.getAmount();
+            totalAmount += amount;
+            if (stored.getFluid().isSame(gas)) {
+                gasAmount += amount;
+            }
+        }
         if (totalCapacity <= 0 || gasAmount <= 0 || totalAmount < totalCapacity) {
             GasLiquefactionTracker.clear(level, pos, gas);
             return;
@@ -76,14 +86,18 @@ public abstract class LargeFluidTankBlockEntityMixin {
         if (server == null) {
             return List.of();
         }
+        List<RecipeHolder<GasLiquefactionRecipe>> candidates = null;
+        List<GasLiquefactionRecipe> recipes = new ArrayList<>();
         for (int i = 0; i < handler.getTanks(); i++) {
             FluidStack stack = handler.getFluidInTank(i);
             if (stack.isEmpty()) {
                 continue;
             }
-            List<GasLiquefactionRecipe> recipes = new ArrayList<>();
-            for (var holder : server.getRecipeManager().getAllRecipesFor(
-                    AddonRecipeTypes.GAS_LIQUEFACTION_TYPE.get())) {
+            // 仅在本次扫描内复用配方列表，数据包重载后重新读取。
+            if (candidates == null) {
+                candidates = server.getRecipeManager().getAllRecipesFor(AddonRecipeTypes.GAS_LIQUEFACTION_TYPE.get());
+            }
+            for (var holder : candidates) {
                 if (holder.value().input().getFluid().isSame(stack.getFluid())) {
                     recipes.add(holder.value());
                 }
@@ -93,36 +107,6 @@ public abstract class LargeFluidTankBlockEntityMixin {
             }
         }
         return List.of();
-    }
-
-    @Unique
-    private static int pigeonplus$gasAmount(IFluidHandler handler, Fluid gas) {
-        int amount = 0;
-        for (int i = 0; i < handler.getTanks(); i++) {
-            FluidStack stack = handler.getFluidInTank(i);
-            if (stack.getFluid().isSame(gas)) {
-                amount += stack.getAmount();
-            }
-        }
-        return amount;
-    }
-
-    @Unique
-    private static int pigeonplus$totalAmount(IFluidHandler handler) {
-        int total = 0;
-        for (int i = 0; i < handler.getTanks(); i++) {
-            total += handler.getFluidInTank(i).getAmount();
-        }
-        return total;
-    }
-
-    @Unique
-    private static int pigeonplus$totalCapacity(IFluidHandler handler) {
-        int total = 0;
-        for (int i = 0; i < handler.getTanks(); i++) {
-            total += handler.getTankCapacity(i);
-        }
-        return total;
     }
 
     @Unique
