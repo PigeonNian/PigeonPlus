@@ -22,7 +22,7 @@ import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.function.Predicate;
@@ -39,7 +39,7 @@ public final class NozzleExhaustUtil {
     private NozzleExhaustUtil() {
     }
 
-    // Kept as the visual/NBT identifier only. Multiple recipes may share a style.
+    // 多份配方可以共用同一渲染样式，存档只记录样式标识。
     public enum JetPropellant implements StringRepresentable {
         KEROSENE, METHANE, HYDROGEN;
 
@@ -55,21 +55,31 @@ public final class NozzleExhaustUtil {
 
     public static @Nullable NozzleJetRecipe findRecipe(LargeCauldronBlockEntity cauldron) {
         Level level = cauldron.getLevel();
-        // A block entity can restore its ignition flag before it is attached to a level.
+        // 方块实体恢复点火状态时可能还未加入世界。
         if (level == null) {
             var server = ServerLifecycleHooks.getCurrentServer();
-            if (server == null) return null;
+            if (server == null) {
+                return null;
+            }
             level = server.overworld();
-            if (level == null) return null;
+            if (level == null) {
+                return null;
+            }
         }
         var input = new NozzleJetRecipe.Input(cauldron.getFluids());
-        if (input.isEmpty()) return null;
+        if (input.isEmpty()) {
+            return null;
+        }
         RecipeHolder<NozzleJetRecipe> best = null;
         for (var holder : level.getRecipeManager().getAllRecipesFor(AddonRecipeTypes.NOZZLE_JET_TYPE.get())) {
             NozzleJetRecipe recipe = holder.value();
             if (best != null && (recipe.priority() < best.value().priority()
-                || (recipe.priority() == best.value().priority() && holder.id().compareTo(best.id()) >= 0))) continue;
-            if (recipe.matches(input, level)) best = holder;
+                || (recipe.priority() == best.value().priority() && holder.id().compareTo(best.id()) >= 0))) {
+                continue;
+            }
+            if (recipe.matches(input, level)) {
+                best = holder;
+            }
         }
         return best == null ? null : best.value();
     }
@@ -216,7 +226,7 @@ public final class NozzleExhaustUtil {
             && hasAnyPropellant(cauldron);
     }
 
-    public static LargeCauldronBlockEntity getStructuralCauldron(Level level, BlockPos nozzlePos) {
+    public static @Nullable LargeCauldronBlockEntity getStructuralCauldron(Level level, BlockPos nozzlePos) {
         StructuralJet jet = findStructuralJet(level, nozzlePos);
         return jet != null ? jet.cauldron() : null;
     }
@@ -233,29 +243,17 @@ public final class NozzleExhaustUtil {
 
     public static boolean isNozzleActive(Level level, BlockPos nozzlePos) {
         StructuralJet jet = findStructuralJet(level, nozzlePos);
-        return jet != null
-            && !isNozzlePowered(level, nozzlePos)
-            && canSustainJet(level, jet.cauldron());
+        return jet != null && jet.isActive(level, nozzlePos);
     }
 
     public static boolean isNozzlePowered(Level level, BlockPos nozzlePos) {
-        Direction facing = getStructuralFacing(level, nozzlePos);
-        if (facing == null) {
-            return level.hasNeighborSignal(nozzlePos);
-        }
-        for (BlockPos pos : BlockPos.betweenClosed(nozzlePos.offset(-1, -1, -1), nozzlePos.offset(1, 1, 1))) {
-            BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof NozzleBlock && state.getValue(NozzleBlock.FACING) == facing
-                && level.hasNeighborSignal(pos)) {
-                return true;
-            }
-        }
-        return false;
+        StructuralJet jet = findStructuralJet(level, nozzlePos);
+        return jet == null ? level.hasNeighborSignal(nozzlePos) : jet.isPowered(level, nozzlePos);
     }
 
     public static NozzleRingTargets collectRingTargets(Level level, BlockPos nozzlePos) {
         StructuralJet jet = findStructuralJet(level, nozzlePos);
-        if (jet == null || !isNozzleActive(level, nozzlePos)) {
+        if (jet == null || !jet.isActive(level, nozzlePos)) {
             return new NozzleRingTargets(Set.of(), Set.of(), Set.of());
         }
         Direction facing = jet.facing();
@@ -517,7 +515,7 @@ public final class NozzleExhaustUtil {
         return null;
     }
 
-    private static @Nullable StructuralJet findStructuralJet(Level level, BlockPos nozzlePos) {
+    public static @Nullable StructuralJet findStructuralJet(Level level, BlockPos nozzlePos) {
         BlockState state = level.getBlockState(nozzlePos);
         if (!(state.getBlock() instanceof NozzleBlock nozzle) || !nozzle.isMainPart(state)) {
             return null;
@@ -560,6 +558,21 @@ public final class NozzleExhaustUtil {
         }
     }
 
-    private record StructuralJet(LargeCauldronBlockEntity cauldron, Direction facing, BlockPos outletPos) {
+    /** 结构只在当前查询期间有效，扣除燃料或修改方块后须重新判定。 */
+    public record StructuralJet(LargeCauldronBlockEntity cauldron, Direction facing, BlockPos outletPos) {
+        public boolean isActive(Level level, BlockPos nozzlePos) {
+            return !isPowered(level, nozzlePos) && cauldron.isIgnited() && hasAnyPropellant(cauldron);
+        }
+
+        public boolean isPowered(Level level, BlockPos nozzlePos) {
+            for (BlockPos pos : BlockPos.betweenClosed(nozzlePos.offset(-1, -1, -1), nozzlePos.offset(1, 1, 1))) {
+                BlockState state = level.getBlockState(pos);
+                if (state.getBlock() instanceof NozzleBlock && state.getValue(NozzleBlock.FACING) == facing
+                    && level.hasNeighborSignal(pos)) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 }

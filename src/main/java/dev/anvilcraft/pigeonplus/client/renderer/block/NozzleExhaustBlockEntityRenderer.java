@@ -5,7 +5,6 @@ import dev.anvilcraft.pigeonplus.block.entity.NozzleExhaustBlockEntity;
 import dev.anvilcraft.pigeonplus.client.renderer.NozzleExhaustRenderer;
 import dev.anvilcraft.pigeonplus.client.sound.NozzleSoundController;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
-import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -30,45 +29,40 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
         int packedLight,
         int packedOverlay
     ) {
-        if (blockEntity.getLevel() == null) {
+        var level = blockEntity.getLevel();
+        if (level == null) {
             return;
         }
-        LargeCauldronBlockEntity cauldron = NozzleExhaustUtil.getStructuralCauldron(
-            blockEntity.getLevel(),
-            blockEntity.getBlockPos()
-        );
-        if (cauldron == null) {
-            NozzleSoundController.beginShutdown(blockEntity.getBlockPos());
+        BlockPos pos = blockEntity.getBlockPos();
+        var jet = NozzleExhaustUtil.findStructuralJet(level, pos);
+        if (jet == null) {
+            NozzleSoundController.beginShutdown(pos);
             return;
         }
-        Direction facing = NozzleExhaustUtil.getStructuralFacing(blockEntity.getLevel(), blockEntity.getBlockPos());
-        BlockPos outletPos = NozzleExhaustUtil.getStructuralOutletPos(blockEntity.getLevel(), blockEntity.getBlockPos());
-        if (facing == null || outletPos == null) {
-            NozzleSoundController.beginShutdown(blockEntity.getBlockPos());
-            return;
-        }
-        boolean active = NozzleExhaustUtil.isNozzleActive(blockEntity.getLevel(), blockEntity.getBlockPos())
-            && blockEntity.getExhaustPhase() != NozzleExhaustBlockEntity.ExhaustPhase.IDLE;
+        Direction facing = jet.facing();
+        BlockPos outletPos = jet.outletPos();
+        boolean active = blockEntity.getExhaustPhase() != NozzleExhaustBlockEntity.ExhaustPhase.IDLE
+            && jet.isActive(level, pos);
         if (active) {
-            NozzleSoundController.registerActive(blockEntity.getBlockPos());
+            NozzleSoundController.registerActive(pos);
         } else {
-            NozzleSoundController.beginShutdown(blockEntity.getBlockPos());
+            NozzleSoundController.beginShutdown(pos);
         }
-        var flame = NozzleSoundController.getFlameFrame(blockEntity.getBlockPos());
+        var flame = NozzleSoundController.getFlameFrame(pos);
         if (flame.ignition() <= 0 || flame.shutdown() >= 1) {
             return;
         }
         poseStack.pushPose();
         poseStack.translate(
-            outletPos.getX() - blockEntity.getBlockPos().getX(),
-            outletPos.getY() - blockEntity.getBlockPos().getY(),
-            outletPos.getZ() - blockEntity.getBlockPos().getZ()
+            outletPos.getX() - pos.getX(),
+            outletPos.getY() - pos.getY(),
+            outletPos.getZ() - pos.getZ()
         );
         NozzleExhaustRenderer.render(
             poseStack,
             bufferSource,
-            blockEntity.getLevel().getGameTime() + partialTick,
-            blockEntity.getBlockPos(),
+            level.getGameTime() + partialTick,
+            pos,
             facing,
             switch (blockEntity.getActivePropellant()) {
                 case METHANE -> NozzleExhaustRenderer.Propellant.METHANE;
@@ -76,7 +70,7 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
                 default -> NozzleExhaustRenderer.Propellant.KEROSENE;
             },
             NozzleExhaustUtil.getVisibleJetRenderLength(
-                blockEntity.getLevel(),
+                level,
                 outletPos,
                 facing,
                 NozzleExhaustRenderer.RENDER_LENGTH
@@ -107,14 +101,12 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
     @Override
     public AABB getRenderBoundingBox(NozzleExhaustBlockEntity blockEntity) {
         BlockPos pos = blockEntity.getBlockPos();
-        if (blockEntity.getLevel() == null) {
-            return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, PIGEONPLUS_MAX_RENDER_Y, pos.getZ() + 1.0);
+        var level = blockEntity.getLevel();
+        var jet = level == null ? null : NozzleExhaustUtil.findStructuralJet(level, pos);
+        if (jet == null) {
+            return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1d, PIGEONPLUS_MAX_RENDER_Y, pos.getZ() + 1d);
         }
-        Direction facing = NozzleExhaustUtil.getStructuralFacing(blockEntity.getLevel(), pos);
-        BlockPos outletPos = NozzleExhaustUtil.getStructuralOutletPos(blockEntity.getLevel(), pos);
-        if (facing == null || outletPos == null) {
-            return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, PIGEONPLUS_MAX_RENDER_Y, pos.getZ() + 1.0);
-        }
-        return NozzleExhaustUtil.getJetEffectBounds(outletPos, facing, NozzleExhaustRenderer.RENDER_LENGTH).inflate(NozzleExhaustRenderer.IGNITION_RADIUS * 1.5);
+        return NozzleExhaustUtil.getJetEffectBounds(jet.outletPos(), jet.facing(), NozzleExhaustRenderer.RENDER_LENGTH)
+            .inflate(NozzleExhaustRenderer.IGNITION_RADIUS * 1.5);
     }
 }

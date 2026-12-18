@@ -157,20 +157,18 @@ public final class NozzleSoundController {
         long now = System.nanoTime();
         refreshObservedLevel((ClientLevel) minecraft.level);
         if (!(minecraft.level.getBlockEntity(pos) instanceof NozzleExhaustBlockEntity blockEntity)
-            || !NozzleExhaustUtil.isNozzleActive(minecraft.level, pos)
             || blockEntity.getExhaustPhase() == NozzleExhaustBlockEntity.ExhaustPhase.IDLE) {
             beginShutdown(pos);
             return;
         }
+        var jet = NozzleExhaustUtil.findStructuralJet(minecraft.level, pos);
+        if (jet == null || !jet.isActive(minecraft.level, pos)) {
+            beginShutdown(pos);
+            return;
+        }
         SHUTDOWN_STATES.remove(pos);
-        Direction facing = NozzleExhaustUtil.getStructuralFacing(minecraft.level, pos);
-        if (facing == null) {
-            return;
-        }
-        BlockPos outletPos = NozzleExhaustUtil.getStructuralOutletPos(minecraft.level, pos);
-        if (outletPos == null) {
-            return;
-        }
+        Direction facing = jet.facing();
+        BlockPos outletPos = jet.outletPos();
         NozzleScreenShakeManager.getInstance().sustain(Vec3.atCenterOf(outletPos), shakeRange());
 
         SoundState state = SOUND_STATES.get(pos);

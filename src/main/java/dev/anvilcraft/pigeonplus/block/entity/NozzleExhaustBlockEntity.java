@@ -74,19 +74,16 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     }
 
     private void serverTick(ServerLevel level) {
-        LargeCauldronBlockEntity cauldron = NozzleExhaustUtil.getStructuralCauldron(level, this.worldPosition);
-        if (cauldron == null) {
+        var jet = NozzleExhaustUtil.findStructuralJet(level, this.worldPosition);
+        if (jet == null) {
             this.stopExhaust();
             return;
         }
-        Direction facing = NozzleExhaustUtil.getStructuralFacing(level, this.worldPosition);
-        BlockPos outletPos = NozzleExhaustUtil.getStructuralOutletPos(level, this.worldPosition);
-        if (facing == null || outletPos == null) {
-            this.stopExhaust();
-            return;
-        }
+        LargeCauldronBlockEntity cauldron = jet.cauldron();
+        Direction facing = jet.facing();
+        BlockPos outletPos = jet.outletPos();
         NozzleJetRecipe recipe = NozzleExhaustUtil.findRecipe(cauldron);
-        if (recipe == null || !cauldron.isIgnited() || NozzleExhaustUtil.isNozzlePowered(level, this.worldPosition)) {
+        if (recipe == null || !cauldron.isIgnited() || jet.isPowered(level, this.worldPosition)) {
             this.stopExhaust();
             return;
         }
@@ -124,15 +121,18 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     }
 
     private void clientTick(Level level) {
-        if (!NozzleExhaustUtil.isNozzleActive(level, this.worldPosition)
-            || this.getExhaustPhase() == ExhaustPhase.IDLE) {
+        if (this.getExhaustPhase() == ExhaustPhase.IDLE) {
+            return;
+        }
+        var jet = NozzleExhaustUtil.findStructuralJet(level, this.worldPosition);
+        if (jet == null || !jet.isActive(level, this.worldPosition)) {
             return;
         }
         if (this.duration < VISUAL_PARTICLE_DELAY_TICKS) {
             this.duration++;
             return;
         }
-        this.spawnParticles(level);
+        this.spawnParticles(level, jet.facing(), jet.outletPos());
         this.duration++;
     }
 
@@ -351,13 +351,8 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         }
     }
 
-    private void spawnParticles(Level level) {
+    private void spawnParticles(Level level, Direction facing, BlockPos outletPos) {
         RandomSource random = level.getRandom();
-        Direction facing = NozzleExhaustUtil.getStructuralFacing(level, this.worldPosition);
-        BlockPos outletPos = NozzleExhaustUtil.getStructuralOutletPos(level, this.worldPosition);
-        if (facing == null || outletPos == null) {
-            return;
-        }
         NozzleExhaustUtil.JetPropellant propellant = this.activePropellant;
         var intakeParticle = propellant == NozzleExhaustUtil.JetPropellant.HYDROGEN
             ? AddonParticles.ROLLING_HYDROGEN_PLASMA.get()
