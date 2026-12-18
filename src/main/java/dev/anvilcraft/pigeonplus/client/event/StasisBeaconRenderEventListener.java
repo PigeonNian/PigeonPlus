@@ -19,22 +19,23 @@ public class StasisBeaconRenderEventListener {
             return;
         }
 
-        var levelRenderer = event.getLevelRenderer();
-        var mainTarget = Minecraft.getInstance().getMainRenderTarget();
-        var weatherTarget = levelRenderer.getWeatherTarget();
-        if (weatherTarget != null) {
-            mainTarget.copyDepthFrom(weatherTarget);
-            mainTarget.bindWrite(false);
-        }
-
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
         Vec3 camera = event.getCamera().getPosition();
-        poseStack.pushPose();
-        poseStack.last().pose().mul(event.getModelViewMatrix());
-        StasisBeaconBlockEntityRenderer.renderDeferredChains(poseStack, bufferSource, camera);
-        bufferSource.endBatch();
+        if (StasisBeaconBlockEntityRenderer.hasDeferredChains()) {
+            var levelRenderer = event.getLevelRenderer();
+            var mainTarget = Minecraft.getInstance().getMainRenderTarget();
+            var weatherTarget = levelRenderer.getWeatherTarget();
+            if (weatherTarget != null) {
+                mainTarget.copyDepthFrom(weatherTarget);
+                mainTarget.bindWrite(false);
+            }
+            poseStack.pushPose();
+            poseStack.last().pose().mul(event.getModelViewMatrix());
+            StasisBeaconBlockEntityRenderer.renderDeferredChains(poseStack, bufferSource, camera);
+            bufferSource.endBatch();
+            poseStack.popPose();
+        }
         StasisBeaconBlockEntityRenderer.publishStasisEffectEntities();
-        poseStack.popPose();
     }
 }
