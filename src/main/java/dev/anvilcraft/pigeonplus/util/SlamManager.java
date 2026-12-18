@@ -141,13 +141,7 @@ public final class SlamManager {
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.SEISMIC_SLAM);
         AIRBORNE.put(player.getUUID(), level.getGameTime());
 
-        // 方向取视线水平分量：朝哪看就往哪跃
-        Vec3 look = player.getLookAngle();
-        Vec3 horizontal = new Vec3(look.x, 0.0, look.z);
-        if (horizontal.lengthSqr() < 1.0E-6) {
-            horizontal = new Vec3(0.0, 0.0, 1.0);
-        }
-        horizontal = horizontal.normalize();
+        Vec3 horizontal = PunchTargeting.horizontal(player.getLookAngle());
 
         PacketDistributor.sendToPlayer(
             player,
@@ -266,7 +260,7 @@ public final class SlamManager {
      */
     private static void spawnSectorEffect(ServerLevel level, ServerPlayer player) {
         Vec3 origin = player.position();
-        Vec3 forward = horizontalLook(player);
+        Vec3 forward = PunchTargeting.horizontal(player.getLookAngle());
 
         // 冲击点：脚下的地面层，避免粒子悬在半空
         double groundY = player.getY() + 0.1;
@@ -302,18 +296,6 @@ public final class SlamManager {
 
         // 3) 登记向外扩散的冲击波
         WAVES.add(new Shockwave(level, origin, forward, groundY));
-    }
-
-    /**
-     * 把注视方向投影成水平单位向量，退化时回退到 +Z。
-     */
-    private static Vec3 horizontalLook(ServerPlayer player) {
-        Vec3 look = player.getLookAngle();
-        Vec3 forward = new Vec3(look.x, 0.0, look.z);
-        if (forward.lengthSqr() < 1.0E-6) {
-            forward = new Vec3(0.0, 0.0, 1.0);
-        }
-        return forward.normalize();
     }
 
     /**
@@ -408,18 +390,13 @@ public final class SlamManager {
         AABB box = new AABB(origin, origin)
             .inflate(SECTOR_RADIUS, VERTICAL_RANGE, SECTOR_RADIUS);
 
-        Vec3 look = player.getLookAngle();
-        Vec3 forward = new Vec3(look.x, 0.0, look.z);
-        if (forward.lengthSqr() < 1.0E-6) {
-            forward = new Vec3(0.0, 0.0, 1.0);
-        }
-        forward = forward.normalize();
+        Vec3 forward = PunchTargeting.horizontal(player.getLookAngle());
         double cosLimit = Math.cos(Math.toRadians(SECTOR_HALF_ANGLE));
 
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
-            if (target == player || !target.isAlive() || target.isSpectator()) continue;
-            if (target instanceof Player other && !player.canHarmPlayer(other)) continue;
-            if (player.isPassengerOfSameVehicle(target)) continue;
+            if (!PunchTargeting.canHit(player, target)) {
+                continue;
+            }
 
             Vec3 toTarget = target.position().subtract(origin);
             Vec3 horizontal = new Vec3(toTarget.x, 0.0, toTarget.z);

@@ -16,6 +16,15 @@ final class SkillStateTest {
         invalidPacketOrdinalsDoNotSelectAnotherSkill();
         climbingKeepsFirstImpulseUntilDashEnds();
         verticalAndHorizontalMovementKeepTheirOwnDuration();
+        horizontalProjectionPreservesHeading();
+    }
+
+    private static void horizontalProjectionPreservesHeading() {
+        assert PunchTargeting.horizontal(new Vec3(0, 1, 0)).equals(new Vec3(0, 0, 1));
+        assert PunchTargeting.horizontal(new Vec3(-0.0009, -1, 0)).equals(new Vec3(0, 0, 1));
+        assert PunchTargeting.horizontal(new Vec3(-0.001, 1, 0)).equals(new Vec3(-1, 0, 0));
+        Vec3 direction = PunchTargeting.horizontal(new Vec3(3, -12, 4));
+        assert direction.distanceToSqr(new Vec3(0.6, 0, 0.8)) < 1E-20;
     }
 
     private static void cooldownsExpireIndependentlyAndAcceptResync() {

@@ -51,13 +51,7 @@ public final class UppercutManager {
     /** 上升结束后的滞空时长（1 秒 = 20 tick）。 */
     private static final int HOVER_TICKS = 5;
 
-    /**
-     * 滞空期间的重力倍率（-75% → 实际为重力的 25%）。
-     *
-     * <p>用 {@link Attributes#GRAVITY} 的瞬时修饰符实现，不需要 mixin：
-     * {@code LivingEntity#getDefaultGravity} 读的正是这个属性，
-     * 而 {@code travel} 每次都通过 {@code getGravity()} 取值。
-     */
+    /** 属性修饰符由服务端同步，客户端不重复叠加。 */
     private static final double HOVER_GRAVITY_REDUCTION = -0.25;
 
     /** 滞空重力修饰符的固定 id，便于精确移除。 */
@@ -72,13 +66,7 @@ public final class UppercutManager {
     /** 敌人被击飞后的眩晕时长（0.5 秒 = 10 tick）。 */
     private static final int STUN_TICKS = 10;
 
-    /**
-     * 正在滞空的玩家：UUID → 剩余 tick。
-     *
-     * <p>放在服务端：重力属性本身是 client-syncable 的（注册时 {@code setSyncable(true)}），
-     * 服务端加修饰符会自动同步到客户端，客户端不需要也不能再加一次——
-     * 两侧都加会变成 25% × 25% = 6.25%。
-     */
+    /** 滞空计时包含上升阶段，只有计时结束时才移除低重力。 */
     private static final Map<UUID, Integer> HOVERING = new HashMap<>();
 
     /**
@@ -115,21 +103,15 @@ public final class UppercutManager {
         // 登记服务端的上升状态，供技能互斥使用
         ASCENDING.put(player.getUUID(), ASCENT_TICKS);
 
-        // 面前的敌人：以视线水平方向为准，在玩家前方开一个判定盒
-        Vec3 look = player.getLookAngle();
-        Vec3 forward = new Vec3(look.x, 0.0, look.z);
-        if (forward.lengthSqr() < 1.0E-6) {
-            forward = new Vec3(0.0, 0.0, 1.0);
-        }
-        forward = forward.normalize();
+        Vec3 forward = PunchTargeting.horizontal(player.getLookAngle());
 
         Vec3 center = player.position().add(forward.scale(RANGE / 2.0));
         AABB area = new AABB(center, center).inflate(RANGE / 2.0 + HIT_INFLATE, HIT_INFLATE, RANGE / 2.0 + HIT_INFLATE);
 
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area)) {
-            if (target == player || !target.isAlive() || target.isSpectator()) continue;
-            if (target instanceof Player other && !player.canHarmPlayer(other)) continue;
-            if (player.isPassengerOfSameVehicle(target)) continue;
+            if (!PunchTargeting.canHit(player, target)) {
+                continue;
+            }
             // 只打身前：目标相对玩家的方向需与视线同侧
             Vec3 toTarget = target.position().subtract(player.position());
             Vec3 toTargetHorizontal = new Vec3(toTarget.x, 0.0, toTarget.z);
@@ -201,22 +183,7 @@ public final class UppercutManager {
      * 不在本维度的玩家必须跳过，否则会被别的维度误判为「已结束」。
      */
     public static void tickAscent(ServerLevel level) {
-        if (ASCENDING.isEmpty()) return;
-        Iterator<Map.Entry<UUID, Integer>> iterator = ASCENDING.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<UUID, Integer> entry = iterator.next();
-            ServerPlayer player = level.getServer().getPlayerList().getPlayer(entry.getKey());
-            if (player == null) {
-                iterator.remove();
-                continue;
-            }
-            if (player.serverLevel() != level) continue;
-            if (entry.getValue() <= 1) {
-                iterator.remove();
-            } else {
-                entry.setValue(entry.getValue() - 1);
-            }
-        }
+        tickPhase(level, ASCENDING, false);
     }
 
     /**
@@ -248,21 +215,29 @@ public final class UppercutManager {
      * 换维度的情况由「玩家当前所在维度的那次 tick」自然接续处理。
      */
     public static void tickHover(ServerLevel level) {
-        if (HOVERING.isEmpty()) return;
-        Iterator<Map.Entry<UUID, Integer>> iterator = HOVERING.entrySet().iterator();
+        tickPhase(level, HOVERING, true);
+    }
+
+    private static void tickPhase(ServerLevel level, Map<UUID, Integer> timers, boolean restoreGravity) {
+        if (timers.isEmpty()) {
+            return;
+        }
+        Iterator<Map.Entry<UUID, Integer>> iterator = timers.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<UUID, Integer> entry = iterator.next();
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(entry.getKey());
-            // 玩家离线：清掉记录（实体已不存在，无需也不必移除修饰符）
             if (player == null) {
                 iterator.remove();
                 continue;
             }
-            // 不在本维度：跳过，交给该玩家所在维度的 tick 处理
-            if (player.serverLevel() != level) continue;
-
+            // 每个维度都会触发一次事件，只有玩家所在维度推进计时。
+            if (player.serverLevel() != level) {
+                continue;
+            }
             if (entry.getValue() <= 1) {
-                removeHoverGravity(player);
+                if (restoreGravity) {
+                    removeHoverGravity(player);
+                }
                 iterator.remove();
             } else {
                 entry.setValue(entry.getValue() - 1);

@@ -68,11 +68,7 @@ public final class StasisTimeFreezeManager {
     }
 
     public static StasisInfo getInfo(Entity entity, long gameTime) {
-        FrozenEntityState state = FROZEN_ENTITIES.get(entity.getUUID());
-        if (state == null) {
-            return StasisInfo.EMPTY;
-        }
-        return state.info(gameTime);
+        return getInfo(entity.getUUID(), gameTime);
     }
 
     public static StasisInfo getInfo(UUID entityId, long gameTime) {
@@ -128,16 +124,8 @@ public final class StasisTimeFreezeManager {
 
     public static void release(Level level, UUID entityId, boolean applyStoredEffects) {
         FrozenEntityState state = FROZEN_ENTITIES.remove(entityId);
-        if (state == null || !(level instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        Entity entity = serverLevel.getEntity(entityId);
-        if (entity == null || !entity.isAlive()) {
-            return;
-        }
-        state.restore(entity);
-        if (applyStoredEffects) {
-            state.apply(entity);
+        if (state != null) {
+            state.release(level, entityId, applyStoredEffects);
         }
     }
 
@@ -151,21 +139,25 @@ public final class StasisTimeFreezeManager {
             UUID entityId = entry.getKey();
             FrozenEntityState state = entry.getValue();
             iterator.remove();
-            if (!(level instanceof ServerLevel serverLevel)) {
-                continue;
-            }
-            Entity entity = serverLevel.getEntity(entityId);
-            if (entity == null || !entity.isAlive()) {
-                continue;
-            }
-            state.restore(entity);
-            if (applyStoredEffects) {
-                state.apply(entity);
-            }
+            state.release(level, entityId, applyStoredEffects);
         }
     }
 
     private static final class FrozenEntityState {
+        private void release(Level level, UUID entityId, boolean applyStoredEffects) {
+            if (!(level instanceof ServerLevel serverLevel)) {
+                return;
+            }
+            Entity entity = serverLevel.getEntity(entityId);
+            if (entity == null || !entity.isAlive()) {
+                return;
+            }
+            this.restore(entity);
+            if (applyStoredEffects) {
+                this.apply(entity);
+            }
+        }
+
         private final BlockPos beaconPos;
         private final long startGameTime;
         private final Vec3 frozenPos;

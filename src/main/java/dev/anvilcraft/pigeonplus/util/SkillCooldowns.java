@@ -5,10 +5,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,7 +35,7 @@ public final class SkillCooldowns {
         ROCKET_PUNCH(80, KeyHint.USE),
         /** 上勾拳：冷却 6 秒，从释放瞬间开始计。触发键为 Shift（单按）。 */
         UPPERCUT(120, KeyHint.SHIFT),
-        /** 裂地重拳：冷却 6 秒，从砸地结算开始计。触发键为 E（原物品栏键）。 */
+        /** 裂地重拳从起跳时开始冷却。 */
         SEISMIC_SLAM(120, KeyHint.INVENTORY);
 
         private final int cooldownTicks;
@@ -66,11 +66,10 @@ public final class SkillCooldowns {
             return "skill.anvilcraft_pigeon_plus." + this.name().toLowerCase(java.util.Locale.ROOT);
         }
 
-        /** 按下标取技能，越界返回 null（网络包解码用，避免恶意下标抛异常）。 */
-        public static Skill byOrdinal(int ordinal) {
-            Skill[] values = values();
-            if (ordinal < 0 || ordinal >= values.length) return null;
-            return values[ordinal];
+        private static final Skill[] BY_ORDINAL = values();
+
+        public static @Nullable Skill byOrdinal(int ordinal) {
+            return ordinal >= 0 && ordinal < BY_ORDINAL.length ? BY_ORDINAL[ordinal] : null;
         }
     }
 
@@ -155,14 +154,10 @@ public final class SkillCooldowns {
      */
     public static void prune(ServerLevel level) {
         long now = level.getGameTime();
-        Iterator<Map.Entry<UUID, Map<Skill, Long>>> players = SERVER_DEADLINES.entrySet().iterator();
-        while (players.hasNext()) {
-            Map.Entry<UUID, Map<Skill, Long>> entry = players.next();
-            entry.getValue().entrySet().removeIf(skill -> now >= skill.getValue());
-            if (entry.getValue().isEmpty()) {
-                players.remove();
-            }
-        }
+        SERVER_DEADLINES.values().removeIf(skills -> {
+            skills.values().removeIf(deadline -> now >= deadline);
+            return skills.isEmpty();
+        });
     }
 
     /**
@@ -185,8 +180,14 @@ public final class SkillCooldowns {
      * 客户端每 tick 递减所有技能的剩余时间。
      */
     public static void clientTick() {
-        CLIENT_REMAINING.entrySet().removeIf(entry -> entry.getValue() <= 1);
-        CLIENT_REMAINING.replaceAll((skill, remaining) -> remaining - 1);
+        CLIENT_REMAINING.entrySet().removeIf(entry -> {
+            int remaining = entry.getValue();
+            if (remaining <= 1) {
+                return true;
+            }
+            entry.setValue(remaining - 1);
+            return false;
+        });
     }
 
     /**

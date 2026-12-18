@@ -33,8 +33,7 @@ import java.util.UUID;
  * <p>流程：长按右键蓄力 → 松开时沿视线方向高速冲出 → 撞到第一个敌人即停下并造成伤害与击退 →
  * 被击飞的敌人若在击退途中撞上方块，追加一次“撞墙”伤害与眩晕。
  *
- * <p>数值全部来自策划表：满蓄力 1.0 秒、蓄力后维持 0.6 秒、冷却 4 秒，
- * 命中伤害 25→75、撞墙伤害 10→40，自身位移 6.4→20 米。
+ * <p>冲刺距离、命中伤害和撞墙伤害共用释放时的蓄力比例。
  */
 public final class RocketPunchManager {
     /** 满蓄力所需 tick（1.0 秒）。 */
@@ -141,13 +140,7 @@ public final class RocketPunchManager {
         float hitDamage = MIN_HIT_DAMAGE + (MAX_HIT_DAMAGE - MIN_HIT_DAMAGE) * (float) ratio;
         float wallDamage = MIN_WALL_DAMAGE + (MAX_WALL_DAMAGE - MIN_WALL_DAMAGE) * (float) ratio;
 
-        Vec3 direction = player.getLookAngle();
-        // 只保留水平方向，避免玩家低头时冲进地里
-        Vec3 horizontal = new Vec3(direction.x, 0.0, direction.z);
-        if (horizontal.lengthSqr() < 1.0E-6) {
-            horizontal = new Vec3(0.0, 0.0, 1.0);
-        }
-        horizontal = horizontal.normalize();
+        Vec3 horizontal = PunchTargeting.horizontal(player.getLookAngle());
 
         int totalTicks = Math.max(1, (int) Math.round(distance / DASH_SPEED));
         ACTIVE_DASHES.put(
@@ -222,9 +215,9 @@ public final class RocketPunchManager {
             // 命中检测
             AABB box = player.getBoundingBox().inflate(HIT_RADIUS);
             for (LivingEntity target : serverLevel.getEntitiesOfClass(LivingEntity.class, box)) {
-                if (target == player || !target.isAlive() || target.isSpectator()) continue;
-                if (target instanceof Player other && !player.canHarmPlayer(other)) continue;
-                if (player.isPassengerOfSameVehicle(target)) continue;
+                if (!PunchTargeting.canHit(player, target)) {
+                    continue;
+                }
                 launchTarget(serverLevel, player, target, dash);
                 // 命中导致冲刺提前结束：同样从这一刻开始计冷却
                 dashes.remove();
@@ -328,14 +321,9 @@ public final class RocketPunchManager {
         target.invulnerableTime = 0;
         target.hurt(AddonDamageTypes.rocketPunch(level, player), dash.hitDamage);
 
-        // 击飞方向取玩家当前水平视线：冲刺中视角被限制在初始方向 ±45° 内，
-        // 因此把敌人往“看得见的方向”打出去，和玩家预期一致。
-        Vec3 look = player.getLookAngle();
-        Vec3 horizontal = new Vec3(look.x, 0.0, look.z);
-        if (horizontal.lengthSqr() < 1.0E-6) {
-            horizontal = new Vec3(0.0, 0.0, 1.0);
-        }
-        Vec3 knockback = horizontal.normalize().scale(KNOCKBACK_SPEED).add(0.0, KNOCKBACK_LIFT, 0.0);
+        // 冲刺期间仍可转动视角，击飞方向取命中时的视线。
+        Vec3 horizontal = PunchTargeting.horizontal(player.getLookAngle());
+        Vec3 knockback = horizontal.scale(KNOCKBACK_SPEED).add(0, KNOCKBACK_LIFT, 0);
         target.setDeltaMovement(knockback);
         target.hurtMarked = true;
         target.fallDistance = 0.0f;
