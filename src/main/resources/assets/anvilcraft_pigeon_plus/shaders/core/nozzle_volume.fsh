@@ -259,15 +259,9 @@ vec3 tangent(ivec2 pixel, ivec2 stepUV, vec3 ray, vec3 stepRay, float w) {
     ivec2 nextPixel = pixel + stepUV;
     bool previousValid = all(greaterThanEqual(previousPixel, ivec2(0)));
     bool nextValid = all(lessThanEqual(nextPixel, limit));
-    if (!previousValid) {
-        return normalize(stepRay * viewDepth(nextPixel) + ray * (w - viewDepth(nextPixel)));
-    }
-    if (!nextValid) {
-        return normalize(stepRay * viewDepth(previousPixel) + ray * (w - viewDepth(previousPixel)));
-    }
-    float prev = viewDepth(previousPixel);
-    float next = viewDepth(nextPixel);
-    if (abs(prev - w) < abs(next - w)) {
+    float prev = previousValid ? viewDepth(previousPixel) : w;
+    float next = nextValid ? viewDepth(nextPixel) : w;
+    if (!nextValid || (previousValid && abs(prev - w) < abs(next - w))) {
         return normalize(stepRay * prev + ray * (w - prev));
     }
     return normalize(stepRay * next + ray * (next - w));
