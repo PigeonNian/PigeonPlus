@@ -24,8 +24,12 @@ public class KeyboardInputMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void pigeonplus$lockInputDuringUppercut(boolean isSneaking, float sneakingSpeedMultiplier, CallbackInfo ci) {
         var player = Minecraft.getInstance().player;
-        if (player == null) return;
-        if (!UppercutClientState.isAscending(player)) return;
+        if (player == null) {
+            return;
+        }
+        if (!UppercutClientState.isAscending(player)) {
+            return;
+        }
 
         Input input = (Input) (Object) this;
         input.leftImpulse = 0.0f;

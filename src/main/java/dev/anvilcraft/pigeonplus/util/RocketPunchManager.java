@@ -92,7 +92,9 @@ public final class RocketPunchManager {
      * 共用一份数据会让两个技能互相锁死（打完重拳 4 秒内放不出上勾拳）。
      */
     public static boolean isOnCooldown(Player player, ItemStack stack) {
-        if (!(player.level() instanceof ServerLevel serverLevel)) return false;
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return false;
+        }
         return SkillCooldowns.isOnCooldown(serverLevel, player.getUUID(), SkillCooldowns.Skill.ROCKET_PUNCH);
     }
 
@@ -127,13 +129,19 @@ public final class RocketPunchManager {
         // 若把停止写在后面，这些情况下蓄力音会一直响到音频自然播完。
         PacketDistributor.sendToPlayer(player, new RocketPunchChargeSoundPacket(false));
 
-        if (player.isSpectator()) return;
+        if (player.isSpectator()) {
+            return;
+        }
         ServerLevel level = player.serverLevel();
         // 已经在冲刺中：直接忽略。防止同一次蓄力被两条路径（finishUsingItem 与
         // LivingEntityUseItemEvent.Stop）各触发一次而打出两拳。
-        if (ACTIVE_DASHES.containsKey(player.getUUID())) return;
+        if (ACTIVE_DASHES.containsKey(player.getUUID())) {
+            return;
+        }
         // 冷却未走完则不放行（客户端已由原版拦过一次，这里是服务端兜底）
-        if (isOnCooldown(player, player.getMainHandItem())) return;
+        if (isOnCooldown(player, player.getMainHandItem())) {
+            return;
+        }
 
         double ratio = Math.min(1.0, (double) chargeTicks / FULL_CHARGE_TICKS);
         double distance = MIN_DASH_DISTANCE + (MAX_DASH_DISTANCE - MIN_DASH_DISTANCE) * ratio;
@@ -175,7 +183,9 @@ public final class RocketPunchManager {
      */
     public static void abortDash(ServerPlayer player) {
         DashState dash = ACTIVE_DASHES.remove(player.getUUID());
-        if (dash == null) return;
+        if (dash == null) {
+            return;
+        }
         startCooldown(player);
     }
 
@@ -183,13 +193,17 @@ public final class RocketPunchManager {
      * 主 tick：推进所有冲刺与击飞中的撞墙判定。
      */
     public static void tick(Level level) {
-        if (!(level instanceof ServerLevel serverLevel)) return;
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
 
         Iterator<Map.Entry<UUID, DashState>> dashes = ACTIVE_DASHES.entrySet().iterator();
         while (dashes.hasNext()) {
             Map.Entry<UUID, DashState> entry = dashes.next();
             DashState dash = entry.getValue();
-            if (dash.level != serverLevel) continue;
+            if (dash.level != serverLevel) {
+                continue;
+            }
 
             Entity raw = serverLevel.getPlayerByUUID(entry.getKey());
             if (!(raw instanceof ServerPlayer player) || !player.isAlive()) {
@@ -363,7 +377,9 @@ public final class RocketPunchManager {
         while (iterator.hasNext()) {
             Map.Entry<UUID, LaunchedState> entry = iterator.next();
             LaunchedState state = entry.getValue();
-            if (state.level != level) continue;
+            if (state.level != level) {
+                continue;
+            }
 
             Entity raw = level.getEntity(entry.getKey());
             if (!(raw instanceof LivingEntity target) || !target.isAlive()) {
@@ -407,7 +423,9 @@ public final class RocketPunchManager {
      * 眩晕结束时恢复 AI。由事件监听器在每个 tick 调用。
      */
     public static void refreshStun(LivingEntity entity) {
-        if (!(entity instanceof Mob mob)) return;
+        if (!(entity instanceof Mob mob)) {
+            return;
+        }
         boolean stunned = entity.hasEffect(AddonMobEffects.STUN);
         if (mob.isNoAi() != stunned) {
             mob.setNoAi(stunned);

@@ -59,7 +59,9 @@ public final class ObstructionUtil {
 
         // 只用水平分量：斜向冲刺时方向里带垂直分量，会让采样面倾斜
         Vec3 forward = new Vec3(direction.x, 0.0, direction.z);
-        if (forward.lengthSqr() < 1.0E-9) return 0.0;
+        if (forward.lengthSqr() < 1.0E-9) {
+            return 0.0;
+        }
         forward = forward.normalize();
 
         // 采样面：碰撞箱的正面。横向宽度与纵向高度都内缩一点，
@@ -68,7 +70,9 @@ public final class ObstructionUtil {
         double halfWidth = player.getBbWidth() / 2.0 - SAMPLE_INSET;
         double bottom = player.getY() + player.maxUpStep() + STEP_CLEARANCE;
         double top = player.getY() + player.getBbHeight() - SAMPLE_INSET;
-        if (halfWidth <= 0.0 || top <= bottom) return 0.0;
+        if (halfWidth <= 0.0 || top <= bottom) {
+            return 0.0;
+        }
 
         // 正面所在平面上的横向基向量：与 forward 垂直
         Vec3 right = new Vec3(-forward.z, 0.0, forward.x);
@@ -91,7 +95,9 @@ public final class ObstructionUtil {
                 Vec3 end = start.add(forward.scale(probeDistance));
 
                 total++;
-                if (isBlocked(level, player, start, end)) hits++;
+                if (isBlocked(level, player, start, end)) {
+                    hits++;
+                }
             }
         }
 

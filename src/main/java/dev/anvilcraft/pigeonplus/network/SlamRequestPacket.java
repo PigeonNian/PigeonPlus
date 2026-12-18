@@ -37,9 +37,13 @@ public record SlamRequestPacket(boolean targeted) implements IServerboundPacket 
 
     @Override
     public void handleOnServer(Player player) {
-        if (!(player instanceof ServerPlayer serverPlayer)) return;
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
         // 先尝试指向性；服务端会自己复核，不满足则回退普通裂地
-        if (this.targeted && SlamManager.performTargetedSlam(serverPlayer)) return;
+        if (this.targeted && SlamManager.performTargetedSlam(serverPlayer)) {
+            return;
+        }
         SlamManager.performSlam(serverPlayer);
     }
 }

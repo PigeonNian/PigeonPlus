@@ -55,7 +55,9 @@ public class RocketPunchEventListener {
      */
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LivingEntity living)) return;
+        if (!(event.getEntity() instanceof LivingEntity living)) {
+            return;
+        }
         RocketPunchManager.refreshStun(living);
         if (living instanceof Player player) {
             updateChargeSlow(player);
@@ -76,9 +78,13 @@ public class RocketPunchEventListener {
      */
     @SubscribeEvent
     public static void onUseItemStart(LivingEntityUseItemEvent.Start event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
         ItemStack stack = event.getItem();
-        if (!DoomfistEnchantmentUtil.isDoomfistHammer(stack)) return;
+        if (!DoomfistEnchantmentUtil.isDoomfistHammer(stack)) {
+            return;
+        }
         // 只让蓄力的玩家自己播：这是「我自己的武器在充能」，
         // 且停止时机完全由该玩家的客户端掌控，不需要跨端同步停止包
         PacketDistributor.sendToPlayer(player, new RocketPunchChargeSoundPacket(true));
@@ -93,9 +99,13 @@ public class RocketPunchEventListener {
      */
     @SubscribeEvent
     public static void onUseItemStop(LivingEntityUseItemEvent.Stop event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
         ItemStack stack = event.getItem();
-        if (!DoomfistEnchantmentUtil.isDoomfistHammer(stack)) return;
+        if (!DoomfistEnchantmentUtil.isDoomfistHammer(stack)) {
+            return;
+        }
         int chargeTicks = RocketPunchManager.TOTAL_CHARGE_TICKS - event.getDuration();
         RocketPunchManager.performRocketPunch(player, chargeTicks);
     }
@@ -121,7 +131,9 @@ public class RocketPunchEventListener {
      */
     private static void updateChargeSlow(Player player) {
         AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed == null) return;
+        if (speed == null) {
+            return;
+        }
         boolean charging = player.isUsingItem()
             && DoomfistEnchantmentUtil.isDoomfistHammer(player.getUseItem());
         boolean hasModifier = speed.getModifier(CHARGE_SLOW_ID) != null;

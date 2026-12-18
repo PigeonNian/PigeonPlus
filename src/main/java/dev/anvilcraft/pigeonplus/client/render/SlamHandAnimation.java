@@ -66,18 +66,26 @@ public final class SlamHandAnimation {
      */
     public static void onRenderHand(PoseStack poseStack, InteractionHand hand, float partialTick) {
         // 只看主手：锤子在主手，副手不受影响
-        if (hand != InteractionHand.MAIN_HAND) return;
+        if (hand != InteractionHand.MAIN_HAND) {
+            return;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         // 只有手持带铁拳附魔的铁砧锤才加动画
-        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getMainHandItem())) return;
+        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getMainHandItem())) {
+            return;
+        }
 
         float raise = SeismicSlamClientState.raiseProgress(partialTick);
         float slam = SeismicSlamClientState.slamSwingProgress(partialTick);
         // 两个阶段都不活跃 → 不动，交给原版
-        if (raise <= 0.0f && slam <= 0.0f) return;
+        if (raise <= 0.0f && slam <= 0.0f) {
+            return;
+        }
 
         float rotationX;
         float translateY;

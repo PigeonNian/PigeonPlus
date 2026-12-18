@@ -49,7 +49,9 @@ public final class UppercutClientState {
     public static void clientTick() {
         // 递减挥击计时。放在最前：即使玩家为 null（切换世界）也要继续走完，
         // 否则会残留一个永不结束的动作，下次进入世界时闪一下。
-        if (swingTicks > 0) swingTicks--;
+        if (swingTicks > 0) {
+            swingTicks--;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
@@ -62,14 +64,22 @@ public final class UppercutClientState {
         boolean justPressed = shiftDown && !shiftWasDown;
         shiftWasDown = shiftDown;
 
-        if (!justPressed) return;
+        if (!justPressed) {
+            return;
+        }
         // 只在手持带铁拳附魔的铁砧锤时才请求；否则玩家每次潜行都会白发一个包。
         // 真正的校验仍在服务端（客户端判断只是省流量）。
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return;
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return;
+        }
         // 技能互斥：蓄力 / 冲刺 / 上升 / 裂地位移期间不得起手。
         // 与地面指示器、E 键拦截共用同一套判据，避免各处条件不一致。
-        if (SkillGate.isBusy(player)) return;
-        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.UPPERCUT)) return;
+        if (SkillGate.isBusy(player)) {
+            return;
+        }
+        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.UPPERCUT)) {
+            return;
+        }
 
         PacketDistributor.sendToServer(new UppercutRequestPacket());
     }
@@ -82,7 +92,9 @@ public final class UppercutClientState {
      */
     public static void startAscent(double upSpeed, int ticks) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         UppercutAscentRegistry.start(player.getUUID(), upSpeed, ticks);
         // 与命中动作不同，这里不做去重：上勾拳有冷却，不可能在一次动作内被再次触发。
         swingTicks = SWING_DURATION;
@@ -94,7 +106,9 @@ public final class UppercutClientState {
      * <p>用剩余 tick 反推已用时长，再按 {@code partialTick} 插值，保证与渲染帧对齐。
      */
     public static float swingProgress(float partialTick) {
-        if (swingTicks <= 0) return 0.0f;
+        if (swingTicks <= 0) {
+            return 0.0f;
+        }
         float elapsed = SWING_DURATION - (swingTicks - partialTick);
         return Mth.clamp(elapsed / SWING_DURATION, 0.0f, 1.0f);
     }

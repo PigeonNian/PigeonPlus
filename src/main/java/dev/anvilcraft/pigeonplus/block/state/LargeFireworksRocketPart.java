@@ -93,7 +93,9 @@ public enum LargeFireworksRocketPart implements ISimpleMultiPartBlockState<Large
     private static String horizontalSuffix(int x, int z) {
         String vertical = z < 0 ? "n" : z > 0 ? "s" : "";
         String horizontal = x < 0 ? "w" : x > 0 ? "e" : "";
-        if (vertical.isEmpty() && horizontal.isEmpty()) return "c";
+        if (vertical.isEmpty() && horizontal.isEmpty()) {
+            return "c";
+        }
         return horizontal + vertical;
     }
 

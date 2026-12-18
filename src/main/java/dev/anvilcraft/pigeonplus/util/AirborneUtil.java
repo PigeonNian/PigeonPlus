@@ -31,9 +31,13 @@ public final class AirborneUtil {
         for (int depth = 1; depth <= CHECK_DEPTH; depth++) {
             BlockPos pos = feet.below(depth);
             // 未加载的区块按“有方块”处理：宁可不让用，也不要让玩家掉进未加载区
-            if (!level.isLoaded(pos)) return false;
+            if (!level.isLoaded(pos)) {
+                return false;
+            }
             BlockState state = level.getBlockState(pos);
-            if (canStandOn(level, pos, state)) return false;
+            if (canStandOn(level, pos, state)) {
+                return false;
+            }
         }
         return true;
     }

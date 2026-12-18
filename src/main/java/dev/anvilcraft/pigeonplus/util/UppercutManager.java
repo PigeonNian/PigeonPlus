@@ -86,18 +86,26 @@ public final class UppercutManager {
      * 释放一次上勾拳。
      */
     public static void performUppercut(ServerPlayer player) {
-        if (player.isSpectator()) return;
+        if (player.isSpectator()) {
+            return;
+        }
         // 必须持有带铁拳附魔的铁砧锤：这是铁拳的技能，赤手或别的武器不该触发。
         // 服务端校验是必须的——客户端只负责读按键，不能信任。
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return;
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return;
+        }
         // 技能互斥：蓄力 / 冲刺 / 上升 / 裂地位移期间不得再起手。
         // 自身不在占用阶段（调用发生在登记之前），所以不会自我死锁。
         // 滞空刻意不算占用，以保住「上挑 → 指向性裂地飞扑」的连招。
-        if (SkillGate.isBusy(player)) return;
+        if (SkillGate.isBusy(player)) {
+            return;
+        }
 
         ServerLevel level = player.serverLevel();
         // 冷却改用统一的 SkillCooldowns，与火箭重拳互不影响
-        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.UPPERCUT)) return;
+        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.UPPERCUT)) {
+            return;
+        }
 
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.UPPERCUT);
         // 登记服务端的上升状态，供技能互斥使用
@@ -256,7 +264,9 @@ public final class UppercutManager {
 
     private static void applyHoverGravity(Player player) {
         AttributeInstance gravity = player.getAttribute(Attributes.GRAVITY);
-        if (gravity == null) return;
+        if (gravity == null) {
+            return;
+        }
         // 用 addOrUpdateTransientModifier 而非 addTransientModifier：
         // 后者在 id 已存在时会抛异常，重复触发上勾拳就会把服务端打崩
         gravity.addOrUpdateTransientModifier(new AttributeModifier(

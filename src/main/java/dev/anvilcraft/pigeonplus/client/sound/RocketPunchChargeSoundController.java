@@ -20,7 +20,9 @@ public final class RocketPunchChargeSoundController {
      */
     public static void start() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) return;
+        if (minecraft.player == null) {
+            return;
+        }
         // 先掐断旧的，避免叠加
         stop();
         RocketPunchChargeSoundInstance instance =
@@ -33,7 +35,9 @@ public final class RocketPunchChargeSoundController {
      * 立即停止。冲刺开始、松开右键、取消等所有「蓄力结束」的路径都会调用。
      */
     public static void stop() {
-        if (current == null) return;
+        if (current == null) {
+            return;
+        }
         current.stopNow();
         Minecraft.getInstance().getSoundManager().stop(current);
         current = null;
@@ -52,7 +56,9 @@ public final class RocketPunchChargeSoundController {
      * 「以任何方式中断蓄力」的情况，不依赖服务端把每个路径都发一遍停止包。
      */
     public static void clientTick() {
-        if (current == null) return;
+        if (current == null) {
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !current.belongsToCurrentPlayer()) {
             stop();

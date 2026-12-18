@@ -111,7 +111,9 @@ public class AnvilCraftPigeonPlusClient {
      * 画在贴地的位置才不会被地形遮挡或穿插。
      */
     private void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            return;
+        }
         NozzleExhaustRenderer.invalidateDepth();
         SlamIndicatorRenderer.render(
             event.getPoseStack(),

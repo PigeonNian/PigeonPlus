@@ -54,10 +54,14 @@ public class BlenderBlockEntityRenderer<T extends BlockEntity>
     public void render(T blockEntity, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         Level level = blockEntity.getLevel();
-        if (level == null) return;
+        if (level == null) {
+            return;
+        }
         BlockState blockState = blockEntity.getBlockState();
         ModelResourceLocation headLocation = BlenderBlockEntityRenderer.headLocation(blockState);
-        if (headLocation == null) return;
+        if (headLocation == null) {
+            return;
+        }
 
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         BakedModel headModel = Minecraft.getInstance().getModelManager().getModel(headLocation);
@@ -85,7 +89,9 @@ public class BlenderBlockEntityRenderer<T extends BlockEntity>
         ModelConsumer consumer
     ) {
         ModelResourceLocation headLocation = BlenderBlockEntityRenderer.headLocation(blockEntity.getBlockState());
-        if (headLocation == null) return;
+        if (headLocation == null) {
+            return;
+        }
         poseStack.pushPose();
         BlenderBlockEntityRenderer.applyTransform(blockEntity, partialTick, poseStack);
         consumer.accept(headLocation, poseStack);
@@ -103,7 +109,9 @@ public class BlenderBlockEntityRenderer<T extends BlockEntity>
         PoseStack poseStack
     ) {
         Level level = blockEntity.getLevel();
-        if (level == null) return;
+        if (level == null) {
+            return;
+        }
         BlockState blockState = blockEntity.getBlockState();
         boolean hasCauldronAbove = BlenderBlockEntityRenderer.isLargeCauldronCore(
             level, blockEntity.getBlockPos().above(2));
@@ -134,7 +142,9 @@ public class BlenderBlockEntityRenderer<T extends BlockEntity>
             return false;
         }
         Property<?> halfProp = state.getBlock().getStateDefinition().getProperty("half");
-        if (halfProp == null) return false;
+        if (halfProp == null) {
+            return false;
+        }
         return "mid_center".equals(state.getValue(halfProp).toString());
     }
 }

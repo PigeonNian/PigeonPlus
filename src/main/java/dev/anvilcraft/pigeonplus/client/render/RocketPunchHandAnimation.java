@@ -82,12 +82,18 @@ public final class RocketPunchHandAnimation {
      */
     public static void onRenderHand(PoseStack poseStack, InteractionHand hand, float partialTick) {
         // 只看主手：锤子在主手
-        if (hand != InteractionHand.MAIN_HAND) return;
+        if (hand != InteractionHand.MAIN_HAND) {
+            return;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null) return;
-        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getMainHandItem())) return;
+        if (player == null) {
+            return;
+        }
+        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getMainHandItem())) {
+            return;
+        }
 
         float rotationX = 0.0f;
         float rotationY = 0.0f;
@@ -137,7 +143,9 @@ public final class RocketPunchHandAnimation {
             }
         }
 
-        if (!active) return;
+        if (!active) {
+            return;
+        }
 
         // 位移先在「屏幕方向」上施加
         poseStack.translate(0.0f, translateY, translateZ);

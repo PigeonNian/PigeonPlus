@@ -60,10 +60,16 @@ public final class RocketPunchChargeHud {
 
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.hideGui || minecraft.screen != null) return;
+        if (minecraft.options.hideGui || minecraft.screen != null) {
+            return;
+        }
         LocalPlayer player = minecraft.player;
-        if (player == null || !player.isUsingItem()) return;
-        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getUseItem())) return;
+        if (player == null || !player.isUsingItem()) {
+            return;
+        }
+        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getUseItem())) {
+            return;
+        }
 
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(minecraft.isPaused());
         // 蓄力量 = 已用时长；满蓄力后维持期内钳到 1.0 不再增长

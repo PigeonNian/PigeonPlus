@@ -43,7 +43,9 @@ public record SkillCooldownPacket(int skillOrdinal, int ticks) implements IClien
     public void handleOnClient(Player player) {
         // 越界下标直接忽略：网络包内容不可信，不能让它把客户端打崩
         SkillCooldowns.Skill skill = SkillCooldowns.Skill.byOrdinal(this.skillOrdinal);
-        if (skill == null) return;
+        if (skill == null) {
+            return;
+        }
         SkillCooldowns.applySync(skill, this.ticks);
     }
 }

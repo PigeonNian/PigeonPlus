@@ -98,7 +98,9 @@ public class AnvilHammerItemMixin {
         Level level, Player player, InteractionHand usedHand, CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir
     ) {
         ItemStack stack = player.getItemInHand(usedHand);
-        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) return;
+        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) {
+            return;
+        }
         // 冲刺中拒绝起手（原版冷却拦不住这一下），冷却未走完也拒绝。
         // 用 SkillCooldowns 的按侧查询：服务端读权威截止时刻，客户端读本地镜像。
         if (RocketPunchManager.isDashing(player)
@@ -137,7 +139,9 @@ public class AnvilHammerItemMixin {
     private void pigeonplus$finishRocketPunch(
         ItemStack stack, Level level, LivingEntity livingEntity, CallbackInfoReturnable<ItemStack> cir
     ) {
-        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) return;
+        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) {
+            return;
+        }
         if (livingEntity instanceof ServerPlayer player) {
             RocketPunchManager.performRocketPunch(player, RocketPunchManager.FULL_CHARGE_TICKS);
         }
@@ -184,7 +188,9 @@ public class AnvilHammerItemMixin {
     private static IHammerChangeable pigeonplus$stripRotationBehavior(
         Block block, @Local(argsOnly = true) ItemStack anvilHammer
     ) {
-        if (DoomfistEnchantmentUtil.hasDoomfist(anvilHammer)) return HammerRotateBehavior.EMPTY;
+        if (DoomfistEnchantmentUtil.hasDoomfist(anvilHammer)) {
+            return HammerRotateBehavior.EMPTY;
+        }
         return HammerManager.getChange(block);
     }
 }

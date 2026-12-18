@@ -56,22 +56,38 @@ public final class SlamIndicatorRenderer {
     public static void render(PoseStack poseStack, Matrix4f modelView, Vec3 cameraPos) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || minecraft.level == null) return;
-        if (minecraft.options.hideGui) return;
+        if (player == null || minecraft.level == null) {
+            return;
+        }
+        if (minecraft.options.hideGui) {
+            return;
+        }
 
         // 只在悬空、手持铁拳、技能可用时提示
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return;
-        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.SEISMIC_SLAM)) return;
-        if (SeismicSlamClientState.isAirborne()) return;
-        if (!AirborneUtil.isAirborne(player)) return;
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return;
+        }
+        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.SEISMIC_SLAM)) {
+            return;
+        }
+        if (SeismicSlamClientState.isAirborne()) {
+            return;
+        }
+        if (!AirborneUtil.isAirborne(player)) {
+            return;
+        }
 
         Vec3 landing = findLanding(minecraft, player);
-        if (landing == null) return;
+        if (landing == null) {
+            return;
+        }
 
         // 朝准星的**水平**方向画扇形：伤害判定用的就是水平朝向
         Vec3 look = player.getLookAngle();
         Vec3 forward = new Vec3(look.x, 0.0, look.z);
-        if (forward.lengthSqr() < 1.0E-6) return;
+        if (forward.lengthSqr() < 1.0E-6) {
+            return;
+        }
         forward = forward.normalize();
 
         poseStack.pushPose();
@@ -114,7 +130,9 @@ public final class SlamIndicatorRenderer {
      */
     private static Vec3 findLanding(Minecraft minecraft, LocalPlayer player) {
         BlockHitResult hit = (BlockHitResult) player.pick(SlamManager.TARGET_RANGE, 0.0f, false);
-        if (hit.getType() != HitResult.Type.BLOCK) return null;
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
 
         Level level = minecraft.level;
         BlockPos hitPos = hit.getBlockPos();
@@ -122,8 +140,12 @@ public final class SlamIndicatorRenderer {
             ? hitPos.above()
             : hitPos.relative(hit.getDirection());
 
-        if (!Block.canSupportRigidBlock(level, landingPos.below())) return null;
-        if (!level.getBlockState(landingPos).getCollisionShape(level, landingPos).isEmpty()) return null;
+        if (!Block.canSupportRigidBlock(level, landingPos.below())) {
+            return null;
+        }
+        if (!level.getBlockState(landingPos).getCollisionShape(level, landingPos).isEmpty()) {
+            return null;
+        }
 
         return new Vec3(landingPos.getX() + 0.5, landingPos.getY(), landingPos.getZ() + 0.5);
     }

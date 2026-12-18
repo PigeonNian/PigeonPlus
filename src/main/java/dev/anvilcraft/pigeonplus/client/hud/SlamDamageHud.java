@@ -37,11 +37,17 @@ public final class SlamDamageHud {
 
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.hideGui || minecraft.screen != null) return;
+        if (minecraft.options.hideGui || minecraft.screen != null) {
+            return;
+        }
         LocalPlayer player = minecraft.player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         // 只在裂地重拳进行中显示
-        if (!SeismicSlamClientState.isAirborne()) return;
+        if (!SeismicSlamClientState.isAirborne()) {
+            return;
+        }
 
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(minecraft.isPaused());
         float airtime = SeismicSlamClientState.airtimeTicks(partialTick);

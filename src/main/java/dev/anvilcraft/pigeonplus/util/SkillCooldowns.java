@@ -126,9 +126,13 @@ public final class SkillCooldowns {
      */
     public static boolean isOnCooldown(ServerLevel level, UUID playerId, Skill skill) {
         Map<Skill, Long> skills = SERVER_DEADLINES.get(playerId);
-        if (skills == null) return false;
+        if (skills == null) {
+            return false;
+        }
         Long deadline = skills.get(skill);
-        if (deadline == null) return false;
+        if (deadline == null) {
+            return false;
+        }
         if (level.getGameTime() >= deadline) {
             skills.remove(skill);
             return false;

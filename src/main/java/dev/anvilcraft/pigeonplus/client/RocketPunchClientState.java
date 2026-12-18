@@ -34,7 +34,9 @@ public final class RocketPunchClientState {
      */
     public static void startDash(Vec3 direction, double speed, int ticks, float baseYaw) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         RocketPunchDashRegistry.start(player.getUUID(), direction, speed, ticks, baseYaw);
     }
 
@@ -60,9 +62,13 @@ public final class RocketPunchClientState {
      */
     public static void clientTick() {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         RocketPunchDashRegistry.Dash dash = RocketPunchDashRegistry.get(player.getUUID());
-        if (dash == null) return;
+        if (dash == null) {
+            return;
+        }
 
         // 先夹视角再做其它判断：这样取消时取到的视线一定落在 ±45° 锥形内，
         // 不会因为这一 tick 的大幅甩鼠标而让动量方向超出范围。
@@ -82,7 +88,9 @@ public final class RocketPunchClientState {
     private static void clampLook(LocalPlayer player, float baseYaw) {
         float delta = Mth.wrapDegrees(player.getYRot() - baseYaw);
         float clamped = Mth.clamp(delta, -MAX_LOOK_OFFSET_DEGREES, MAX_LOOK_OFFSET_DEGREES);
-        if (clamped == delta) return;
+        if (clamped == delta) {
+            return;
+        }
         float target = Mth.wrapDegrees(baseYaw + clamped);
         player.setYRot(target);
         // 同步上一帧角度，避免渲染插值把镜头甩出去
@@ -106,7 +114,9 @@ public final class RocketPunchClientState {
      * 取视线方向不会产生突兀的大角度转向。
      */
     private static void cancelDash(LocalPlayer player) {
-        if (RocketPunchDashRegistry.get(player.getUUID()) == null) return;
+        if (RocketPunchDashRegistry.get(player.getUUID()) == null) {
+            return;
+        }
 
         // 1) 先断开冲刺，让下一次 travel 走回原版逻辑
         RocketPunchDashRegistry.stop(player.getUUID());

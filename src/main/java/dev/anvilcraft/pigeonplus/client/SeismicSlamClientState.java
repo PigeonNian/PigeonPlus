@@ -101,13 +101,25 @@ public final class SeismicSlamClientState {
      * （「上挑 → 飞扑」连招）。只排除上升这一位移阶段。
      */
     public static void requestIfAvailable(LocalPlayer player) {
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return;
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return;
+        }
         // 位移类技能进行中不叠加
-        if (SlamLeapRegistry.isLeaping(player.getUUID())) return;
-        if (UppercutClientState.isAscending(player)) return;
-        if (RocketPunchManager.isDashing(player)) return;
-        if (player.isUsingItem()) return;
-        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.SEISMIC_SLAM)) return;
+        if (SlamLeapRegistry.isLeaping(player.getUUID())) {
+            return;
+        }
+        if (UppercutClientState.isAscending(player)) {
+            return;
+        }
+        if (RocketPunchManager.isDashing(player)) {
+            return;
+        }
+        if (player.isUsingItem()) {
+            return;
+        }
+        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.SEISMIC_SLAM)) {
+            return;
+        }
 
         // 悬空时请求指向性；服务端会再校验一次，不满足则回退为普通裂地
         boolean requested = AirborneUtil.isAirborne(player);
@@ -119,7 +131,9 @@ public final class SeismicSlamClientState {
      */
     public static void startLeap(Vec3 direction, double speed, double upSpeed, int ticks) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         SlamLeapRegistry.start(player.getUUID(), direction, speed, upSpeed, ticks);
         ignoreGroundTicks = IGNORE_GROUND_TICKS;
         airborne = true;
@@ -134,7 +148,9 @@ public final class SeismicSlamClientState {
      */
     public static void startTargetedFlight(Vec3 target) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         // 不走 SlamLeapRegistry：那条路径是固定速度的抛物线，
         // 这里要的是「朝一个点持续逼近」，方向每 tick 都要重算（目标固定，位置在变）
         flightTarget = target;
@@ -159,7 +175,9 @@ public final class SeismicSlamClientState {
             reset();
             return;
         }
-        if (!airborne) return;
+        if (!airborne) {
+            return;
+        }
 
         // 累加滞空时间：伤害指示器随它增长
         airtimeTicks++;
@@ -280,7 +298,9 @@ public final class SeismicSlamClientState {
      * 玩家能从手上看出这一发大概有多疼。
      */
     public static float raiseProgress(float partialTick) {
-        if (!airborne) return 0.0f;
+        if (!airborne) {
+            return 0.0f;
+        }
         float value = (airtimeTicks + partialTick) / RAISE_FULL_TICKS;
         return Math.min(1.0f, Math.max(0.0f, value));
     }
@@ -295,7 +315,9 @@ public final class SeismicSlamClientState {
      * 看着像瞬移而不是挥击。
      */
     public static float slamSwingProgress(float partialTick) {
-        if (slamSwingTicks <= 0) return 0.0f;
+        if (slamSwingTicks <= 0) {
+            return 0.0f;
+        }
         float elapsed = SLAM_SWING_DURATION - (slamSwingTicks - partialTick);
         float t = elapsed / SLAM_SWING_DURATION;
         return Math.min(1.0f, Math.max(0.0f, t));
@@ -319,7 +341,9 @@ public final class SeismicSlamClientState {
      * 客户端每 tick 递减下砸动作计时。
      */
     public static void tickSlamSwing() {
-        if (slamSwingTicks > 0) slamSwingTicks--;
+        if (slamSwingTicks > 0) {
+            slamSwingTicks--;
+        }
     }
 
     /**

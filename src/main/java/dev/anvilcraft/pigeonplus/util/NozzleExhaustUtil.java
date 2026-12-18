@@ -451,10 +451,16 @@ public final class NozzleExhaustUtil {
         // Allow a partial final batch. Round oxidizer up without floating point drift.
         int burn = (int) Math.min(Math.min(fuel, recipe.fuelAmount()),
             (long) oxidizer * recipe.fuelAmount() / recipe.oxidizerAmount());
-        if (burn <= 0) return false;
+        if (burn <= 0) {
+            return false;
+        }
         int cost = (int) Math.ceilDiv((long) burn * recipe.oxidizerAmount(), recipe.fuelAmount());
-        if (drainStored(handler, recipe::acceptsFuel, burn) != burn) return false;
-        if (drainStored(handler, recipe.oxidizer()::test, cost) != cost) return false;
+        if (drainStored(handler, recipe::acceptsFuel, burn) != burn) {
+            return false;
+        }
+        if (drainStored(handler, recipe.oxidizer()::test, cost) != cost) {
+            return false;
+        }
         if (!recipe.matches(new NozzleJetRecipe.Input(handler), cauldron.getLevel())) {
             cauldron.setIgnited(false);
         }
@@ -493,10 +499,14 @@ public final class NozzleExhaustUtil {
                     break;
                 }
             }
-            if (target == null) break;
+            if (target == null) {
+                break;
+            }
             FluidStack request = target.copyWithAmount(Math.min(remaining, target.getAmount()));
             int drained = handler.drainStoredFluid(request, IFluidHandler.FluidAction.EXECUTE).getAmount();
-            if (drained <= 0) break;
+            if (drained <= 0) {
+                break;
+            }
             remaining -= drained;
         }
         return amount - remaining;

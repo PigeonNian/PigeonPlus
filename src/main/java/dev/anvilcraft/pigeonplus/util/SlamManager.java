@@ -124,19 +124,29 @@ public final class SlamManager {
      * 释放裂地重拳：起跳并记录时刻。
      */
     public static void performSlam(ServerPlayer player) {
-        if (player.isSpectator()) return;
+        if (player.isSpectator()) {
+            return;
+        }
         // 必须手持带铁拳附魔的铁砧锤
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return;
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return;
+        }
 
         ServerLevel level = player.serverLevel();
         // 冷却未走完不放行（唯一的权威判断）
-        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) return;
+        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) {
+            return;
+        }
         // 已在空中：忽略重复触发
-        if (AIRBORNE.containsKey(player.getUUID())) return;
+        if (AIRBORNE.containsKey(player.getUUID())) {
+            return;
+        }
         // 与其他技能互斥：蓄力 / 冲刺 / 上升 / 裂地位移期间不得再起手。
         // 注意 isSlamming 只在自身登记之前检查，不会自我死锁。
         // 上勾拳的「滞空」不算占用，所以「上挑 → 飞扑」连招仍然可用。
-        if (SkillGate.isBusy(player)) return;
+        if (SkillGate.isBusy(player)) {
+            return;
+        }
 
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.SEISMIC_SLAM);
         AIRBORNE.put(player.getUUID(), level.getGameTime());
@@ -163,23 +173,41 @@ public final class SlamManager {
      * @return true 表示已切换为指向性；false 表示当前条件不满足（调用方应回退为普通裂地）
      */
     public static boolean performTargetedSlam(ServerPlayer player) {
-        if (player.isSpectator()) return false;
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return false;
+        if (player.isSpectator()) {
+            return false;
+        }
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return false;
+        }
 
         ServerLevel level = player.serverLevel();
-        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) return false;
-        if (AIRBORNE.containsKey(player.getUUID())) return false;
+        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) {
+            return false;
+        }
+        if (AIRBORNE.containsKey(player.getUUID())) {
+            return false;
+        }
         // 与其他技能互斥，但**只排除「上升」这一位移阶段**：
         // 上勾拳的滞空是本技能的设计前提（「上挑 → 飞扑」连招），
         // 若用 SkillGate.isBusy 会把滞空也算进去，连招就废了。
-        if (RocketPunchManager.isDashing(player)) return false;
-        if (UppercutManager.isAscending(player)) return false;
-        if (SkillGate.isCharging(player)) return false;
+        if (RocketPunchManager.isDashing(player)) {
+            return false;
+        }
+        if (UppercutManager.isAscending(player)) {
+            return false;
+        }
+        if (SkillGate.isCharging(player)) {
+            return false;
+        }
         // 只有悬空才能用指向性
-        if (!AirborneUtil.isAirborne(player)) return false;
+        if (!AirborneUtil.isAirborne(player)) {
+            return false;
+        }
 
         Vec3 landing = findLandingSpot(level, player);
-        if (landing == null) return false;
+        if (landing == null) {
+            return false;
+        }
 
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.SEISMIC_SLAM);
         AIRBORNE.put(player.getUUID(), level.getGameTime());
@@ -200,7 +228,9 @@ public final class SlamManager {
      */
     private static Vec3 findLandingSpot(ServerLevel level, ServerPlayer player) {
         BlockHitResult hit = (BlockHitResult) player.pick(TARGET_RANGE, 0.0f, false);
-        if (hit.getType() != HitResult.Type.BLOCK) return null;
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
 
         BlockPos hitPos = hit.getBlockPos();
         // 瞄准的是方块顶面 → 站在它上面；否则站在命中面的外侧一格
@@ -209,9 +239,15 @@ public final class SlamManager {
             : hitPos.relative(hit.getDirection());
 
         // 落点必须是可站立的地面，且上方两格不能有阻挡
-        if (!Block.canSupportRigidBlock(level, landingPos.below())) return null;
-        if (!level.getBlockState(landingPos).getCollisionShape(level, landingPos).isEmpty()) return null;
-        if (!level.getBlockState(landingPos.above()).getCollisionShape(level, landingPos.above()).isEmpty()) return null;
+        if (!Block.canSupportRigidBlock(level, landingPos.below())) {
+            return null;
+        }
+        if (!level.getBlockState(landingPos).getCollisionShape(level, landingPos).isEmpty()) {
+            return null;
+        }
+        if (!level.getBlockState(landingPos.above()).getCollisionShape(level, landingPos.above()).isEmpty()) {
+            return null;
+        }
 
         return new Vec3(
             landingPos.getX() + 0.5,
@@ -226,7 +262,9 @@ public final class SlamManager {
     public static void impact(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         Long startTime = AIRBORNE.remove(player.getUUID());
-        if (startTime == null) return;
+        if (startTime == null) {
+            return;
+        }
 
         int airtime = (int) (level.getGameTime() - startTime);
         float damage = damageForAirtime(airtime);
@@ -318,11 +356,15 @@ public final class SlamManager {
      * 每 tick 推进所有冲击波。由事件监听器在 LevelTick 上调用。
      */
     public static void tickWaves(ServerLevel level) {
-        if (WAVES.isEmpty()) return;
+        if (WAVES.isEmpty()) {
+            return;
+        }
         Iterator<Shockwave> iterator = WAVES.iterator();
         while (iterator.hasNext()) {
             Shockwave wave = iterator.next();
-            if (wave.level != level) continue;
+            if (wave.level != level) {
+                continue;
+            }
 
             if (wave.age >= Shockwave.LIFETIME_TICKS) {
                 iterator.remove();
@@ -403,9 +445,13 @@ public final class SlamManager {
             // 垂直重叠但水平几乎重合（脚下/头顶）也算命中
             if (horizontal.lengthSqr() > 1.0E-6) {
                 double distance = horizontal.length();
-                if (distance > SECTOR_RADIUS) continue;
+                if (distance > SECTOR_RADIUS) {
+                    continue;
+                }
                 // 夹角过滤：点积与阈值比较，等价于角度比较但无需开方/反三角
-                if (horizontal.normalize().dot(forward) < cosLimit) continue;
+                if (horizontal.normalize().dot(forward) < cosLimit) {
+                    continue;
+                }
             }
 
             target.invulnerableTime = 0;

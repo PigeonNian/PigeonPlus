@@ -22,11 +22,17 @@ public final class DoomfistEnchantmentUtil {
      * {@link Holder}，在附魔未被数据包加载或物品在别的注册表环境下时容易拿不到。
      */
     public static boolean hasDoomfist(ItemStack stack) {
-        if (stack.isEmpty()) return false;
+        if (stack.isEmpty()) {
+            return false;
+        }
         ItemEnchantments enchantments = stack.getTagEnchantments();
-        if (enchantments.isEmpty()) return false;
+        if (enchantments.isEmpty()) {
+            return false;
+        }
         for (Holder<Enchantment> holder : enchantments.keySet()) {
-            if (isDoomfist(holder)) return true;
+            if (isDoomfist(holder)) {
+                return true;
+            }
         }
         return false;
     }
@@ -53,7 +59,9 @@ public final class DoomfistEnchantmentUtil {
      * 判断实体主手或副手是否持有带铁拳附魔的铁砧锤。
      */
     public static boolean isWieldingDoomfist(@Nullable LivingEntity entity) {
-        if (entity == null) return false;
+        if (entity == null) {
+            return false;
+        }
         return isDoomfistHammer(entity.getMainHandItem()) || isDoomfistHammer(entity.getOffhandItem());
     }
 }
