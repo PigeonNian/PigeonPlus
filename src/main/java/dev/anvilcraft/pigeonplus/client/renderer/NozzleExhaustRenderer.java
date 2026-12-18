@@ -1,12 +1,15 @@
 package dev.anvilcraft.pigeonplus.client.renderer;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
+import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -15,9 +18,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL30;
 
 import java.io.IOException;
@@ -31,21 +36,47 @@ public final class NozzleExhaustRenderer {
     private static final int[][] FACES = {
         {0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}
     };
-    private static ShaderInstance shader;
+    private static final boolean IRIS_LOADED = ModList.get().isLoaded("iris");
+    private static @Nullable VolumeShader shader;
     private static boolean depthDirty = true;
 
     private NozzleExhaustRenderer() {
     }
 
-    public static void invalidateDepth() {
-        depthDirty = true;
+    public static void finishFrame(Matrix4f view) {
+        VolumeShader volume = shader;
+        if (volume == null || !volume.pending) {
+            depthDirty = true;
+            return;
+        }
+        // Iris 合成结束后，世界视图矩阵已出栈。仅为这批喷焰恢复相机旋转。
+        var matrices = RenderSystem.getModelViewStack();
+        ShaderInstance previousShader = RenderSystem.getShader();
+        boolean depthTest = GL30.glIsEnabled(GL30.GL_DEPTH_TEST);
+        matrices.pushMatrix();
+        try {
+            matrices.mul(view);
+            RenderSystem.applyModelViewMatrix();
+            // 体积盒的背面可能在墙后，实际遮挡由片元着色器按场景深度计算。
+            RenderSystem.disableDepthTest();
+            volume.deferred.endBatch(VolumeType.INSTANCE);
+        } finally {
+            volume.pending = false;
+            RenderSystem.setShader(() -> previousShader);
+            depthDirty = true;
+            if (depthTest) {
+                RenderSystem.enableDepthTest();
+            }
+            matrices.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
     }
 
     public static void registerShader(RegisterShadersEvent event) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "nozzle_volume");
         try {
-            event.registerShader(new VolumeShader(event, id),
-                loaded -> shader = loaded);
+            var volume = new VolumeShader(event, id);
+            event.registerShader(volume, loaded -> shader = volume);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -56,8 +87,17 @@ public final class NozzleExhaustRenderer {
         Propellant propellant, float visibleLength, float ignition, float shutdown
     ) {
         float length = Math.min(visibleLength / SCALE, NozzleExhaustUtil.JET_VISUAL_HEIGHT);
-        if (shader == null || length < 0.001F) {
+        VolumeShader volume = shader;
+        if (volume == null || length < 0.001F) {
             return;
+        }
+        if (IRIS_LOADED && IrisApi.getInstance().isShaderPackInUse()) {
+            if (IrisApi.getInstance().isRenderingShadowPass()) {
+                return;
+            }
+            // 光影合成会覆盖常规方块实体阶段的自定义颜色输出。
+            buffers = volume.deferred;
+            volume.pending = true;
         }
         poseStack.pushPose();
         poseStack.translate(0.5, 0.5, 0.5);
@@ -68,7 +108,7 @@ public final class NozzleExhaustRenderer {
         Vector3f eye = new Matrix4f(pose.pose()).invert().getTranslation(new Vector3f());
         VertexConsumer buffer = buffers.getBuffer(VolumeType.INSTANCE);
         float clock = time + (pos.hashCode() & 255);
-        // Per-jet data travels with the vertices so batched nozzles never share uniforms.
+        // 同批喷管各自携带参数，避免后一台喷管覆盖前一台的燃料和点火进度。
         int eyeX = fixed(eye.x);
         int eyeY = fixed(eye.y);
         int eyeZ = fixed(eye.z);
@@ -114,6 +154,9 @@ public final class NozzleExhaustRenderer {
     }
 
     private static final class VolumeShader extends ShaderInstance {
+        private final ByteBufferBuilder storage = new ByteBufferBuilder(4096);
+        private final MultiBufferSource.BufferSource deferred = MultiBufferSource.immediate(storage);
+        private boolean pending;
         private final int depthTexture = GlStateManager._genTexture();
         private final int colorTexture = GlStateManager._genTexture();
         private int width;
@@ -161,6 +204,7 @@ public final class NozzleExhaustRenderer {
 
         @Override
         public void close() {
+            storage.close();
             GlStateManager._deleteTexture(depthTexture);
             GlStateManager._deleteTexture(colorTexture);
             super.close();

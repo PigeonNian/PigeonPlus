@@ -114,7 +114,7 @@ public class AnvilCraftPigeonPlusClient {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             return;
         }
-        NozzleExhaustRenderer.invalidateDepth();
+        NozzleExhaustRenderer.finishFrame(event.getModelViewMatrix());
         SlamIndicatorRenderer.render(
             event.getPoseStack(),
             event.getModelViewMatrix(),
