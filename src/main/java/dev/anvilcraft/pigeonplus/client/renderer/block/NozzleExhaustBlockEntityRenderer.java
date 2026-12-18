@@ -60,7 +60,6 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
         );
         NozzleExhaustRenderer.render(
             poseStack,
-            bufferSource,
             level.getGameTime() + partialTick,
             pos,
             facing,
@@ -107,6 +106,6 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
             return new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1d, PIGEONPLUS_MAX_RENDER_Y, pos.getZ() + 1d);
         }
         return NozzleExhaustUtil.getJetEffectBounds(jet.outletPos(), jet.facing(), NozzleExhaustRenderer.RENDER_LENGTH)
-            .inflate(NozzleExhaustRenderer.IGNITION_RADIUS * 1.5);
+            .inflate(NozzleExhaustRenderer.LIGHT_RANGE + 1);
     }
 }

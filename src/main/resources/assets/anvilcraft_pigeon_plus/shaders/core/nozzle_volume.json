@@ -3,6 +3,8 @@
     "fragment": "anvilcraft_pigeon_plus:nozzle_volume",
     "samplers": [{"name":"SceneDepth"}, {"name":"SceneColor"}],
     "uniforms": [
+        {"name":"SurfacePass", "type":"int", "count":1, "values":[0]},
+        {"name":"LightRadius", "type":"float", "count":1, "values":[0]},
         {"name":"ModelViewMat", "type":"matrix4x4", "count":16, "values":[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]},
         {"name":"ProjMat", "type":"matrix4x4", "count":16, "values":[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]}
     ]
