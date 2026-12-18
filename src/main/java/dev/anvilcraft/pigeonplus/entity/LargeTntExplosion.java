@@ -32,6 +32,12 @@ public final class LargeTntExplosion {
 
     private static final Direction[] NEIGHBORS = Direction.values();
     static final List<BlockPos> OFFSETS = collectOffsets();
+    // 连锁点燃按原版方块遍历顺序分配随机引信，不能按爆炸距离排序。
+    static final List<BlockPos> IGNITION_OFFSETS = OFFSETS.stream()
+        .sorted(Comparator.comparingInt((BlockPos pos) -> pos.getZ())
+            .thenComparingInt(BlockPos::getY)
+            .thenComparingInt(BlockPos::getX))
+        .toList();
 
     private LargeTntExplosion() {
     }

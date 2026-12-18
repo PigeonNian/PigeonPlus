@@ -19,8 +19,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
-
+import org.jspecify.annotations.Nullable;
 
 public class LargeTntEntity extends Entity {
     public static final int DEFAULT_FUSE = 80;
@@ -103,16 +102,10 @@ public class LargeTntEntity extends Entity {
     }
 
     private void igniteNeighbouringTnt(ServerLevel level, BlockPos center) {
-        int radius = MELTING_RADIUS;
-        int radiusSqr = radius * radius;
-        for (BlockPos cursor : BlockPos.betweenClosed(
-            center.offset(-radius, -radius, -radius),
-            center.offset(radius, radius, radius)
-        )) {
-            if (cursor.distSqr(center) > radiusSqr) {
-                continue;
-            }
-            // 先确认区块已加载，避免扫描到未加载区域时顺手把区块加载/生成出来。
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (BlockPos offset : LargeTntExplosion.IGNITION_OFFSETS) {
+            cursor.setWithOffset(center, offset);
+            // 连锁点燃只影响已加载区块。
             if (!level.isLoaded(cursor)) {
                 continue;
             }
