@@ -32,6 +32,8 @@ public final class NozzleExhaustUtil {
     public static final int JET_RANGE_RADIUS = 1;
     public static final int JET_RANGE_HEIGHT = 12;
     public static final int JET_VISUAL_HEIGHT = 16;
+    public static final float JET_SCALE = 1.5F;
+    public static final int JET_RENDER_LENGTH = (int) Math.ceil(JET_VISUAL_HEIGHT * JET_SCALE);
     public static final int JET_DAMAGE_HEIGHT = 16;
     public static final int JET_OUTLET_OFFSET_Y = 5;
     public static final int NOZZLE_MAIN_OFFSET_Y = 3;
@@ -374,11 +376,15 @@ public final class NozzleExhaustUtil {
         for (int offset = 0; offset <= length; offset++) {
             BlockPos pos = jetPos.relative(facing, offset);
             BlockState state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof NozzleBlock) && !state.getCollisionShape(level, pos).isEmpty()) {
+            if (blocksJet(level, pos, state)) {
                 return pos;
             }
         }
         return null;
+    }
+
+    public static boolean blocksJet(Level level, BlockPos pos, BlockState state) {
+        return !(state.getBlock() instanceof NozzleBlock) && !state.getCollisionShape(level, pos).isEmpty();
     }
 
     public static boolean isOutletAreaFullyBlocked(Level level, BlockPos outletPos, Direction facing) {

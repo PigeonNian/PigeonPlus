@@ -2,6 +2,7 @@ package dev.anvilcraft.pigeonplus.event;
 
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.block.LargeFireworksRocketBlock;
+import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
 import dev.anvilcraft.pigeonplus.block.state.LargeFireworksRocketPart;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.multiblock.LargeFireworksRocketStructure;
@@ -87,7 +88,7 @@ public class LargeFireworksRocketConversionEventListener {
                     BlockPos pos = mainPos.offset(offset);
                     BlockState actual = level.getBlockState(pos);
                     if (symbol == ' ') {
-                        if (!actual.isAir()) {
+                        if (!NozzleLightBlock.isOpenSpace(actual)) {
                             return false;
                         }
                     } else if (isStair(symbol)) {

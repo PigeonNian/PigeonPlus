@@ -2,6 +2,8 @@ package dev.anvilcraft.pigeonplus.block.entity;
 
 import com.mojang.datafixers.util.Pair;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
+import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
+import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.init.AddonDamageTypes;
 import dev.anvilcraft.pigeonplus.init.AddonHeaterInfos;
 import dev.anvilcraft.pigeonplus.init.AddonParticles;
@@ -46,6 +48,7 @@ import java.util.Set;
 public class NozzleExhaustBlockEntity extends BlockEntity {
     public static final int STARTUP_TICKS = 28;
     public static final int VISUAL_PARTICLE_DELAY_TICKS = 10;
+    public static final int FLAME_GROWTH_TICKS = 6;
     public static final double NOZZLE_ACTIVATION_RADIUS = 8.0;
     private static final int CENTER_HEAT_INTERVAL_TICKS = 10;
     private static final int CENTER_HEAT_DURATION_TICKS = 20 * 20;
@@ -115,6 +118,11 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         this.provideCharge(level);
         boolean activating = this.duration == 0;
         this.tickExhaust(styleChanged);
+        if (this.duration > VISUAL_PARTICLE_DELAY_TICKS && cauldron.isIgnited() && !this.isRemoved()) {
+            int age = Math.min(this.duration - VISUAL_PARTICLE_DELAY_TICKS, FLAME_GROWTH_TICKS);
+            int length = Math.ceilDiv(NozzleExhaustUtil.JET_RENDER_LENGTH * age, FLAME_GROWTH_TICKS);
+            AddonBlocks.NOZZLE_LIGHT.get().illuminate(level, outletPos, facing, length);
+        }
         if (activating) {
             this.grantNozzleActivation(level);
         }
@@ -272,6 +280,8 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             return;
         }
         BlockPos firePos = obstructionPos.relative(facing.getOpposite());
+        // 原版点火要求目标格为空气，喷焰光源必须先让出位置。
+        NozzleLightBlock.clear(level, firePos);
         if (!BaseFireBlock.canBePlacedAt(level, firePos, facing)) {
             return;
         }

@@ -75,6 +75,7 @@
     "fluid.anvilcraft_pigeon_plus.potion.strong": "强力",
     "block.anvilcraft_pigeon_plus.mixed_biomass_cauldron": "装有混合生物质的炼药锅",
     "block.anvilcraft_pigeon_plus.nozzle": "喷管",
+    "block.anvilcraft_pigeon_plus.nozzle_light": "喷焰光源",
     "block.anvilcraft_pigeon_plus.pigeon_anvil": "鸽砧",
     "block.anvilcraft_pigeon_plus.stasis_beacon": "静滞信标",
     "anvilcraft_pigeon_plus.configuration.nozzle_shake_amplitude": "喷管震动幅度",

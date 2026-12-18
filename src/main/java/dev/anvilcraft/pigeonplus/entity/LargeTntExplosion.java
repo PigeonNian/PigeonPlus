@@ -1,6 +1,7 @@
 package dev.anvilcraft.pigeonplus.entity;
 
 import dev.anvilcraft.lib.v2.explosion.AnvilLibExplosion;
+import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
 import dev.dubhe.anvilcraft.init.item.ModItemTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -130,7 +131,7 @@ public final class LargeTntExplosion {
                 return;
             }
             BlockState state = this.level.getBlockState(pos);
-            if (state.isAir()) {
+            if (NozzleLightBlock.isOpenSpace(state)) {
                 return;
             }
             // 爆炸免疫方块（超限合金、余烬金属等）一律保持原样：既不炸掉也不熔融。
@@ -203,7 +204,7 @@ public final class LargeTntExplosion {
 
     private static boolean isExposed(ServerLevel level, BlockPos pos) {
         for (Direction direction : NEIGHBORS) {
-            if (level.getBlockState(pos.relative(direction)).isAir()) {
+            if (NozzleLightBlock.isOpenSpace(level.getBlockState(pos.relative(direction)))) {
                 return true;
             }
         }

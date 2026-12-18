@@ -1,5 +1,6 @@
 package dev.anvilcraft.pigeonplus.util;
 
+import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
 import dev.anvilcraft.pigeonplus.fluid.GasFluid;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import net.minecraft.core.BlockPos;
@@ -50,7 +51,7 @@ public class GasEscapeUtil {
                 continue;
             }
             BlockState state = level.getBlockState(checkPos);
-            if (state.isAir() && state.getFluidState().isEmpty()) {
+            if (NozzleLightBlock.isOpenSpace(state) && state.getFluidState().isEmpty()) {
                 return true;
             }
         }

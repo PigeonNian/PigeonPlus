@@ -14,6 +14,7 @@ import dev.anvilcraft.pigeonplus.block.LargeFireworksRocketBlock;
 import dev.anvilcraft.pigeonplus.block.LargeTntBlock;
 import dev.anvilcraft.pigeonplus.block.MixedBiomassCauldronBlock;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
+import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
 import dev.anvilcraft.pigeonplus.block.PigeonAnvilBlock;
 import dev.anvilcraft.pigeonplus.block.StasisBeaconBlock;
 import dev.anvilcraft.pigeonplus.block.state.LargeCreamyBreadRollPart;
@@ -41,6 +42,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
+import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
@@ -216,6 +218,20 @@ public class AddonBlocks {
                 ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "block/nozzle")))
             .build()
         .tag(BlockTags.MINEABLE_WITH_PICKAXE)
+        .register();
+
+    // 空区段不会存储标记为空气的方块，因此仅复用空气的空形状和不可见渲染。
+    public static final BlockEntry<NozzleLightBlock> NOZZLE_LIGHT = REGISTRUM
+        .block("nozzle_light", NozzleLightBlock::new)
+        .properties(properties -> properties
+            .replaceable()
+            .noCollission()
+            .noOcclusion()
+            .noLootTable()
+            .pushReaction(PushReaction.DESTROY)
+            .lightLevel(state -> LightEngine.MAX_LEVEL))
+        .blockstate((ctx, provider) -> provider.simpleBlock(ctx.getEntry(),
+            provider.models().getExistingFile(ResourceLocation.withDefaultNamespace("block/air"))))
         .register();
 
     public static final BlockEntry<StasisBeaconBlock> STASIS_BEACON = REGISTRUM

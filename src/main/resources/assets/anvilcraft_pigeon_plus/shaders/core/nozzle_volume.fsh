@@ -9,8 +9,6 @@ flat in int fuel;
 uniform sampler2D SceneDepth;
 uniform sampler2D SceneColor;
 uniform mat4 ProjMat;
-uniform float LightRadius;
-uniform int SurfacePass;
 out vec4 fragColor;
 
 const int KEROSENE = 1;
@@ -99,9 +97,10 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
         return vec4(0.0);
     }
 
-    // 每道亮锥从靠喷口的轴心向下游张开，周期交界处只淡出亮度，避免半径回缩形成菱形。
+    // 甲烷和煤油的亮锥从靠喷口的轴心向下游张开，氢氧使用反向锥面。
     float cone = clamp((cell - 0.08) / 0.80, 0.0, 1.0);
-    float coneRadius = (methane ? 0.41 : 0.68) * cone;
+    float coneShape = hydrogen ? 1.0 - cone : cone;
+    float coneRadius = (methane ? 0.41 : 0.68) * coneShape;
     float shell = (d - coneRadius) / mix(0.085, 0.14, cone);
     float ridge = exp(-shell * shell);
     float interior = 1.0 - smoothstep(-1.2, 1.2, shell);
@@ -164,8 +163,28 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
     return vec4(mix(emission, ignition, flash), mass) * opacity;
 }
 
-// 受光面位于喷焰之外时只计算照明，跳过体积采样。
-vec4 integrateJet(vec3 ray, float rayScale, float sceneDistance) {
+// 喷焰原点在模型高度 16，局部一单位对应 24 个模型像素。
+// 只匹配方形腔底、四面内壁和靠开口的窄边，避免把外壳和附近方块染亮。
+vec3 nozzleGlow(vec3 surface) {
+    vec3 p = surface * 24.0;
+    float side = max(abs(p.x), abs(p.z));
+    if (p.y < 0.5 || p.y > 16.5 || side > 22.0 || eye.y <= 0.0) {
+        return vec3(0.0);
+    }
+    float base = 1.0 - smoothstep(0.15, 0.5, abs(p.y - 1.0));
+    float wall = 1.0 - smoothstep(0.15, 0.5, abs(side - 20.0));
+    float lip = (1.0 - smoothstep(0.15, 0.5, abs(p.y - 16.0))) * (1.0 - smoothstep(20.0, 22.0, side));
+    float cavity = max(base, wall) * (1.0 - smoothstep(20.0, 20.5, side));
+    float mask = max(cavity, 0.45 * lip * smoothstep(19.5, 20.0, side));
+    float heat = smoothstep(0.0, 0.24, progress) * (1.0 - smoothstep(0.0, 0.55, shutdown));
+    float falloff = 1.0 / (1.0 + dot(p.xz, p.xz) / 420.0 + 0.035 * p.y);
+    vec3 tint = fuel == KEROSENE ? vec3(1.0, 0.36, 0.055)
+        : (fuel == HYDROGEN ? vec3(0.56, 0.75, 1.0) : vec3(0.12, 0.42, 1.0));
+    return tint * (0.75 * mask * heat * falloff);
+}
+
+void main() {
+    vec3 ray = normalize(localPos - eye);
     vec3 inv = 1.0 / mix(ray, vec3(0.000001), lessThan(abs(ray), vec3(0.000001)));
     // 用最远处的建压进度限制采样范围，避免点火结束时代理盒缩小引起折射跳变。
     float expansion = (1.0 - smoothstep(0.09, 0.41, progress - 0.575)) * (1.0 - smoothstep(0.0, 0.24, shutdown));
@@ -174,9 +193,19 @@ vec4 integrateJet(vec3 ray, float rayScale, float sceneDistance) {
     vec3 b = (vec3(extent, jet.y, extent) - eye) * inv;
     vec3 lo = min(a, b), hi = max(a, b);
     float start = max(0.0, max(lo.x, max(lo.y, lo.z)));
-    float end = min(sceneDistance, min(hi.x, min(hi.y, hi.z)));
+    float end = min(hi.x, min(hi.y, hi.z));
+    // 代理盒的背面可能在墙后，按场景深度截断体积采样。
+    float depth = texelFetch(SceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+    float rayScale = gl_FragCoord.w * length(localPos - eye);
+    vec3 glow = vec3(0.0);
+    if (depth < 1.0) {
+        float sceneW = ProjMat[3][2] / (depth * 2.0 - 1.0 + ProjMat[2][2]);
+        float distanceToScene = sceneW * rayScale;
+        end = min(end, distanceToScene);
+        glow = nozzleGlow(eye + ray * distanceToScene);
+    }
     if (end <= start) {
-        return vec4(0.0);
+        discard;
     }
     int steps = int(clamp(ceil((end - start) * 5.0), 12.0, 56.0));
     float ds = (end - start) / float(steps);
@@ -187,8 +216,9 @@ vec4 integrateJet(vec3 ray, float rayScale, float sceneDistance) {
         sum += sampleJet(p, distortion);
     }
     sum *= ds;
-    if (sum.a < 0.001) {
-        return vec4(0.0);
+    float coverageGlow = max(glow.r, max(glow.g, glow.b));
+    if (sum.a < 0.001 && coverageGlow < 0.001) {
+        discard;
     }
     vec3 light = 1.0 - exp(-sum.rgb);
     float alpha = 1.0 - exp(-sum.a);
@@ -212,117 +242,11 @@ vec4 integrateJet(vec3 ray, float rayScale, float sceneDistance) {
         light += heat * delta + coverage * original;
         alpha += coverage;
     }
-    return vec4(light, alpha);
-}
-
-// 将一段喷流视作线光源，兼顾与轴线平行的地面和正对喷口的墙面。
-vec3 surfaceLighting(vec3 surface, vec3 normal) {
-    float axis = clamp(surface.y, 0.0, jet.y);
-    vec3 nearest = vec3(0.0, axis, 0.0) - surface;
-    float distance2 = dot(nearest, nearest);
-
-    float reach = min(3.0, 1.0 + 0.55 * sqrt(distance2));
-    float low = max(0.0, axis - reach);
-    float high = min(jet.y, axis + reach);
-    vec3 energy = vec3(0.0);
-    for (int i = 0; i < 3; ++i) {
-        float y = mix(low, high, (float(i) + 0.5) / 3.0);
-        vec3 toLight = vec3(0.0, y, 0.0) - surface;
-        float d2 = dot(toLight, toLight);
-        float incidence = max(dot(normal, toLight), 0.0) * inversesqrt(d2 + 0.12);
-        float falloff = max(0.0, 1.0 - d2 / (LightRadius * LightRadius));
-        float t = y / HEIGHT;
-        // 点火前沿和停机后的残焰与体积采样使用相同的传播速度。
-        float arrival = progress - 0.55 * t + 0.26 * shutdown;
-        float emission = smoothstep(0.0, 0.13, arrival) * (1.0 - smoothstep(0.0, 0.32, shutdown - 0.62 * t));
-        emission *= (1.0 - smoothstep(0.0, 1.0, t)) * (1.0 - 0.55 * t);
-        vec3 tint;
-        if (fuel == KEROSENE) {
-            tint = vec3(1.0, 0.46, 0.12);
-        } else if (fuel == HYDROGEN) {
-            tint = vec3(0.43, 0.65, 1.0) * 0.72;
-        } else {
-            tint = mix(vec3(0.16, 0.49, 1.0), vec3(0.95, 0.28, 0.55), smoothstep(0.08, 0.52, t));
-        }
-        energy += tint * emission * incidence * falloff * falloff / (1.0 + 0.45 * d2);
+    // 补光在火焰后方，保留金属纹理，并按喷焰透射率衰减。
+    if (coverageGlow > 0.0) {
+        vec3 metal = texelFetch(SceneColor, ivec2(gl_FragCoord.xy), 0).rgb;
+        light += (1.0 - alpha) * (metal * coverageGlow + (1.0 - metal) * glow);
+        alpha += (1.0 - alpha) * coverageGlow;
     }
-    float pulse = 1.0 + 0.055 * sin(jet.x * 0.51 - axis * 0.9) + 0.035 * sin(jet.x * 1.27 + axis);
-    return energy * min(1.0, (high - low) * 0.5) * pulse
-        * smoothstep(0.0, 0.09, progress) * (1.0 - smoothstep(0.0, 0.97, shutdown));
-}
-
-float viewDepth(ivec2 pixel) {
-    float depth = texelFetch(SceneDepth, pixel, 0).r;
-    return depth < 1.0 ? ProjMat[3][2] / (depth * 2.0 - 1.0 + ProjMat[2][2]) : 1e6;
-}
-
-// 在轮廓边缘选择深度更接近的邻点，避免用背景重建前景法线。
-vec3 tangent(ivec2 pixel, ivec2 stepUV, vec3 ray, vec3 stepRay, float w) {
-    ivec2 limit = textureSize(SceneDepth, 0) - 1;
-    ivec2 previousPixel = pixel - stepUV;
-    ivec2 nextPixel = pixel + stepUV;
-    bool previousValid = all(greaterThanEqual(previousPixel, ivec2(0)));
-    bool nextValid = all(lessThanEqual(nextPixel, limit));
-    float prev = previousValid ? viewDepth(previousPixel) : w;
-    float next = nextValid ? viewDepth(nextPixel) : w;
-    if (!nextValid || (previousValid && abs(prev - w) < abs(next - w))) {
-        return normalize(stepRay * prev + ray * (w - prev));
-    }
-    return normalize(stepRay * next + ray * (next - w));
-}
-
-// 将受光点到喷流的线段投到屏幕上，用已有的深度纹理检测中途遮挡。
-float visibility(vec3 projection, float w) {
-    ivec2 size = textureSize(SceneDepth, 0);
-    float shadow = 0.0;
-    for (int i = 1; i <= 6; ++i) {
-        float t = float(i) / 7.0;
-        float sampleW = w + projection.z * t;
-        if (sampleW <= 0.0) {
-            break;
-        }
-        vec2 uv = gl_FragCoord.xy + projection.xy * t / sampleW;
-        if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(size)))) {
-            break;
-        }
-        float gap = sampleW - viewDepth(ivec2(uv));
-        // 只考虑线段附近的遮挡，远离光路的前景物体不投影到背景上。
-        shadow = max(shadow, smoothstep(0.04, 0.14, gap) * (1.0 - smoothstep(1.25, 2.0, gap)));
-    }
-    return 1.0 - shadow;
-}
-
-void main() {
-    ivec2 pixel = ivec2(gl_FragCoord.xy);
-    vec3 rayPerW = (localPos - eye) * gl_FragCoord.w;
-    float w = viewDepth(pixel);
-    if (SurfacePass == 1) {
-        vec3 dx = dFdx(rayPerW);
-        vec3 dy = dFdy(rayPerW);
-        vec3 surface = eye + rayPerW * w;
-        vec3 toLight = vec3(0.0, clamp(surface.y, 0.0, jet.y), 0.0) - surface;
-        if (dot(toLight, toLight) >= LightRadius * LightRadius) {
-            discard;
-        }
-        vec3 normal = cross(tangent(pixel, ivec2(1, 0), rayPerW, dx, w), tangent(pixel, ivec2(0, 1), rayPerW, dy, w));
-        if (dot(normal, normal) < 1e-8) {
-            discard;
-        }
-        vec3 energy = surfaceLighting(surface, normalize(normal));
-        if (max(energy.r, max(energy.g, energy.b)) < 0.001) {
-            discard;
-        }
-        energy *= visibility(inverse(mat3(dx, dy, rayPerW)) * toLight, w);
-        vec3 base = texelFetch(SceneColor, pixel, 0).rgb;
-        // 房间越暗，越需要从原表面颜色中保留材质的细节。
-        vec3 gain = 1.0 - exp(-energy * (0.24 + 1.6 * sqrt(base)));
-        fragColor = vec4(gain, 0.0);
-        return;
-    }
-    float rayScale = length(rayPerW);
-    vec4 flame = integrateJet(rayPerW / rayScale, rayScale, w * rayScale);
-    if (flame.a < 0.001) {
-        discard;
-    }
-    fragColor = vec4(flame.rgb / flame.a, flame.a);
+    fragColor = vec4(light / alpha, alpha);
 }

@@ -32,8 +32,8 @@ public final class NozzleSoundController {
     private static final int DISCOVERY_INTERVAL_TICKS = 10;
     private static final int DISCOVERY_RADIUS = 96;
 
-    public static final int FLAME_DELAY_TICKS = 10;
-    public static final int FLAME_GROWTH_TICKS = 6;
+    public static final int FLAME_DELAY_TICKS = NozzleExhaustBlockEntity.VISUAL_PARTICLE_DELAY_TICKS;
+    public static final int FLAME_GROWTH_TICKS = NozzleExhaustBlockEntity.FLAME_GROWTH_TICKS;
     public static final int FLAME_SHUTDOWN_TICKS = 12;
     private static final int STARTUP_FLAME_BURST_TICKS = FLAME_DELAY_TICKS;
     private static final int LAST_STARTUP_GAS_TICK = NozzleStartupParticleUtil.STARTUP_RING_TICKS - 1;

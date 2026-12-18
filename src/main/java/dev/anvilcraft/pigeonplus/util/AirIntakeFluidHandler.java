@@ -1,6 +1,7 @@
 package dev.anvilcraft.pigeonplus.util;
 
 import dev.anvilcraft.pigeonplus.block.AnvilPumpBlock;
+import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
 import dev.anvilcraft.pigeonplus.block.entity.AirIntakeBlockEntity;
 import dev.anvilcraft.pigeonplus.block.entity.AnvilPumpBlockEntity;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
@@ -56,7 +57,7 @@ public final class AirIntakeFluidHandler implements IFluidHandler, InfiniteGasPr
             return false;
         }
         BlockState state = level.getBlockState(front);
-        return state.isAir() && state.getFluidState().isEmpty();
+        return NozzleLightBlock.isOpenSpace(state) && state.getFluidState().isEmpty();
     }
 
     // 同一 tick 内网络状态不会变，压缩空气源会被每个端点反复查询，故按游戏时间缓存。
