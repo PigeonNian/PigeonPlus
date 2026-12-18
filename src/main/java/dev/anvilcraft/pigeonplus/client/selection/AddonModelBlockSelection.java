@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.anvilcraft.lib.v2.cube.client.CubeSelection;
 import dev.anvilcraft.lib.v2.cube.client.OutlineRenderer;
 import dev.anvilcraft.lib.v2.cube.client.SelectionPart;
-import dev.anvilcraft.lib.v2.cube.client.model.ModelSelection;
 import dev.anvilcraft.lib.v2.cube.geometry.PackedOutline;
 import dev.anvilcraft.lib.v2.cube.geometry.SelectionGeometry;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
@@ -16,7 +15,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
@@ -36,14 +34,14 @@ import java.util.Map;
 
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID, value = Dist.CLIENT)
 public final class AddonModelBlockSelection {
-    private static Snapshot snapshot = new Snapshot(Map.of(), Map.of(), Map.of());
+    private static Map<BlockState, List<SelectionPart>> outlines = Map.of();
 
     private AddonModelBlockSelection() {
     }
 
     public static void reload(ModelEvent.BakingCompleted event) {
         ModelBakeryAccessor bakery = (ModelBakeryAccessor) event.getModelBakery();
-        snapshot = new AddonModelSelectionBakery(bakery.getUnbakedCache()).bake(bakery.getTopLevelModels());
+        outlines = new AddonModelSelectionBakery(bakery.getUnbakedCache()).bake(bakery.getTopLevelModels());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
@@ -64,7 +62,7 @@ public final class AddonModelBlockSelection {
         }
         float partialTick = frameFraction(event, level);
         boolean multipart = block instanceof AbstractMultiPartBlock<?>;
-        List<SelectionPart> outline = snapshot.outlines().get(state);
+        List<SelectionPart> outline = outlines.get(state);
         List<SelectionPart> extra = rendererParts(level, pos, state, partialTick);
         // 已被 anvillib 画过方块模型描边时，这里只补它画不到的渲染器部件，
         // 避免同一圈描边叠两次。
@@ -166,12 +164,5 @@ public final class AddonModelBlockSelection {
             OutlineRenderer.render(pose, consumer, visible[i], 0, 0, 0, 0.4F);
             pose.popPose();
         }
-    }
-
-    record Snapshot(
-        Map<BlockState, ModelSelection> states,
-        Map<BlockState, List<SelectionPart>> outlines,
-        Map<ModelResourceLocation, SelectionPart> standalone
-    ) {
     }
 }

@@ -21,7 +21,7 @@ import java.util.List;
 
 @Mixin(LargeFluidTankBlockEntityRenderer.class)
 public class LargeFluidTankBlockEntityRendererMixin {
-    private static final float TANK_W = 4 / 16.0f + 0.001f;
+    private static final float TANK_W = 4 / 16f + 0.001f;
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void pigeonplus$renderGasAboveLiquid(
@@ -36,16 +36,17 @@ public class LargeFluidTankBlockEntityRendererMixin {
         if (!tank.isMainPart()) {
             return;
         }
-        List<FluidStack> fluids = tank.getStoredFluids().stream()
+        var stored = tank.getStoredFluids();
+        if (!GasContainerRenderUtil.hasGas(stored)) {
+            return;
+        }
+        List<FluidStack> fluids = stored.stream()
             .filter(fluid -> !fluid.isEmpty())
             .sorted(Comparator
                 .comparingInt(FluidStack::getAmount)
                 .reversed()
                 .thenComparing(fluid -> BuiltInRegistries.FLUID.getKey(fluid.getFluid()).toString()))
             .toList();
-        if (!GasContainerRenderUtil.hasGas(fluids)) {
-            return;
-        }
 
         long totalAmount = fluids.stream().mapToLong(FluidStack::getAmount).sum();
         long renderAmount = tank.isEnhanced()
@@ -54,12 +55,12 @@ public class LargeFluidTankBlockEntityRendererMixin {
         GasContainerRenderUtil.renderLayeredFluidBox(
             fluids,
             renderAmount,
-            TANK_W - 1.0f,
-            TANK_W - 1.0f,
-            TANK_W - 1.0f,
-            2.0f - TANK_W,
-            2.0f - TANK_W,
-            2.0f - TANK_W,
+            TANK_W - 1f,
+            TANK_W - 1f,
+            TANK_W - 1f,
+            2f - TANK_W,
+            2f - TANK_W,
+            2f - TANK_W,
             vertexConsumers,
             ms,
             light
@@ -80,15 +81,15 @@ public class LargeFluidTankBlockEntityRendererMixin {
         if (!(fluid.getFluid() instanceof GasFluid)) {
             return;
         }
-        float fill = Mth.clamp((float) (layerTop - layerBottom), 0.0f, 1.0f);
+        float fill = Mth.clamp((float) (layerTop - layerBottom), 0f, 1f);
         GasTankRenderContext.renderWithFill(fill, () -> FluidRenderHelper.INSTANCE.renderFluidBox(
             fluid,
-            TANK_W - 1.0f,
-            TANK_W - 1.0f,
-            TANK_W - 1.0f,
-            2.0f - TANK_W,
-            2.0f - TANK_W,
-            2.0f - TANK_W,
+            TANK_W - 1f,
+            TANK_W - 1f,
+            TANK_W - 1f,
+            2f - TANK_W,
+            2f - TANK_W,
+            2f - TANK_W,
             mbs,
             ps,
             light,

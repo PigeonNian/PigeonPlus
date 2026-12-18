@@ -31,6 +31,7 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.geometry.UnbakedGeometryHelper;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,7 +40,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import javax.annotation.Nullable;
 
 final class AddonModelSelectionBakery {
     private static final long MAX_BYTES = 64L * 1024 * 1024;
@@ -55,7 +55,7 @@ final class AddonModelSelectionBakery {
         this.models = models;
     }
 
-    AddonModelBlockSelection.Snapshot bake(Map<ModelResourceLocation, UnbakedModel> topLevel) {
+    Map<BlockState, List<SelectionPart>> bake(Map<ModelResourceLocation, UnbakedModel> topLevel) {
         Map<BlockState, ModelSelection> states = new IdentityHashMap<>();
         Map<BlockState, List<SelectionPart>> outlines = new IdentityHashMap<>();
         Map<ModelResourceLocation, SelectionPart> standalone = new HashMap<>();
@@ -66,14 +66,15 @@ final class AddonModelSelectionBakery {
             }
             long previousBytes = this.bytes;
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
-                UnbakedModel model = topLevel.get(BlockModelShaper.stateToModelLocation(state));
+                ModelResourceLocation location = BlockModelShaper.stateToModelLocation(state);
+                UnbakedModel model = topLevel.get(location);
                 if (model == null) {
                     continue;
                 }
                 try {
                     ModelSelection selection = this.resolve(model, state);
                     if (selection instanceof ModelSelection.Fixed(SelectionPart part)) {
-                        standalone.put(BlockModelShaper.stateToModelLocation(state), part);
+                        standalone.put(location, part);
                     }
                     boolean rendered = state.getRenderShape() == RenderShape.MODEL;
                     states.put(state, rendered ? selection : EMPTY);
@@ -130,8 +131,7 @@ final class AddonModelSelectionBakery {
             this.bytes,
             failures
         );
-        return new AddonModelBlockSelection.Snapshot(
-            Map.copyOf(states), Map.copyOf(outlines), Map.copyOf(standalone));
+        return Map.copyOf(outlines);
     }
 
     private ModelSelection resolve(UnbakedModel model, BlockState state) {
