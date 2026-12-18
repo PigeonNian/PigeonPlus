@@ -69,11 +69,18 @@ def regressionTest = tasks.register('regressionTest') {
 
 check.dependsOn regressionTest
 
-// 流体注册表需要 NeoForge 完成加载。运行 runData -PverifyCauldron 时才加入测试类。
-if (providers.gradleProperty('verifyCauldron').isPresent()) {
+// 需要真实注册表和世界的检查只在指定的测试运行中加载。
+if (providers.gradleProperty('verifyCauldron').isPresent() || providers.gradleProperty('verifyStasis').isPresent()) {
     neoForge.mods.named(mod_id) {
         sourceSet(sourceSets.test)
     }
+}
+if (providers.gradleProperty('verifyStasis').isPresent()) {
+    neoForge.runs.named('gameTestServer') {
+        gameDirectory = layout.buildDirectory.dir('stasisGameTest')
+    }
+}
+if (providers.gradleProperty('verifyCauldron').isPresent()) {
     neoForge.runs.named('data') {
         jvmArgument '-ea:dev.anvilcraft.pigeonplus.event.CauldronReactionTest'
     }

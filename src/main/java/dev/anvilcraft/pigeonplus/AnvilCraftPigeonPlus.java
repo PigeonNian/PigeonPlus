@@ -16,6 +16,7 @@ import dev.anvilcraft.pigeonplus.init.AddonParticles;
 import dev.anvilcraft.pigeonplus.init.AddonRecipeTypes;
 import dev.anvilcraft.pigeonplus.init.AddonSounds;
 import dev.anvilcraft.pigeonplus.event.PotionBottleDispenseBehavior;
+import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.anvilcraft.lib.v2.registrum.Registrum;
 import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
 import net.minecraft.core.dispenser.DispenseItemBehavior;
@@ -37,6 +38,7 @@ public class AnvilCraftPigeonPlus {
     public AnvilCraftPigeonPlus(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(ModBlockEntities::registerCapabilities);
         modEventBus.addListener(AnvilCraftPigeonPlus::loadComplete);
+        StasisTimeFreezeManager.register(modEventBus);
         AddonItemGroups.register(modEventBus);
         AddonFluids.register(modEventBus);
         AddonParticles.register(modEventBus);

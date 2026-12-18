@@ -1,6 +1,8 @@
 package dev.anvilcraft.pigeonplus.util;
 
+import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -9,6 +11,10 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,29 +22,40 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public final class StasisTimeFreezeManager {
     public static final int MAX_FREEZE_TICKS = 30 * 20;
     public static final float MAX_STORED_DAMAGE = 10.0f;
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+        DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, AnvilCraftPigeonPlus.MOD_ID);
+    private static final Supplier<AttachmentType<StasisAnchor>> ANCHOR = ATTACHMENTS.register("stasis_anchor", () ->
+        AttachmentType.builder(holder -> StasisAnchor.capture((Entity) holder, BlockPos.ZERO)).sync(StasisAnchor.SYNC).build());
+
+    // 伤害来源和累计动量只在服务端结算，客户端只接收实体的锁定位置。
     private static final Map<UUID, FrozenEntityState> FROZEN_ENTITIES = new HashMap<>();
 
     private StasisTimeFreezeManager() {
     }
 
+    public static void register(IEventBus modEventBus) {
+        ATTACHMENTS.register(modEventBus);
+    }
+
     public static boolean tryFreeze(Entity entity, BlockPos beaconPos, long gameTime) {
-        if (!canFreeze(entity)) {
+        if (!(entity.level() instanceof ServerLevel) || !canFreeze(entity)) {
             return false;
         }
         UUID entityId = entity.getUUID();
         FrozenEntityState current = FROZEN_ENTITIES.get(entityId);
         if (current != null) {
-            return current.beaconPos.equals(beaconPos);
+            return current.dimension == entity.level().dimension() && current.anchor.beacon().equals(beaconPos);
         }
-        FROZEN_ENTITIES.put(entityId, FrozenEntityState.capture(entity, beaconPos, gameTime));
-        if (entity instanceof LivingEntity living) {
-            living.invulnerableTime = 0;
-        }
-        entity.setDeltaMovement(Vec3.ZERO);
+        var anchor = StasisAnchor.capture(entity, beaconPos);
+        var state = new FrozenEntityState(entity.level().dimension(), anchor, gameTime);
+        FROZEN_ENTITIES.put(entityId, state);
+        state.restore(entity);
+        entity.setData(ANCHOR, anchor);
         entity.hurtMarked = true;
         return true;
     }
@@ -49,12 +66,12 @@ public final class StasisTimeFreezeManager {
     }
 
     public static boolean isFrozen(Entity entity) {
-        return FROZEN_ENTITIES.containsKey(entity.getUUID());
+        return entity.hasData(ANCHOR);
     }
 
     public static boolean isFrozenBy(Entity entity, BlockPos beaconPos) {
-        FrozenEntityState state = FROZEN_ENTITIES.get(entity.getUUID());
-        return state != null && state.beaconPos.equals(beaconPos);
+        StasisAnchor anchor = entity.getExistingDataOrNull(ANCHOR);
+        return anchor != null && anchor.beacon().equals(beaconPos);
     }
 
     public static boolean shouldForceRelease(Entity entity, long gameTime) {
@@ -80,6 +97,14 @@ public final class StasisTimeFreezeManager {
     }
 
     public static boolean freezeTick(Entity entity) {
+        if (entity.level().isClientSide()) {
+            StasisAnchor anchor = entity.getExistingDataOrNull(ANCHOR);
+            if (anchor == null) {
+                return false;
+            }
+            anchor.holdClient(entity);
+            return true;
+        }
         FrozenEntityState state = FROZEN_ENTITIES.get(entity.getUUID());
         if (state == null) {
             return false;
@@ -123,66 +148,61 @@ public final class StasisTimeFreezeManager {
     }
 
     public static void release(Level level, UUID entityId, boolean applyStoredEffects) {
-        FrozenEntityState state = FROZEN_ENTITIES.remove(entityId);
-        if (state != null) {
-            state.release(level, entityId, applyStoredEffects);
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        FrozenEntityState state = FROZEN_ENTITIES.get(entityId);
+        if (state != null && state.dimension == level.dimension()) {
+            FROZEN_ENTITIES.remove(entityId);
+            state.release(serverLevel, entityId, applyStoredEffects);
         }
     }
 
     public static void releaseAllForBeacon(Level level, BlockPos beaconPos, boolean applyStoredEffects) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
         Iterator<Map.Entry<UUID, FrozenEntityState>> iterator = FROZEN_ENTITIES.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<UUID, FrozenEntityState> entry = iterator.next();
-            if (!entry.getValue().beaconPos.equals(beaconPos)) {
+            if (entry.getValue().dimension != level.dimension() || !entry.getValue().anchor.beacon().equals(beaconPos)) {
                 continue;
             }
             UUID entityId = entry.getKey();
             FrozenEntityState state = entry.getValue();
             iterator.remove();
-            state.release(level, entityId, applyStoredEffects);
+            state.release(serverLevel, entityId, applyStoredEffects);
         }
     }
 
     private static final class FrozenEntityState {
-        private void release(Level level, UUID entityId, boolean applyStoredEffects) {
-            if (!(level instanceof ServerLevel serverLevel)) {
+        private final ResourceKey<Level> dimension;
+        private final StasisAnchor anchor;
+        private final long startGameTime;
+        private Vec3 accumulatedMomentum = Vec3.ZERO;
+        private float accumulatedDamage;
+        private final List<StoredDamage> storedDamage = new ArrayList<>();
+
+        private FrozenEntityState(ResourceKey<Level> dimension, StasisAnchor anchor, long startGameTime) {
+            this.dimension = dimension;
+            this.anchor = anchor;
+            this.startGameTime = startGameTime;
+        }
+
+        private void release(ServerLevel level, UUID entityId, boolean applyStoredEffects) {
+            Entity entity = level.getEntity(entityId);
+            if (entity == null || entity.getExistingDataOrNull(ANCHOR) != this.anchor) {
                 return;
             }
-            Entity entity = serverLevel.getEntity(entityId);
-            if (entity == null || !entity.isAlive()) {
+            entity.removeData(ANCHOR);
+            if (!entity.isAlive()) {
                 return;
             }
             this.restore(entity);
             if (applyStoredEffects) {
                 this.apply(entity);
             }
-        }
-
-        private final BlockPos beaconPos;
-        private final long startGameTime;
-        private final Vec3 frozenPos;
-        private final float yRot;
-        private final float xRot;
-        private Vec3 accumulatedMomentum = Vec3.ZERO;
-        private float accumulatedDamage;
-        private final List<StoredDamage> storedDamage = new ArrayList<>();
-
-        private FrozenEntityState(BlockPos beaconPos, long startGameTime, Vec3 frozenPos, float yRot, float xRot) {
-            this.beaconPos = beaconPos.immutable();
-            this.startGameTime = startGameTime;
-            this.frozenPos = frozenPos;
-            this.yRot = yRot;
-            this.xRot = xRot;
-        }
-
-        private static FrozenEntityState capture(Entity entity, BlockPos beaconPos, long gameTime) {
-            return new FrozenEntityState(
-                beaconPos,
-                gameTime,
-                entity.position(),
-                entity.getYRot(),
-                entity.getXRot()
-            );
+            entity.hurtMarked = true;
         }
 
         private void accumulateDamage(DamageSource source, float damage) {
@@ -206,13 +226,10 @@ public final class StasisTimeFreezeManager {
         }
 
         private void restore(Entity entity) {
-            entity.moveTo(this.frozenPos.x, this.frozenPos.y, this.frozenPos.z, this.yRot, this.xRot);
-            entity.setDeltaMovement(Vec3.ZERO);
-            entity.fallDistance = 0.0f;
+            this.anchor.hold(entity);
             if (entity instanceof LivingEntity living) {
                 living.invulnerableTime = 0;
             }
-            entity.hurtMarked = true;
         }
 
         private void apply(Entity entity) {
@@ -224,7 +241,6 @@ public final class StasisTimeFreezeManager {
             }
             if (this.accumulatedMomentum.lengthSqr() > 1.0E-8) {
                 entity.setDeltaMovement(this.accumulatedMomentum);
-                entity.hurtMarked = true;
             }
         }
     }

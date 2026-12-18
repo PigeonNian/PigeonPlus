@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.anvilcraft.pigeonplus.block.StasisBeaconBlock;
 import dev.anvilcraft.pigeonplus.block.entity.StasisBeaconBlockEntity;
+import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.dubhe.anvilcraft.client.init.ModRenderTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -92,7 +93,7 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
 
         if (level instanceof ClientLevel clientLevel && blockEntity.getFrozenEntityClientId() >= 0) {
             Entity entity = clientLevel.getEntity(blockEntity.getFrozenEntityClientId());
-            if (entity != null) {
+            if (entity != null && StasisTimeFreezeManager.isFrozenBy(entity, blockEntity.getBlockPos())) {
                 NEXT_STASIS_EFFECT_ENTITY_IDS.add(entity.getId());
                 Vec3 entityCenter = entity.getPosition(partialTick).add(0.0, entity.getBbHeight() * 0.55, 0.0);
                 DEFERRED_CHAINS.add(new ChainRenderData(
@@ -105,7 +106,7 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
     }
 
     public static boolean hasStasisEffect(Entity entity) {
-        return ACTIVE_STASIS_EFFECT_ENTITY_IDS.contains(entity.getId());
+        return ACTIVE_STASIS_EFFECT_ENTITY_IDS.contains(entity.getId()) && StasisTimeFreezeManager.isFrozen(entity);
     }
 
     public static void publishStasisEffectEntities() {
