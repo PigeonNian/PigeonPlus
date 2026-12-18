@@ -38,6 +38,22 @@ apply from: "$rootDir/dependencies.gradle"
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+
+def regressionTest = tasks.register('regressionTest', JavaExec) {
+    group = 'verification'
+    description = '验证技能计时和位移行为'
+    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+    mainClass = 'dev.anvilcraft.pigeonplus.util.SkillStateTest'
+    enableAssertions = true
+}
+
+check.dependsOn regressionTest
+
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 idea {
