@@ -20,6 +20,9 @@ public final class AddonParticles {
     public static final Supplier<SimpleParticleType> ROLLING_HYDROGEN_PLASMA =
         PARTICLES.register("rolling_hydrogen_plasma", () -> new SimpleParticleType(false));
 
+    public static final Supplier<SimpleParticleType> NOZZLE_STEAM =
+        PARTICLES.register("nozzle_steam", () -> new SimpleParticleType(false));
+
     private AddonParticles() {
     }
 

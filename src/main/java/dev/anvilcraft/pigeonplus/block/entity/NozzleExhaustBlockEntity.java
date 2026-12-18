@@ -31,6 +31,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -52,6 +53,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     public static final double NOZZLE_ACTIVATION_RADIUS = 8.0;
     private static final int CENTER_HEAT_INTERVAL_TICKS = 10;
     private static final int CENTER_HEAT_DURATION_TICKS = 20 * 20;
+    private static final int STEAM_SAMPLE_STRIDE = 3;
     private static final int CHARGE_PER_HEATABLE = 512;
     public static final int BLOCKED_EXPLODE_TICKS = 200;
     private static final float NOZZLE_EXPLOSION_RADIUS = 2.5F;
@@ -119,13 +121,16 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         boolean activating = this.duration == 0;
         this.tickExhaust(styleChanged);
         if (this.duration > VISUAL_PARTICLE_DELAY_TICKS && cauldron.isIgnited() && !this.isRemoved()) {
-            int age = Math.min(this.duration - VISUAL_PARTICLE_DELAY_TICKS, FLAME_GROWTH_TICKS);
-            int length = Math.ceilDiv(NozzleExhaustUtil.JET_RENDER_LENGTH * age, FLAME_GROWTH_TICKS);
-            AddonBlocks.NOZZLE_LIGHT.get().illuminate(level, outletPos, facing, length);
+            AddonBlocks.NOZZLE_LIGHT.get().illuminate(level, outletPos, facing, flameLength(this.duration));
         }
         if (activating) {
             this.grantNozzleActivation(level);
         }
+    }
+
+    private static int flameLength(int duration) {
+        int age = Math.min(duration - VISUAL_PARTICLE_DELAY_TICKS, FLAME_GROWTH_TICKS);
+        return Math.ceilDiv(NozzleExhaustUtil.JET_RENDER_LENGTH * age, FLAME_GROWTH_TICKS);
     }
 
     private void clientTick(Level level) {
@@ -422,20 +427,77 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             level.addParticle(intakeParticle, pos.x, pos.y, pos.z, slowVelocity.x, slowVelocity.y, slowVelocity.z);
         }
 
-        this.spawnImpactParticles(level, outletPos, facing);
-    }
-
-    private void spawnImpactParticles(Level level, BlockPos outletPos, Direction facing) {
         BlockPos obstructionPos = NozzleExhaustUtil.getJetRenderObstructionPos(
             level,
             outletPos,
             facing,
             NozzleExhaustUtil.JET_RENDER_LENGTH
         );
-        if (obstructionPos == null) {
-            return;
+        if (facing.getAxis().isHorizontal()) {
+            // 客户端在粒子生成后才递增计时，取本刻结束时的喷焰长度。
+            int length = flameLength(this.duration + 1);
+            if (obstructionPos != null) {
+                length = Math.min(length, outletPos.distManhattan(obstructionPos));
+            }
+            this.spawnSteam(level, outletPos, facing, length);
         }
+        if (obstructionPos != null) {
+            spawnImpactParticles(level, obstructionPos, facing);
+        }
+    }
 
+    private void spawnSteam(Level level, BlockPos outlet, Direction facing, int length) {
+        Direction side = facing.getClockWise();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        RandomSource random = level.getRandom();
+        // 分刻轮换采样，整条水道每刻最多生成八团蒸汽，单格水面也能被采到。
+        int first = this.duration % STEAM_SAMPLE_STRIDE;
+        for (int offset = first; offset < length; offset += STEAM_SAMPLE_STRIDE) {
+            int firstLane = (offset / STEAM_SAMPLE_STRIDE + this.duration / STEAM_SAMPLE_STRIDE) % 3;
+            for (int i = 0; i < 3; i++) {
+                int lane = (firstLane + i) % 3 - 1;
+                pos.set(outlet).move(facing, offset).move(side, lane);
+                float height = findWaterSurface(level, pos);
+                if (height <= 0) {
+                    continue;
+                }
+                double forward = 0.24 + random.nextDouble() * 0.28;
+                int sign = lane == 0 ? (random.nextBoolean() ? 1 : -1) : lane;
+                double lateral = sign * (0.09 + random.nextDouble() * 0.23);
+                level.addParticle(AddonParticles.NOZZLE_STEAM.get(),
+                    pos.getX() + 0.1 + random.nextDouble() * 0.8,
+                    pos.getY() + (double) height + 0.08,
+                    pos.getZ() + 0.1 + random.nextDouble() * 0.8,
+                    facing.getStepX() * forward + side.getStepX() * lateral,
+                    0.035 + random.nextDouble() * 0.09,
+                    facing.getStepZ() * forward + side.getStepZ() * lateral
+                );
+                break;
+            }
+        }
+    }
+
+    // 成功时游标停在水面所在格，返回格内水位。喷流与水面之间最多留一格空隙。
+    private static float findWaterSurface(Level level, BlockPos.MutableBlockPos pos) {
+        if (!level.isLoaded(pos)) {
+            return 0;
+        }
+        for (int depth = 0; depth <= 2; depth++, pos.move(Direction.DOWN)) {
+            BlockState state = level.getBlockState(pos);
+            var fluid = state.getFluidState();
+            var collision = state.getCollisionShape(level, pos);
+            if (depth > 0 && fluid.is(FluidTags.WATER)) {
+                float height = fluid.getHeight(level, pos);
+                return collision.isEmpty() || collision.max(Direction.Axis.Y) < height ? height : 0;
+            }
+            if (!fluid.isEmpty() || !collision.isEmpty()) {
+                break;
+            }
+        }
+        return 0;
+    }
+
+    private static void spawnImpactParticles(Level level, BlockPos obstructionPos, Direction facing) {
         RandomSource random = level.getRandom();
         Direction[] plane = planeDirections(facing);
         Vec3 firstAxis = Vec3.atLowerCornerOf(plane[0].getNormal());
