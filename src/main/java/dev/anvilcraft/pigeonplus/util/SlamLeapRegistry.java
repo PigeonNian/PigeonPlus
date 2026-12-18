@@ -1,24 +1,12 @@
 package dev.anvilcraft.pigeonplus.util;
 
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * 裂地重拳「向前跃起」的初速真值表（客户端侧）。
- *
- * <p>与火箭重拳冲刺、上勾拳上升同源：玩家位置由客户端权威决定，位移在客户端执行，
- * 服务端只负责伤害结算与冷却。
- *
- * <p>与另外两个技能的区别：这里<strong>只接管起跳的那一瞬</strong>，随后把速度交还给原版物理。
- * 原因：站在地面上直接 {@code setDeltaMovement}，原版 {@code travel} 会先按方块摩擦
- * 把水平速度乘掉 0.6（这正是冲刺当初必须接管 travel 的理由）。但整段接管又会失去
- * 空中操控与自然抛物线。折中做法是只在起跳那几 tick 手动位移，把人抬离地面，
- * 之后 {@code onGround} 为 false，摩擦不再作用，原版物理自然接续抛物线，
- * 玩家也能左右微调。
- */
 public final class SlamLeapRegistry {
     private static final Map<UUID, Leap> LEAPS = new HashMap<>();
 
@@ -40,7 +28,7 @@ public final class SlamLeapRegistry {
         LEAPS.put(uuid, new Leap(direction, speed, upSpeed, ticks));
     }
 
-    public static Leap get(UUID uuid) {
+    public static @Nullable Leap get(UUID uuid) {
         return LEAPS.get(uuid);
     }
 
@@ -57,7 +45,9 @@ public final class SlamLeapRegistry {
      */
     public static void tick(UUID uuid) {
         Leap leap = LEAPS.get(uuid);
-        if (leap == null) return;
+        if (leap == null) {
+            return;
+        }
         if (leap.ticksLeft() <= 1) {
             LEAPS.remove(uuid);
         } else {

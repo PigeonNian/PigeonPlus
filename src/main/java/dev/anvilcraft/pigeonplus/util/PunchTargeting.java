@@ -4,7 +4,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-final class PunchTargeting {
+/** 客户端预测和服务端结算必须使用相同的目标排除条件。 */
+public final class PunchTargeting {
     private PunchTargeting() {
     }
 
@@ -16,7 +17,7 @@ final class PunchTargeting {
         return forward.normalize();
     }
 
-    static boolean canHit(Player player, LivingEntity target) {
+    public static boolean canHit(Player player, LivingEntity target) {
         return target != player && target.isAlive() && !target.isSpectator()
             && (!(target instanceof Player other) || player.canHarmPlayer(other))
             && !player.isPassengerOfSameVehicle(target);
