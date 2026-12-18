@@ -82,7 +82,7 @@ public class AddonFluids {
         () -> new EvaporatingLiquidBlock(LIQUEFIED_BIOGAS.get(), BlockBehaviour.Properties.of()
             .replaceable()
             .noCollission()
-            .strength(100.0f)
+            .strength(100f)
             .pushReaction(PushReaction.DESTROY)
             .noLootTable()
             .liquid()
@@ -134,7 +134,7 @@ public class AddonFluids {
         () -> new MixedBiomassBlock(MIXED_BIOMASS.get(), BlockBehaviour.Properties.of()
             .replaceable()
             .noCollission()
-            .strength(100.0f)
+            .strength(100f)
             .pushReaction(PushReaction.DESTROY)
             .noLootTable()
             .liquid())
@@ -166,7 +166,7 @@ public class AddonFluids {
         () -> new EvaporatingLiquidBlock(LIQUID_OXYGEN.get(), BlockBehaviour.Properties.of()
             .replaceable()
             .noCollission()
-            .strength(100.0f)
+            .strength(100f)
             .pushReaction(PushReaction.DESTROY)
             .noLootTable()
             .liquid()
@@ -200,7 +200,7 @@ public class AddonFluids {
         () -> new EvaporatingLiquidBlock(LIQUID_HYDROGEN.get(), BlockBehaviour.Properties.of()
             .replaceable()
             .noCollission()
-            .strength(100.0f)
+            .strength(100f)
             .pushReaction(PushReaction.DESTROY)
             .noLootTable()
             .liquid()
@@ -210,13 +210,7 @@ public class AddonFluids {
 
     public static final DeferredHolder<FluidType, FluidType> LIQUID_CHOCOLATE_TYPE = FLUID_TYPES.register(
         "liquid_chocolate",
-        () -> new FluidType(FluidType.Properties.create()
-            .descriptionId("block.%s.liquid_chocolate".formatted(AnvilCraftPigeonPlus.MOD_ID))
-            .density(1400)
-            .viscosity(3000)
-            .temperature(320)
-            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY))
+        () -> chocolateFluidType("liquid_chocolate")
     );
 
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_CHOCOLATE = FLUIDS.register(
@@ -231,13 +225,7 @@ public class AddonFluids {
 
     public static final DeferredHolder<Block, LiquidBlock> LIQUID_CHOCOLATE_BLOCK = BLOCKS.register(
         "liquid_chocolate",
-        () -> new LiquidBlock(LIQUID_CHOCOLATE.get(), BlockBehaviour.Properties.of()
-            .replaceable()
-            .noCollission()
-            .strength(100.0f)
-            .pushReaction(PushReaction.DESTROY)
-            .noLootTable()
-            .liquid())
+        () -> chocolateBlock(LIQUID_CHOCOLATE.get())
     );
 
     public static final DeferredHolder<FluidType, FluidType> LIQUID_CHOCOLATE_DARK_TYPE = FLUID_TYPES.register(
@@ -296,13 +284,14 @@ public class AddonFluids {
         PotionFluid::new
     );
 
-    private static BaseFlowingFluid.Properties mixedBiomassProperties() {        return new BaseFlowingFluid.Properties(MIXED_BIOMASS_TYPE, MIXED_BIOMASS, MIXED_BIOMASS_FLOWING)
+    private static BaseFlowingFluid.Properties mixedBiomassProperties() {
+        return new BaseFlowingFluid.Properties(MIXED_BIOMASS_TYPE, MIXED_BIOMASS, MIXED_BIOMASS_FLOWING)
             .bucket(AddonItems.MIXED_BIOMASS_BUCKET)
             .block(MIXED_BIOMASS_BLOCK)
             .slopeFindDistance(3)
             .levelDecreasePerBlock(2)
             .tickRate(10)
-            .explosionResistance(100.0f);
+            .explosionResistance(100f);
     }
 
     private static BaseFlowingFluid.Properties liquefiedBiogasProperties() {
@@ -312,7 +301,7 @@ public class AddonFluids {
             .slopeFindDistance(4)
             .levelDecreasePerBlock(1)
             .tickRate(5)
-            .explosionResistance(100.0f);
+            .explosionResistance(100f);
     }
 
     private static BaseFlowingFluid.Properties liquidOxygenProperties() {
@@ -322,7 +311,7 @@ public class AddonFluids {
             .slopeFindDistance(4)
             .levelDecreasePerBlock(1)
             .tickRate(5)
-            .explosionResistance(100.0f);
+            .explosionResistance(100f);
     }
 
     private static BaseFlowingFluid.Properties liquidHydrogenProperties() {
@@ -332,7 +321,7 @@ public class AddonFluids {
             .slopeFindDistance(4)
             .levelDecreasePerBlock(1)
             .tickRate(5)
-            .explosionResistance(100.0f);
+            .explosionResistance(100f);
     }
 
     private static FluidType chocolateFluidType(String name) {
@@ -349,7 +338,7 @@ public class AddonFluids {
         return new LiquidBlock(fluid, BlockBehaviour.Properties.of()
             .replaceable()
             .noCollission()
-            .strength(100.0f)
+            .strength(100f)
             .pushReaction(PushReaction.DESTROY)
             .noLootTable()
             .liquid());
@@ -368,7 +357,7 @@ public class AddonFluids {
             .slopeFindDistance(2)
             .levelDecreasePerBlock(3)
             .tickRate(20)
-            .explosionResistance(100.0f);
+            .explosionResistance(100f);
     }
 
     private static BaseFlowingFluid.Properties liquidChocolateDarkProperties() {

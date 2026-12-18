@@ -208,7 +208,7 @@ public class AddonBlocks {
                         : "block/nozzle_part"
                 )))
                 .rotationX(nozzleRotationX(state.getValue(NozzleBlock.FACING)))
-                .rotationY(nozzleRotationY(state.getValue(NozzleBlock.FACING)))
+                .rotationY(rotationY(state.getValue(NozzleBlock.FACING)))
                 .build()))
         .loot(FlexibleMultiPartBlock::loot)
         .item(FlexibleMultiPartBlockItem<DirectionCube3x3PartHalf, DirectionProperty, Direction>::new)
@@ -491,15 +491,6 @@ public class AddonBlocks {
             case DOWN -> 180;
             case UP -> 0;
             default -> 90;
-        };
-    }
-
-    private static int nozzleRotationY(Direction direction) {
-        return switch (direction) {
-            case UP, DOWN, NORTH -> 0;
-            case EAST -> 90;
-            case SOUTH -> 180;
-            default -> 270;
         };
     }
 }

@@ -30,33 +30,15 @@ final class LargeCreamyBreadRollDisplayRecipe {
         INPUT_MAPPING.put('A', BlockStatePredicate.builder().of(ModBlocks.CREAM_BLOCK.get()));
 
         Block roll = AddonBlocks.LARGE_CREAMY_BREAD_ROLL.get();
-        put('0', roll, true, false, "x0_y0_z0");
-        put('A', roll, true, false, "x1_y0_z0");
-        put('B', roll, true, false, "x2_y0_z0");
-        put('C', roll, true, false, "x0_y1_z0");
-        put('D', roll, true, false, "x1_y1_z0");
-        put('E', roll, true, false, "x2_y1_z0");
-        put('F', roll, true, false, "x0_y2_z0");
-        put('G', roll, true, false, "x1_y2_z0");
-        put('H', roll, true, false, "x2_y2_z0");
-        put('I', roll, true, true, "x0_y0_z0");
-        put('J', roll, true, true, "x1_y0_z0");
-        put('K', roll, true, true, "x2_y0_z0");
-        put('L', roll, true, true, "x0_y1_z0");
-        put('M', roll, true, true, "x1_y1_z0");
-        put('N', roll, true, true, "x2_y1_z0");
-        put('O', roll, true, true, "x0_y2_z0");
-        put('P', roll, true, true, "x1_y2_z0");
-        put('Q', roll, true, true, "x2_y2_z0");
-        put('R', roll, false, true, "x0_y0_z0");
-        put('S', roll, false, true, "x1_y0_z0");
-        put('T', roll, false, true, "x2_y0_z0");
-        put('U', roll, false, true, "x0_y1_z0");
-        put('V', roll, false, true, "x1_y1_z0");
-        put('W', roll, false, true, "x2_y1_z0");
-        put('X', roll, false, true, "x0_y2_z0");
-        put('Y', roll, false, true, "x1_y2_z0");
-        put('Z', roll, false, true, "x2_y2_z0");
+        // 每层复用相同的九个局部部件，前后连接取决于所在层。
+        for (int layer = 0; layer < OUTPUT_GRID.length; layer++) {
+            String[] rows = OUTPUT_GRID[layer];
+            for (int y = 0; y < rows.length; y++) {
+                for (int x = 0; x < rows[y].length(); x++) {
+                    put(rows[y].charAt(x), roll, layer < OUTPUT_GRID.length - 1, layer > 0, "x" + x + "_y" + y + "_z0");
+                }
+            }
+        }
     }
 
     private LargeCreamyBreadRollDisplayRecipe() {
