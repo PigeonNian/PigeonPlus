@@ -17,7 +17,6 @@ final class SkillStateTest {
         climbingKeepsFirstImpulseUntilDashEnds();
         verticalAndHorizontalMovementKeepTheirOwnDuration();
         horizontalProjectionPreservesHeading();
-        dev.anvilcraft.pigeonplus.entity.ExplosionOrderTest.verify();
     }
 
     private static void horizontalProjectionPreservesHeading() {

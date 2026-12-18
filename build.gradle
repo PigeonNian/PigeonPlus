@@ -44,12 +44,27 @@ tasks.withType(JavaCompile).configureEach {
 
 sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
 
-def regressionTest = tasks.register('regressionTest', JavaExec) {
+def regressions = [
+    skillStateTest: 'util.SkillStateTest',
+    explosionOrderTest: 'entity.ExplosionOrderTest',
+    nozzleCoordinatesTest: 'util.NozzleCoordinatesTest'
+].collect { taskName, entryPoint ->
+    tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
+        mainClass = "dev.anvilcraft.pigeonplus.${entryPoint}"
+        enableAssertions = true
+        workingDir = layout.buildDirectory.dir(taskName).get().asFile
+        doFirst {
+            workingDir.mkdirs()
+        }
+    }
+}
+
+def regressionTest = tasks.register('regressionTest') {
     group = 'verification'
-    description = '验证技能计时和位移行为'
-    classpath = sourceSets.test.output + sourceSets.main.runtimeClasspath
-    mainClass = 'dev.anvilcraft.pigeonplus.util.SkillStateTest'
-    enableAssertions = true
+    description = '验证技能状态、爆炸顺序和喷管坐标'
+    dependsOn regressions
 }
 
 check.dependsOn regressionTest

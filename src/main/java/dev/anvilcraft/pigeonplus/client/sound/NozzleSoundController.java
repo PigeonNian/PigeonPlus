@@ -4,6 +4,7 @@ import dev.anvilcraft.pigeonplus.client.AnvilCraftPigeonPlusClient;
 import dev.anvilcraft.pigeonplus.client.particle.NozzleStartupParticleUtil;
 import dev.anvilcraft.pigeonplus.client.support.NozzleScreenShakeManager;
 import dev.anvilcraft.pigeonplus.block.entity.NozzleExhaustBlockEntity;
+import dev.anvilcraft.pigeonplus.util.NozzleCoordinates;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.dubhe.anvilcraft.init.ModParticles;
 import net.minecraft.client.Minecraft;
@@ -314,8 +315,8 @@ public final class NozzleSoundController {
             double axis = -0.75 + random.nextDouble() * 0.30;
             double axialSpeed = (1.10 + random.nextDouble() * 0.55) * speedScale;
             double spread = (0.08 + random.nextDouble() * 0.10) * spreadScale;
-            Vec3 pos = point(outletPos, facing, sideX, axis, sideZ);
-            Vec3 velocity = vector(
+            Vec3 pos = NozzleCoordinates.point(outletPos, facing, sideX, axis, sideZ);
+            Vec3 velocity = NozzleCoordinates.vector(
                 facing,
                 Math.cos(angle) * spread + (random.nextDouble() - 0.5) * 0.035,
                 axialSpeed,
@@ -338,29 +339,6 @@ public final class NozzleSoundController {
         if (age >= 0 && age < NozzleStartupParticleUtil.STARTUP_RING_TICKS) {
             NozzleStartupParticleUtil.spawnStartupRing(level, outletPos, facing, age, true);
         }
-    }
-
-    private static Vec3 point(BlockPos jetPos, Direction facing, double sideX, double axis, double sideZ) {
-        Vec3 local = vector(facing, sideX, axis, sideZ);
-        if (facing == Direction.DOWN || facing == Direction.WEST || facing == Direction.NORTH) {
-            local = local.add(
-                facing == Direction.WEST ? 1.0 : 0.0,
-                facing == Direction.DOWN ? 1.0 : 0.0,
-                facing == Direction.NORTH ? 1.0 : 0.0
-            );
-        }
-        return new Vec3(jetPos.getX() + local.x, jetPos.getY() + local.y, jetPos.getZ() + local.z);
-    }
-
-    private static Vec3 vector(Direction facing, double sideX, double axis, double sideZ) {
-        return switch (facing) {
-            case DOWN -> new Vec3(sideX, -axis, sideZ);
-            case EAST -> new Vec3(axis, sideX, sideZ);
-            case WEST -> new Vec3(-axis, sideX, sideZ);
-            case SOUTH -> new Vec3(sideX, sideZ, axis);
-            case NORTH -> new Vec3(sideX, sideZ, -axis);
-            default -> new Vec3(sideX, axis, sideZ);
-        };
     }
 
     private static int elapsedTicks(long nowNanos, long startNanos) {

@@ -7,6 +7,7 @@ import dev.anvilcraft.pigeonplus.init.AddonHeaterInfos;
 import dev.anvilcraft.pigeonplus.init.AddonParticles;
 import dev.anvilcraft.pigeonplus.init.ModCriterionTriggers;
 import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
+import dev.anvilcraft.pigeonplus.util.NozzleCoordinates;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.dubhe.anvilcraft.api.chargecollector.ChargeCollectorManager;
@@ -367,8 +368,8 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             double radius = 0.64 + random.nextDouble() * 0.3;
             double dx = Math.cos(angle);
             double dz = Math.sin(angle);
-            Vec3 pos = point(outletPos, facing, 0.5 + dx * radius, baseAxis, 0.5 + dz * radius);
-            Vec3 velocity = vector(facing, -dz * 0.022, 0.85 + random.nextDouble() * 0.38, dx * 0.022);
+            Vec3 pos = NozzleCoordinates.point(outletPos, facing, 0.5 + dx * radius, baseAxis, 0.5 + dz * radius);
+            Vec3 velocity = NozzleCoordinates.vector(facing, -dz * 0.022, 0.85 + random.nextDouble() * 0.38, dx * 0.022);
             var spark = switch (propellant) {
                 case HYDROGEN -> AddonParticles.ROLLING_HYDROGEN_PLASMA.get();
                 case METHANE -> AddonParticles.ROLLING_METHANE_PLASMA.get();
@@ -399,14 +400,14 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
                 inwardY = inwardY / inwardLength * speed;
                 inwardZ = inwardZ / inwardLength * speed;
             }
-            Vec3 pos = point(outletPos, facing, rimX, rimAxis, rimZ);
-            Vec3 fastVelocity = vector(
+            Vec3 pos = NozzleCoordinates.point(outletPos, facing, rimX, rimAxis, rimZ);
+            Vec3 fastVelocity = NozzleCoordinates.vector(
                 facing,
                 inwardX * 0.72 + (random.nextDouble() - 0.5) * 0.012,
                 inwardY * 0.72 + (random.nextDouble() - 0.5) * 0.012,
                 inwardZ * 0.72 + (random.nextDouble() - 0.5) * 0.012
             );
-            Vec3 slowVelocity = vector(
+            Vec3 slowVelocity = NozzleCoordinates.vector(
                 facing,
                 inwardX * 0.56 + (random.nextDouble() - 0.5) * 0.010,
                 inwardY * 0.56 + (random.nextDouble() - 0.5) * 0.010,
@@ -489,29 +490,6 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             case Y -> new Direction[] {Direction.NORTH, Direction.EAST};
             case X -> new Direction[] {Direction.UP, Direction.NORTH};
             case Z -> new Direction[] {Direction.UP, Direction.EAST};
-        };
-    }
-
-    private static Vec3 point(BlockPos jetPos, Direction facing, double sideX, double axis, double sideZ) {
-        Vec3 local = vector(facing, sideX, axis, sideZ);
-        if (facing == Direction.DOWN || facing == Direction.WEST || facing == Direction.NORTH) {
-            local = local.add(
-                facing == Direction.WEST ? 1.0 : 0.0,
-                facing == Direction.DOWN ? 1.0 : 0.0,
-                facing == Direction.NORTH ? 1.0 : 0.0
-            );
-        }
-        return new Vec3(jetPos.getX() + local.x, jetPos.getY() + local.y, jetPos.getZ() + local.z);
-    }
-
-    private static Vec3 vector(Direction facing, double sideX, double axis, double sideZ) {
-        return switch (facing) {
-            case DOWN -> new Vec3(sideX, -axis, sideZ);
-            case EAST -> new Vec3(axis, sideX, sideZ);
-            case WEST -> new Vec3(-axis, sideX, sideZ);
-            case SOUTH -> new Vec3(sideX, sideZ, axis);
-            case NORTH -> new Vec3(sideX, sideZ, -axis);
-            default -> new Vec3(sideX, axis, sideZ);
         };
     }
 

@@ -6,11 +6,11 @@ import java.util.Comparator;
 import java.util.List;
 
 /** 位置次序会影响爆炸逐刻处理和随机数的分配。 */
-public final class ExplosionOrderTest {
-    private ExplosionOrderTest() {
-    }
-
-    public static void verify() {
+final class ExplosionOrderTest {
+    public static void main(String[] args) {
+        if (!ExplosionOrderTest.class.desiredAssertionStatus()) {
+            throw new IllegalStateException("回归检查需要启用 Java 断言");
+        }
         int radius = LargeTntEntity.MELTING_RADIUS;
         BlockPos center = new BlockPos(-135, 65, 287);
         List<BlockPos> expected = BlockPos.betweenClosedStream(
