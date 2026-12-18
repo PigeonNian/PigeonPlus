@@ -81,6 +81,12 @@ public class PotionBottleFluidHandler implements IFluidHandlerItem {
 
     @Override
     public FluidStack drain(FluidStack resource, FluidAction action) {
+        FluidStack current = this.getFluidInTank(0);
+        if (resource.isEmpty() || current.isEmpty()
+            || resource.getAmount() < FLUID_PER_BOTTLE
+            || !FluidStack.isSameFluidSameComponents(resource, current)) {
+            return FluidStack.EMPTY;
+        }
         return this.drain(FLUID_PER_BOTTLE, action);
     }
 
