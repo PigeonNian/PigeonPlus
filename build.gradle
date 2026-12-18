@@ -54,6 +54,16 @@ def regressionTest = tasks.register('regressionTest', JavaExec) {
 
 check.dependsOn regressionTest
 
+// 流体注册表需要 NeoForge 完成加载。运行 runData -PverifyCauldron 时才加入测试类。
+if (providers.gradleProperty('verifyCauldron').isPresent()) {
+    neoForge.mods.named(mod_id) {
+        sourceSet(sourceSets.test)
+    }
+    neoForge.runs.named('data') {
+        jvmArgument '-ea:dev.anvilcraft.pigeonplus.event.CauldronReactionTest'
+    }
+}
+
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 idea {

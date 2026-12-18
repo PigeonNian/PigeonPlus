@@ -23,26 +23,6 @@ public class PotionBottleFluidHandler implements IFluidHandlerItem {
         return this.container;
     }
 
-    private boolean isWaterBottle() {
-        if (!PotionBottleTypes.isFilledBottle(this.container)) {
-            return false;
-        }
-        PotionContents contents = this.container.get(DataComponents.POTION_CONTENTS);
-        return contents != null
-            && contents.potion().isPresent()
-            && contents.potion().get().is(Potions.WATER);
-    }
-
-    private boolean isPotionBottle() {
-        if (!PotionBottleTypes.isFilledBottle(this.container)) {
-            return false;
-        }
-        PotionContents contents = this.container.get(DataComponents.POTION_CONTENTS);
-        return contents != null
-            && contents.potion().isPresent()
-            && !contents.potion().get().is(Potions.WATER);
-    }
-
     @Override
     public int getTanks() {
         return 1;
@@ -50,15 +30,15 @@ public class PotionBottleFluidHandler implements IFluidHandlerItem {
 
     @Override
     public FluidStack getFluidInTank(int tank) {
-        if (this.isWaterBottle()) {
-            return new FluidStack(Fluids.WATER, FLUID_PER_BOTTLE);
-        }
-        if (!this.isPotionBottle()) {
+        if (!PotionBottleTypes.isFilledBottle(this.container)) {
             return FluidStack.EMPTY;
         }
         PotionContents contents = this.container.get(DataComponents.POTION_CONTENTS);
-        if (contents == null) {
+        if (contents == null || contents.potion().isEmpty()) {
             return FluidStack.EMPTY;
+        }
+        if (contents.potion().get().is(Potions.WATER)) {
+            return new FluidStack(Fluids.WATER, FLUID_PER_BOTTLE);
         }
         return PotionFluidUtil.withContents(
             new FluidStack(AddonFluids.POTION.get(), FLUID_PER_BOTTLE), contents);
@@ -87,9 +67,6 @@ public class PotionBottleFluidHandler implements IFluidHandlerItem {
     @Override
     public FluidStack drain(int maxDrain, FluidAction action) {
         if (maxDrain < FLUID_PER_BOTTLE) {
-            return FluidStack.EMPTY;
-        }
-        if (!this.isPotionBottle() && !this.isWaterBottle()) {
             return FluidStack.EMPTY;
         }
         FluidStack drained = this.getFluidInTank(0);

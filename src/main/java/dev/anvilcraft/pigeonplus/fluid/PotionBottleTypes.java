@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public final class PotionBottleTypes {
     private PotionBottleTypes() {
@@ -60,9 +60,7 @@ public final class PotionBottleTypes {
     }
 
     public static boolean isPotion(ItemStack stack) {
-        if (!stack.is(Items.POTION)
-            && !stack.is(Items.SPLASH_POTION)
-            && !stack.is(Items.LINGERING_POTION)) {
+        if (!isFilledBottle(stack)) {
             return false;
         }
         PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);

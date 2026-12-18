@@ -52,7 +52,7 @@ public record NozzleJetRecipe(
         }
     }
 
-    // Reserve overlapping tag entries for the oxidizer; never count a tank twice.
+    // 标签重叠时先分配给氧化剂，同一个储罐只能计入一次。
     public boolean acceptsFuel(FluidStack stack) {
         return fuel.test(stack) && !oxidizer.test(stack);
     }
@@ -60,13 +60,21 @@ public record NozzleJetRecipe(
     @Override
     public boolean matches(Input input, Level level) {
         boolean hasFuel = false;
-        long available = 0;
+        long availableOxidizer = 0;
         for (int i = 0; i < input.fluids.getTanks(); i++) {
             FluidStack stack = input.fluids.getFluidInTank(i);
-            if (stack.isEmpty()) continue;
-            if (oxidizer.test(stack)) available += stack.getAmount();
-            else if (fuel.test(stack)) hasFuel = true;
-            if (hasFuel && available * fuelAmount >= oxidizerAmount) return true;
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (oxidizer.test(stack)) {
+                availableOxidizer += stack.getAmount();
+            } else if (fuel.test(stack)) {
+                hasFuel = true;
+            }
+            // 最后一批允许按比例燃烧，只需能消耗至少一个单位的燃料。
+            if (hasFuel && availableOxidizer * fuelAmount >= oxidizerAmount) {
+                return true;
+            }
         }
         return false;
     }
