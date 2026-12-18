@@ -91,7 +91,10 @@ public final class SkillCooldowns {
     }
 
     /** 服务端权威截止时刻（绝对 gameTime）。 */
-    private static final Map<UUID, Map<Skill, Long>> SERVER_DEADLINES = new HashMap<>();
+    private static final Map<UUID, Map<Skill, Deadline>> SERVER_DEADLINES = new HashMap<>();
+
+    private record Deadline(ServerLevel level, long gameTime) {
+    }
     /** 客户端 HUD 用的剩余 tick 镜像。 */
     private static final Map<Skill, Integer> CLIENT_REMAINING = new EnumMap<>(Skill.class);
 
@@ -111,10 +114,9 @@ public final class SkillCooldowns {
      * 开始冷却并同步给客户端（按 UUID，便于在没有 ServerPlayer 实例时调用）。
      */
     public static void startServer(ServerLevel level, UUID playerId, Skill skill) {
-        long deadline = level.getGameTime() + skill.cooldownTicks();
         SERVER_DEADLINES
             .computeIfAbsent(playerId, key -> new EnumMap<>(Skill.class))
-            .put(skill, deadline);
+            .put(skill, new Deadline(level, level.getGameTime() + skill.cooldownTicks()));
 
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(playerId);
         if (player != null) {
@@ -126,11 +128,15 @@ public final class SkillCooldowns {
      * 服务端判断冷却是否未走完。这是唯一的放行依据。
      */
     public static boolean isOnCooldown(ServerLevel level, UUID playerId, Skill skill) {
-        Map<Skill, Long> skills = SERVER_DEADLINES.get(playerId);
+        Map<Skill, Deadline> skills = SERVER_DEADLINES.get(playerId);
         if (skills == null) return false;
-        Long deadline = skills.get(skill);
+        Deadline deadline = skills.get(skill);
         if (deadline == null) return false;
-        if (level.getGameTime() >= deadline) {
+        if (deadline.level() != level) {
+            skills.remove(skill);
+            return false;
+        }
+        if (level.getGameTime() >= deadline.gameTime()) {
             skills.remove(skill);
             return false;
         }
@@ -155,10 +161,11 @@ public final class SkillCooldowns {
      */
     public static void prune(ServerLevel level) {
         long now = level.getGameTime();
-        Iterator<Map.Entry<UUID, Map<Skill, Long>>> players = SERVER_DEADLINES.entrySet().iterator();
+        Iterator<Map.Entry<UUID, Map<Skill, Deadline>>> players = SERVER_DEADLINES.entrySet().iterator();
         while (players.hasNext()) {
-            Map.Entry<UUID, Map<Skill, Long>> entry = players.next();
-            entry.getValue().entrySet().removeIf(skill -> now >= skill.getValue());
+            Map.Entry<UUID, Map<Skill, Deadline>> entry = players.next();
+            entry.getValue().entrySet().removeIf(skill -> skill.getValue().level() == level
+                && now >= skill.getValue().gameTime());
             if (entry.getValue().isEmpty()) {
                 players.remove();
             }
