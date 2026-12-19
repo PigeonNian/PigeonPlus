@@ -13,6 +13,7 @@ import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
 import dev.anvilcraft.pigeonplus.util.NozzleCoordinates;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.anvilcraft.pigeonplus.util.NozzleOcclusion;
+import dev.anvilcraft.pigeonplus.util.NozzleSoundField;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.dubhe.anvilcraft.api.chargecollector.ChargeCollectorManager;
 import dev.dubhe.anvilcraft.api.heat.HeatRecorder;
@@ -126,6 +127,11 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         this.tickExhaust(styleChanged);
         if (this.duration > VISUAL_PARTICLE_DELAY_TICKS && cauldron.isIgnited() && !this.isRemoved()) {
             AddonBlocks.NOZZLE_LIGHT.get().illuminate(level, outletPos, facing, flameLength(this.duration));
+            int age = this.duration - VISUAL_PARTICLE_DELAY_TICKS - 1;
+            // 相邻声段的尾音交叠，停机后已经发出的声音仍会传到远处。
+            if (age % NozzleSoundField.INTERVAL == 0) {
+                NozzleSoundField.emit(level, outletPos, age == 0);
+            }
         }
         if (activating) {
             this.grantNozzleActivation(level);

@@ -61,19 +61,29 @@ public final class NozzleSoundController {
             }
             this.loop = new NozzleSoundInstance(outlet, false);
             this.loop.mix(firing ? 1 : 0);
-            minecraft.getSoundManager().play(this.loop);
+            if (this.loop.isMuted()) {
+                this.loop.forceStop();
+            } else {
+                minecraft.getSoundManager().play(this.loop);
+            }
         }
 
         private void tickAudio(Minecraft minecraft) {
             this.audioTicks++;
             var sounds = minecraft.getSoundManager();
-            if (this.audioTicks % 20 == 0 && !sounds.isActive(this.loop)) {
+            // 消音只停止声道，点火和喷焰的计时继续推进。
+            if (this.loop.isStopped() || (this.audioTicks % 20 == 0 && !sounds.isActive(this.loop))) {
                 this.loop.forceStop();
-                this.loop = new NozzleSoundInstance(this.outlet, false);
-                sounds.play(this.loop);
+                if (!this.loop.isMuted()) {
+                    this.loop = new NozzleSoundInstance(this.outlet, false);
+                    if (this.ignition != null) {
+                        this.loop.mix(this.crossfade());
+                    }
+                    sounds.play(this.loop);
+                }
             }
             if (this.ignition != null) {
-                float progress = Math.clamp((this.audioTicks - FLAME_DELAY_TICKS) / (float) CROSSFADE_TICKS, 0f, 1f);
+                float progress = this.crossfade();
                 this.loop.mix(progress);
                 this.ignition.mix(progress);
                 if (progress >= 1) {
@@ -81,6 +91,10 @@ public final class NozzleSoundController {
                     this.ignition = null;
                 }
             }
+        }
+
+        private float crossfade() {
+            return Math.clamp((this.audioTicks - FLAME_DELAY_TICKS) / (float) CROSSFADE_TICKS, 0f, 1f);
         }
 
         private void stop() {
@@ -131,6 +145,7 @@ public final class NozzleSoundController {
             return;
         }
         refreshObservedLevel(level);
+        DistantNozzleSound.clientTick(minecraft, level);
 
         Set<BlockPos> activePositions = new HashSet<>(ACTIVE_HINTS);
         ACTIVE_HINTS.clear();
@@ -238,6 +253,7 @@ public final class NozzleSoundController {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
         if (level == null) {
+            DistantNozzleSound.clear();
             SOUND_STATES.values().forEach(SoundState::stop);
             ACTIVE_HINTS.clear();
             SOUND_STATES.clear();

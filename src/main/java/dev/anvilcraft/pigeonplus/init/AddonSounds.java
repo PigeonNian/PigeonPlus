@@ -13,6 +13,17 @@ public final class AddonSounds {
         DeferredRegister.create(Registries.SOUND_EVENT, AnvilCraftPigeonPlus.MOD_ID);
     public static final float ENGINE_ON_RANGE = 48.0F;
     public static final float ENGINE_FIRE_RANGE = 64.0F;
+    public static final int ENGINE_DISTANT_RANGE = 384;
+
+    public static final Supplier<SoundEvent> ENGINE_DISTANT_LAUNCH = REGISTER.register(
+        "engine_distant_launch",
+        () -> SoundEvent.createFixedRangeEvent(AnvilCraftPigeonPlus.of("engine_distant_launch"), ENGINE_DISTANT_RANGE)
+    );
+
+    public static final Supplier<SoundEvent> ENGINE_DISTANT = REGISTER.register(
+        "engine_distant",
+        () -> SoundEvent.createFixedRangeEvent(AnvilCraftPigeonPlus.of("engine_distant"), ENGINE_DISTANT_RANGE)
+    );
 
     public static final Supplier<SoundEvent> ENGINE_ON = REGISTER.register(
         "engine_on",

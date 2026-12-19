@@ -127,6 +127,8 @@
     "item.anvilcraft_pigeon_plus.liquid_hydrogen_bucket": "液氢桶",
     "item.anvilcraft_pigeon_plus.mixed_biomass_bucket": "混合生物质桶",
     "itemGroup.anvilcraft_pigeon_plus.addon_items": "铁砧工艺：鸽+",
+    "subtitles.anvilcraft_pigeon_plus.engine_distant": "远处的喷流：低沉轰鸣",
+    "subtitles.anvilcraft_pigeon_plus.engine_distant_launch": "远处的喷管：气流爆响",
     "subtitles.anvilcraft_pigeon_plus.engine_fire": "喷管：轰鸣",
     "subtitles.anvilcraft_pigeon_plus.engine_on": "喷管：启动",
     "subtitles.anvilcraft_pigeon_plus.rocket_punch_cast": "火箭重拳：出击",

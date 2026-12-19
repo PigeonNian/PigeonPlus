@@ -25,6 +25,16 @@ public class AddonSoundDefinitionsProvider extends SoundDefinitionsProvider {
             .with(sound(AnvilCraftPigeonPlus.of("engine_fire"))
                 .attenuationDistance((int) AddonSounds.ENGINE_FIRE_RANGE)));
 
+        add(AddonSounds.ENGINE_DISTANT_LAUNCH, definition()
+            .subtitle("subtitles.anvilcraft_pigeon_plus.engine_distant_launch")
+            .with(sound(AnvilCraftPigeonPlus.of("engine_distant_launch")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE)));
+
+        add(AddonSounds.ENGINE_DISTANT, definition()
+            .subtitle("subtitles.anvilcraft_pigeon_plus.engine_distant")
+            .with(sound(AnvilCraftPigeonPlus.of("engine_distant_1")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE),
+                sound(AnvilCraftPigeonPlus.of("engine_distant_2")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE),
+                sound(AnvilCraftPigeonPlus.of("engine_distant_3")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE)));
+
         // 铁拳技能音效：用 type:"event" 转发回原版事件。
         // 这样不需要额外的 .ogg 文件，听感与直接播放原版音效一致，
         // 而资源包可以按 anvilcraft_pigeon_plus:rocket_punch_cast 这样的名字单独替换。

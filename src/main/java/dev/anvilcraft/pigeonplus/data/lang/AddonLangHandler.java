@@ -151,6 +151,8 @@ public class AddonLangHandler {
         provider.add("fluid.anvilcraft_pigeon_plus.potion.strong", "Strong ");
         provider.add("subtitles.anvilcraft_pigeon_plus.engine_on", "Nozzle engine starts");
         provider.add("subtitles.anvilcraft_pigeon_plus.engine_fire", "Nozzle engine roars");
+        provider.add("subtitles.anvilcraft_pigeon_plus.engine_distant_launch", "Distant nozzle booms");
+        provider.add("subtitles.anvilcraft_pigeon_plus.engine_distant", "Distant exhaust rumbles");
         provider.add("subtitles.anvilcraft_pigeon_plus.rocket_punch_cast", "Rocket Punch");
         provider.add("subtitles.anvilcraft_pigeon_plus.rocket_punch_charge", "Rocket Punch charges");
         provider.add("subtitles.anvilcraft_pigeon_plus.rocket_punch_hit", "Rocket Punch hits");
