@@ -355,10 +355,6 @@ public final class NozzleExhaustUtil {
         };
     }
 
-    public static float getVisibleJetRenderLength(Level level, BlockPos jetPos, Direction facing, int length) {
-        return getEffectiveJetLength(level, jetPos, facing, length);
-    }
-
     public static int getEffectiveJetLength(Level level, BlockPos jetPos, Direction facing, int length) {
         BlockPos obstructionPos = getJetRenderObstructionPos(level, jetPos, facing, length);
         if (obstructionPos == null) {

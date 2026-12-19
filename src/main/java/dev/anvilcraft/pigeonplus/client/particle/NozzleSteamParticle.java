@@ -10,8 +10,8 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
 public final class NozzleSteamParticle extends TextureSheetParticle {
-    // 喷焰在粒子之后按场景深度裁剪，蒸汽只混合颜色，仍由实体墙遮挡。
-    private static final ParticleRenderType STEAM = (tesselator, textures) -> {
+    // 喷焰在粒子之后按场景深度裁剪，蒸汽和扬尘只混合颜色，仍由实体墙遮挡。
+    static final ParticleRenderType TRANSLUCENT_MIST = (tesselator, textures) -> {
         var buffer = ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT.begin(tesselator, textures);
         RenderSystem.depthMask(false);
         return buffer;
@@ -55,7 +55,7 @@ public final class NozzleSteamParticle extends TextureSheetParticle {
 
     @Override
     public ParticleRenderType getRenderType() {
-        return STEAM;
+        return TRANSLUCENT_MIST;
     }
 
     public record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {

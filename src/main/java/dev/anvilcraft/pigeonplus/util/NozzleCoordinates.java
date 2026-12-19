@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** 将喷管截面内的坐标和轴向距离换算为粒子的世界位置或速度。 */
 public final class NozzleCoordinates {
@@ -14,6 +15,12 @@ public final class NozzleCoordinates {
         double distance = facing.getAxisDirection() == Direction.AxisDirection.NEGATIVE ? 1 - axis : axis;
         Vec3 local = orient(facing.getAxis(), sideX, distance, sideZ);
         return local.add(outlet.getX(), outlet.getY(), outlet.getZ());
+    }
+
+    /** 从来流侧寻找非空碰撞体上最靠近喷流中心的接触点。 */
+    public static Vec3 impactPoint(BlockPos pos, Direction facing, VoxelShape shape) {
+        Vec3 source = new Vec3(0.5, 0.5, 0.5).relative(facing, -2);
+        return shape.closestPointTo(source).orElseThrow().add(pos.getX(), pos.getY(), pos.getZ());
     }
 
     public static Vec3 vector(Direction facing, double sideX, double axis, double sideZ) {

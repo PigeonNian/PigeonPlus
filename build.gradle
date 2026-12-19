@@ -47,7 +47,10 @@ sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
 def regressions = [
     skillStateTest: 'util.SkillStateTest',
     explosionOrderTest: 'entity.ExplosionOrderTest',
-    nozzleCoordinatesTest: 'util.NozzleCoordinatesTest'
+    nozzleCoordinatesTest: 'util.NozzleCoordinatesTest',
+    nozzleOcclusionTest: 'util.NozzleOcclusionTest',
+    nozzleVisibilityTest: 'client.renderer.block.NozzleVisibilityTest',
+    nozzleSceneRegionTest: 'client.renderer.NozzleSceneRegionTest'
 ].collect { taskName, entryPoint ->
     tasks.register(taskName, JavaExec) {
         group = 'verification'
@@ -63,7 +66,7 @@ def regressions = [
 
 def regressionTest = tasks.register('regressionTest') {
     group = 'verification'
-    description = '验证技能状态、爆炸顺序和喷管坐标'
+    description = '验证技能状态、爆炸顺序、喷管坐标、喷流遮挡与伤害'
     dependsOn regressions
 }
 

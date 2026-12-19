@@ -1,4 +1,6 @@
 #version 150
+uniform vec3 TerrainFog;
+in vec3 cameraRelative;
 in vec3 localPos;
 flat in vec3 eye;
 flat in vec2 jet;
@@ -6,9 +8,11 @@ flat in float progress;
 flat in float shutdown;
 flat in float bound;
 flat in int fuel;
+flat in ivec2 jetMask;
+uniform sampler2D JetDepth;
 uniform sampler2D SceneDepth;
 uniform sampler2D SceneColor;
-uniform mat4 ProjMat;
+uniform vec2 DepthToW;
 out vec4 fragColor;
 
 const int KEROSENE = 1;
@@ -20,9 +24,10 @@ float flowNoise(vec2 position) {
     vec2 cell = floor(position);
     vec2 f = fract(position);
     f = f * f * (3.0 - 2.0 * f);
-    vec4 x = cell.x + vec4(0.0, 1.0, 0.0, 1.0);
-    vec4 y = cell.y + vec4(0.0, 0.0, 1.0, 1.0);
-    uvec4 hash = uvec4(ivec4(x)) * 0x9e3779b9u + uvec4(ivec4(y)) * 0x85ebca6bu;
+    // 四个格点的初始散列只相差固定步幅，沿时间轴保留浮点加一的舍入方式。
+    uint x = uint(int(cell.x)) * 0x9e3779b9u;
+    uvec2 row = uvec2(ivec2(cell.y, cell.y + 1)) * 0x85ebca6bu + x;
+    uvec4 hash = row.xxyy + uvec4(0u, 0x9e3779b9u, 0u, 0x9e3779b9u);
     hash = (hash ^ (hash >> 16u)) * 0x7feb352du;
     vec4 values = vec4(hash >> 8u) * (2.0 / 16777216.0) - 1.0;
     vec2 rows = mix(values.xz, values.yw, f.x);
@@ -53,6 +58,10 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
         spread += flash * smoothstep(0.0, 0.24, t) * (1.65 + 0.27 * churn) + 0.25 * smoothstep(0.0, 0.22, release);
     }
 
+    // 圆形喷流以外的采样点对颜色和折射都没有贡献。
+    if (dot(p.xz, p.xz) >= bound * bound) {
+        return vec4(0.0);
+    }
     bool hydrogen = fuel == HYDROGEN;
     bool kerosene = fuel == KEROSENE;
     float tail = smoothstep(kerosene ? 0.32 : 0.46, 0.89, t);
@@ -193,16 +202,22 @@ void main() {
     vec3 b = (vec3(extent, jet.y, extent) - eye) * inv;
     vec3 lo = min(a, b), hi = max(a, b);
     float start = max(0.0, max(lo.x, max(lo.y, lo.z)));
-    float end = min(hi.x, min(hi.y, hi.z));
+    // 同一条射线上的雾距离与局部步长成正比，圆柱雾的高度轴始终取世界 Y 轴。
+    float rayLength = length(localPos - eye);
+    float fogDistance = TerrainFog.z == 0 ? length(cameraRelative) : max(length(cameraRelative.xz), abs(cameraRelative.y));
+    vec2 fogRange = TerrainFog.xy * (rayLength / fogDistance);
+    float end = min(fogRange.y, min(hi.x, min(hi.y, hi.z)));
     // 代理盒的背面可能在墙后，按场景深度截断体积采样。
     float depth = texelFetch(SceneDepth, ivec2(gl_FragCoord.xy), 0).r;
-    float rayScale = gl_FragCoord.w * length(localPos - eye);
+    float rayScale = gl_FragCoord.w * rayLength;
     vec3 glow = vec3(0.0);
     if (depth < 1.0) {
-        float sceneW = ProjMat[3][2] / (depth * 2.0 - 1.0 + ProjMat[2][2]);
+        float sceneW = DepthToW.x / (depth * 2.0 - 1.0 + DepthToW.y);
         float distanceToScene = sceneW * rayScale;
         end = min(end, distanceToScene);
-        glow = nozzleGlow(eye + ray * distanceToScene);
+        // 包围盒只确定采样范围，实际金属表面由场景深度定位。
+        vec3 surface = eye + ray * distanceToScene;
+        glow = nozzleGlow(surface) * (1 - smoothstep(fogRange.x, fogRange.y, distanceToScene));
     }
     if (end <= start) {
         discard;
@@ -211,13 +226,50 @@ void main() {
     float ds = (end - start) / float(steps);
     vec4 sum = vec4(0.0);
     vec2 distortion = vec2(0.0);
-    for (int i = 0; i < steps; ++i) {
-        vec3 p = eye + ray * (start + (float(i) + 0.5) * ds);
-        sum += sampleJet(p, distortion);
+    float visibleMass = 0;
+    if (jetMask.y == 0 && end <= fogRange.x) {
+        // 整段可见时，所有密度都参与合成，折射也可以直接累加。
+        for (int i = 0; i < steps; ++i) {
+            float distanceAlongRay = min(end - ds * 0.001, start + (float(i) + 0.5) * ds);
+            sum += sampleJet(eye + ray * distanceAlongRay, distortion);
+        }
+        visibleMass = sum.a;
+    } else {
+        int maskSteps = max(1, int(ceil(max(abs(ray.x), abs(ray.z)) * ds * 24)));
+        // 对应 VolumeBatch 的 2048 像素行宽，内层循环只需拆分索引的高低位。
+        const int rowBits = 11;
+        for (int i = 0; i < steps; ++i) {
+            float distanceAlongRay = min(end - ds * 0.001, start + (float(i) + 0.5) * ds);
+            vec3 p = eye + ray * distanceAlongRay;
+            float passage = 1;
+            if (jetMask.y > 0) {
+                // 一个体积步长会跨过多个截面像素。只加密遮挡检测，避免细缝随视角闪断。
+                int openCount = 0;
+                for (int j = 0; j < maskSteps; ++j) {
+                    vec3 q = p + ray * ds * ((float(j) + 0.5) / float(maskSteps) - 0.5);
+                    ivec2 cell = ivec2(floor(q.xz * 24)) + jetMask.y / 2;
+                    int index = jetMask.x + cell.y * jetMask.y + cell.x;
+                    ivec2 texel = ivec2(index & ((1 << rowBits) - 1), index >> rowBits);
+                    float limit = texelFetch(JetDepth, texel, 0).r;
+                    openCount += q.y * 1.5 < limit ? 1 : 0;
+                }
+                if (openCount == 0) {
+                    continue;
+                }
+                passage = float(openCount) / float(maskSteps);
+            }
+            vec2 refraction = vec2(0);
+            vec4 gas = sampleJet(p, refraction) * passage;
+            distortion += refraction * passage;
+            sum += gas;
+            visibleMass += gas.a * (1 - smoothstep(fogRange.x, fogRange.y, distanceAlongRay));
+        }
     }
+    // 按燃气密度加权，在亮度映射后应用雾效，避免浓焰在雾中仍然饱和。
+    float visibility = sum.a > 0 ? visibleMass / sum.a : 0;
     sum *= ds;
     float coverageGlow = max(glow.r, max(glow.g, glow.b));
-    if (sum.a < 0.001 && coverageGlow < 0.001) {
+    if (visibleMass * ds < 0.001 && coverageGlow < 0.001) {
         discard;
     }
     vec3 light = 1.0 - exp(-sum.rgb);
@@ -231,7 +283,7 @@ void main() {
     ivec2 high = ivec2(ceil(pixel - 0.5));
     float nearest = min(min(texelFetch(SceneDepth, low, 0).r, texelFetch(SceneDepth, high, 0).r),
         min(texelFetch(SceneDepth, ivec2(low.x, high.y), 0).r, texelFetch(SceneDepth, ivec2(high.x, low.y), 0).r));
-    if (nearest >= 1.0 || ProjMat[3][2] * rayScale / (nearest * 2.0 - 1.0 + ProjMat[2][2]) >= end) {
+    if (nearest >= 1.0 || DepthToW.x * rayScale / (nearest * 2.0 - 1.0 + DepthToW.y) >= end) {
         vec3 original = texelFetch(SceneColor, ivec2(gl_FragCoord.xy), 0).rgb;
         vec3 delta = textureLod(SceneColor, pixel / size, 0.0).rgb - original;
         // 只为折射的颜色差分配混合权重，纯色背景下不会额外遮盖其他喷管。
@@ -242,6 +294,8 @@ void main() {
         light += heat * delta + coverage * original;
         alpha += coverage;
     }
+    light *= visibility;
+    alpha *= visibility;
     // 补光在火焰后方，保留金属纹理，并按喷焰透射率衰减。
     if (coverageGlow > 0.0) {
         vec3 metal = texelFetch(SceneColor, ivec2(gl_FragCoord.xy), 0).rgb;

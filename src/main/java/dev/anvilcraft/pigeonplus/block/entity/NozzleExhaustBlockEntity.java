@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.block.entity;
 import com.mojang.datafixers.util.Pair;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
 import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
+import dev.anvilcraft.pigeonplus.client.particle.NozzleImpactParticle;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.init.AddonDamageTypes;
 import dev.anvilcraft.pigeonplus.init.AddonHeaterInfos;
@@ -11,6 +12,7 @@ import dev.anvilcraft.pigeonplus.init.ModCriterionTriggers;
 import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
 import dev.anvilcraft.pigeonplus.util.NozzleCoordinates;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
+import dev.anvilcraft.pigeonplus.util.NozzleOcclusion;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.dubhe.anvilcraft.api.chargecollector.ChargeCollectorManager;
 import dev.dubhe.anvilcraft.api.heat.HeatRecorder;
@@ -24,10 +26,9 @@ import dev.dubhe.anvilcraft.init.block.ModBlockTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -40,7 +41,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Optional;
@@ -63,6 +66,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
 
     private int duration;
     private int blockedTicks;
+    private @Nullable NozzleOcclusion damageOcclusion;
     private NozzleExhaustUtil.JetPropellant activePropellant =
         NozzleExhaustUtil.JetPropellant.KEROSENE;
 
@@ -184,6 +188,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         }
         this.duration = 0;
         this.blockedTicks = 0;
+        this.damageOcclusion = null;
         this.syncToClient();
     }
 
@@ -242,21 +247,24 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         if (level.getGameTime() % 10 != 0) {
             return;
         }
-        int effectiveHeight = NozzleExhaustUtil.getEffectiveJetLength(
-            level,
-            startPos,
-            facing,
-            NozzleExhaustUtil.JET_RENDER_LENGTH
-        );
-        if (effectiveHeight <= 0) {
-            return;
-        }
         Collection<Entity> entities = level.getEntitiesOfClass(
             Entity.class,
-            NozzleExhaustUtil.getJetEffectBounds(startPos, facing, effectiveHeight),
+            NozzleOcclusion.damageBounds(startPos, facing),
             entity -> !entity.fireImmune()
         );
+        if (entities.isEmpty()) {
+            return;
+        }
+        NozzleOcclusion jet = this.damageOcclusion;
+        if (jet == null || !jet.matches(facing, NozzleOcclusion.RUNNING_RADIUS)) {
+            jet = new NozzleOcclusion(facing, NozzleOcclusion.RUNNING_RADIUS);
+            this.damageOcclusion = jet;
+        }
+        jet.update(level, startPos);
         for (Entity entity : entities) {
+            if (!jet.reaches(startPos, entity.getBoundingBox())) {
+                continue;
+            }
             entity.igniteForSeconds(15.0f);
             if (entity.hurt(AddonDamageTypes.nozzleExhaust(level), 16.0f)) {
                 entity.playSound(SoundEvents.GENERIC_BURN, 0.4f, 2.0f + RandomSource.create().nextFloat() * 0.4f);
@@ -427,22 +435,18 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             level.addParticle(intakeParticle, pos.x, pos.y, pos.z, slowVelocity.x, slowVelocity.y, slowVelocity.z);
         }
 
-        BlockPos obstructionPos = NozzleExhaustUtil.getJetRenderObstructionPos(
-            level,
-            outletPos,
-            facing,
-            NozzleExhaustUtil.JET_RENDER_LENGTH
-        );
-        if (facing.getAxis().isHorizontal()) {
-            // 客户端在粒子生成后才递增计时，取本刻结束时的喷焰长度。
-            int length = flameLength(this.duration + 1);
-            if (obstructionPos != null) {
-                length = Math.min(length, outletPos.distManhattan(obstructionPos));
-            }
-            this.spawnSteam(level, outletPos, facing, length);
+        // 客户端在生成粒子后递增计时，取本刻结束时的喷焰长度。
+        int length = flameLength(this.duration + 1);
+        if (!NozzleImpactParticle.inRange(outletPos, facing, length)) {
+            return;
         }
+        BlockPos obstructionPos = NozzleExhaustUtil.getJetRenderObstructionPos(level, outletPos, facing, length - 1);
         if (obstructionPos != null) {
-            spawnImpactParticles(level, obstructionPos, facing);
+            spawnImpactParticles(level, outletPos, obstructionPos, facing, length);
+            length = outletPos.distManhattan(obstructionPos);
+        }
+        if (facing.getAxis().isHorizontal()) {
+            this.spawnSteam(level, outletPos, facing, length);
         }
     }
 
@@ -497,67 +501,30 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         return 0;
     }
 
-    private static void spawnImpactParticles(Level level, BlockPos obstructionPos, Direction facing) {
-        RandomSource random = level.getRandom();
-        Direction[] plane = planeDirections(facing);
-        Vec3 firstAxis = Vec3.atLowerCornerOf(plane[0].getNormal());
-        Vec3 secondAxis = Vec3.atLowerCornerOf(plane[1].getNormal());
-        Vec3 normal = Vec3.atLowerCornerOf(facing.getNormal());
-        Vec3 impactCenter = Vec3.atCenterOf(obstructionPos).subtract(normal.scale(0.51));
-        BlockState obstructionState = level.getBlockState(obstructionPos);
-        BlockParticleOption blockParticle = new BlockParticleOption(ParticleTypes.BLOCK, obstructionState);
-
-        for (int i = 0; i < 14; i++) {
-            double firstOffset = (random.nextDouble() - 0.5) * 1.55;
-            double secondOffset = (random.nextDouble() - 0.5) * 1.55;
-            Vec3 pos = impactCenter.add(firstAxis.scale(firstOffset)).add(secondAxis.scale(secondOffset));
-            Vec3 tangent = firstAxis
-                .scale(firstOffset + (random.nextDouble() - 0.5) * 0.35)
-                .add(secondAxis.scale(secondOffset + (random.nextDouble() - 0.5) * 0.35));
-            if (tangent.lengthSqr() < 1.0E-6) {
-                tangent = firstAxis.scale(random.nextBoolean() ? 1.0 : -1.0);
-            }
-            tangent = tangent.normalize().scale(0.16 + random.nextDouble() * 0.26);
-            Vec3 velocity = tangent
-                .subtract(normal.scale(0.05 + random.nextDouble() * 0.08))
-                .add(
-                    (random.nextDouble() - 0.5) * 0.026,
-                    (random.nextDouble() - 0.5) * 0.026,
-                    (random.nextDouble() - 0.5) * 0.026
-                );
-            level.addParticle(ModParticles.PLASMA_JETS.get(), true, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
-            if (i < 8) {
-                Vec3 chipVelocity = tangent
-                    .scale(0.68)
-                    .subtract(normal.scale(0.035 + random.nextDouble() * 0.055))
-                    .add(0.0, random.nextDouble() * 0.035, 0.0);
-                level.addParticle(
-                    blockParticle,
-                    true,
-                    pos.x,
-                    pos.y,
-                    pos.z,
-                    chipVelocity.x,
-                    chipVelocity.y,
-                    chipVelocity.z
-                );
-            }
-            if (i < 6) {
-                Vec3 smokeVelocity = tangent
-                    .scale(0.24)
-                    .subtract(normal.scale(0.016 + random.nextDouble() * 0.030))
-                    .add(0.0, 0.035 + random.nextDouble() * 0.055, 0.0);
-                level.addParticle(ParticleTypes.CLOUD, true, pos.x, pos.y, pos.z, smokeVelocity.x, smokeVelocity.y, smokeVelocity.z);
-            }
+    private static void spawnImpactParticles(Level level, BlockPos outlet, BlockPos obstacle, Direction facing, int length) {
+        BlockState state = level.getBlockState(obstacle);
+        Vec3 contact = NozzleCoordinates.impactPoint(obstacle, facing, state.getCollisionShape(level, obstacle));
+        Vec3 origin = NozzleCoordinates.point(outlet, facing, 0.5, -1, 0.5);
+        double distance = contact.distanceTo(origin);
+        if (distance >= length) {
+            return;
         }
-    }
-
-    private static Direction[] planeDirections(Direction facing) {
-        return switch (facing.getAxis()) {
-            case Y -> new Direction[] {Direction.NORTH, Direction.EAST};
-            case X -> new Direction[] {Direction.UP, Direction.NORTH};
-            case Z -> new Direction[] {Direction.UP, Direction.EAST};
-        };
+        double strength = Math.sqrt(1 - distance / NozzleExhaustUtil.JET_RENDER_LENGTH) * Math.min(1, (length - distance) / 3);
+        RandomSource random = level.getRandom();
+        int count = (int) (9 * strength + random.nextDouble());
+        if (count == 0) {
+            return;
+        }
+        MapColor material = state.getMapColor(level, obstacle);
+        int color = material == MapColor.NONE ? MapColor.STONE.col : material.col;
+        var dust = ColorParticleOption.create(AddonParticles.NOZZLE_IMPACT.get(), 0xFF000000 | color);
+        double phase = random.nextDouble() * Math.TAU;
+        // 来流的侧向分量决定撞击后的扩散方向，分扇区采样让稀疏的尘团也能围住落点。
+        for (int i = 0; i < count; i++) {
+            double angle = phase + (i + random.nextDouble() * 0.65) * Math.TAU / count;
+            Vec3 flow = NozzleCoordinates.vector(facing, Math.cos(angle) * 0.4, 1, Math.sin(angle) * 0.4).scale(strength);
+            level.addParticle(dust, contact.x, contact.y, contact.z, flow.x, flow.y, flow.z);
+        }
     }
 
     @Override

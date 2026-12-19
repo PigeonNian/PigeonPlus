@@ -14,6 +14,7 @@ import dev.anvilcraft.pigeonplus.client.render.RocketPunchHandAnimation;
 import dev.anvilcraft.pigeonplus.client.render.SlamHandAnimation;
 import dev.anvilcraft.pigeonplus.client.render.SlamIndicatorRenderer;
 import dev.anvilcraft.pigeonplus.client.render.UppercutHandAnimation;
+import dev.anvilcraft.pigeonplus.client.particle.NozzleImpactParticle;
 import dev.anvilcraft.pigeonplus.client.particle.NozzleSteamParticle;
 import dev.anvilcraft.pigeonplus.client.particle.RollingPlasmaParticle;
 import dev.anvilcraft.pigeonplus.client.renderer.NozzleExhaustRenderer;
@@ -384,6 +385,7 @@ public class AnvilCraftPigeonPlusClient {
     }
 
     private void onRegisterParticleProviders(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(AddonParticles.NOZZLE_IMPACT.get(), NozzleImpactParticle.Provider::new);
         event.registerSpriteSet(AddonParticles.NOZZLE_STEAM.get(), NozzleSteamParticle.Provider::new);
         event.registerSpriteSet(AddonParticles.ROLLING_PLASMA.get(), RollingPlasmaParticle.Provider::new);
         event.registerSpriteSet(AddonParticles.ROLLING_METHANE_PLASMA.get(), RollingPlasmaParticle.MethaneProvider::new);
