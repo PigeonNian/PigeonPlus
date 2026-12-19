@@ -70,13 +70,23 @@ public final class DistantNozzleSound extends AbstractTickableSoundInstance {
             if (age < 0 || gain <= 0) {
                 continue;
             }
-            iterator.remove();
-            // 每组最多同时播放上一段尾音和新一段的起音。
-            if (PLAYING.size() >= NozzleSoundField.MAX_SOURCES * 2 || PLAYING.stream().anyMatch(sound ->
-                now - sound.started < (launch ? 8 : 36)
-                    && sound.outlet.distanceToSqr(arrival.outlet()) <= NozzleSoundField.GROUP_RADIUS * NozzleSoundField.GROUP_RADIUS)) {
+            // 跨入远场时第一段可能晚播。续段提前到达就留在队列中，直到上一段进入淡出期。
+            boolean busy = PLAYING.size() >= NozzleSoundField.MAX_SOURCES * 2;
+            for (DistantNozzleSound sound : PLAYING) {
+                if (now - sound.started < (launch ? 8 : NozzleSoundField.INTERVAL)
+                    && sound.outlet.distanceToSqr(arrival.outlet()) <= NozzleSoundField.GROUP_RADIUS * NozzleSoundField.GROUP_RADIUS) {
+                    busy = true;
+                    break;
+                }
+            }
+            if (busy) {
+                // 起喷冲击只在到达时播放，避免同一发射台的重复爆响延后变成轰鸣。
+                if (launch) {
+                    iterator.remove();
+                }
                 continue;
             }
+            iterator.remove();
             var sound = new DistantNozzleSound(level, arrival.outlet(), launch, gain);
             sounds.play(sound);
             PLAYING.add(sound);
