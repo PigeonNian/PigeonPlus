@@ -102,9 +102,10 @@ public final class NozzleExhaustRenderer {
 
     public static void render(
         PoseStack poseStack, float time, BlockPos pos, Direction facing,
-        Propellant propellant, float visibleLength, float ignition, float shutdown, float[] mask
+        Propellant propellant, float ignition, float shutdown, NozzleOcclusion occlusion
     ) {
-        float length = Math.min(visibleLength / SCALE, NozzleExhaustUtil.JET_VISUAL_HEIGHT);
+        float length = Math.min(occlusion.length() / SCALE, NozzleExhaustUtil.JET_VISUAL_HEIGHT);
+        float[] mask = occlusion.mask();
         VolumeShader volume = shader;
         if (volume == null || length < 0.001F) {
             return;
@@ -147,8 +148,8 @@ public final class NozzleExhaustRenderer {
             volume.safeGetUniform("TerrainFog").set(start, end, RenderSystem.getShaderFogShape().getIndex());
             volume.pending = true;
         }
-        // RGB 低三位保存角点，其余位以 16×16 像素为单位寻址。透明度通道同时存放截面格数和燃料。
-        int maskOffset = batch.appendMask(mask);
+        // 低三位留给角点，接着的 14 位可寻址整个 2048×2048 批次。两个方向各占三位。
+        int maskData = (batch.appendMask(mask) << 3) | (occlusion.xShift() << 17) | (occlusion.zShift() << 20);
         int material = ((int) Math.sqrt(mask.length) / 16 << 2) | propellant.id;
         int eyeX = fixed(eye.x);
         int eyeY = fixed(eye.y);
@@ -165,7 +166,7 @@ public final class NozzleExhaustRenderer {
                 int x = corner & 1;
                 int y = (corner >> 1) & 1;
                 int z = (corner >> 2) & 1;
-                int packed = (maskOffset << 3) | corner;
+                int packed = maskData | corner;
                 buffer.addVertex(pose, (2 * x - 1) * radius, y * length, (2 * z - 1) * radius)
                     .setColor(packed & 255, (packed >> 8) & 255, packed >> 16, material)
                     .setUv(clock, useExit ? -length : length)

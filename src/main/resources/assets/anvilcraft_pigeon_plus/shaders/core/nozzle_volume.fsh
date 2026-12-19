@@ -9,6 +9,7 @@ flat in float shutdown;
 flat in float bound;
 flat in int fuel;
 flat in ivec2 jetMask;
+flat in ivec2 maskSpan;
 uniform sampler2D JetDepth;
 uniform sampler2D SceneDepth;
 uniform sampler2D SceneColor;
@@ -222,8 +223,10 @@ void main() {
     if (end <= start) {
         discard;
     }
-    int steps = int(clamp(ceil((end - start) * 5.0), 12.0, 56.0));
-    float ds = (end - start) / float(steps);
+    // 局部遮挡时保留小数步数，避免步数变化时整条射线的采样点跳动。
+    float count = clamp((end - start) * 5.0, 12.0, 56.0);
+    int steps = int(ceil(count));
+    float ds = (end - start) / (jetMask.y > 0 ? count : float(steps));
     vec4 sum = vec4(0.0);
     vec2 distortion = vec2(0.0);
     float visibleMass = 0;
@@ -235,29 +238,51 @@ void main() {
         }
         visibleMass = sum.a;
     } else {
-        int maskSteps = max(1, int(ceil(max(abs(ray.x), abs(ray.z)) * ds * 24)));
-        // 对应 VolumeBatch 的 2048 像素行宽，内层循环只需拆分索引的高低位。
-        const int rowBits = 11;
+        // 在同一遮挡格中，沿喷流的截止深度恒定。用体积步长作为射线的距离单位。
+        vec3 origin = eye + ray * start;
+        vec3 stride = ray * ds;
+        vec2 grid = (origin.xz * 24 + float(jetMask.y / 2)) / vec2(maskSpan);
+        ivec2 cell = ivec2(floor(grid));
+        ivec2 direction = ivec2(sign(stride.xz));
+        vec2 period = vec2(maskSpan) / max(abs(stride.xz) * 24, vec2(1e-9));
+        vec2 crossing = mix(fract(grid), 1 - fract(grid), greaterThanEqual(direction, ivec2(0))) * period;
+        float slope = stride.y * 1.5;
+        float invSlope = 1 / max(abs(slope), 1e-9);
         for (int i = 0; i < steps; ++i) {
-            float distanceAlongRay = min(end - ds * 0.001, start + (float(i) + 0.5) * ds);
-            vec3 p = eye + ray * distanceAlongRay;
+            float middle = float(i) + 0.5;
             float passage = 1;
             if (jetMask.y > 0) {
-                // 一个体积步长会跨过多个截面像素。只加密遮挡检测，避免细缝随视角闪断。
-                int openCount = 0;
-                for (int j = 0; j < maskSteps; ++j) {
-                    vec3 q = p + ray * ds * ((float(j) + 0.5) / float(maskSteps) - 0.5);
-                    ivec2 cell = ivec2(floor(q.xz * 24)) + jetMask.y / 2;
-                    int index = jetMask.x + cell.y * jetMask.y + cell.x;
-                    ivec2 texel = ivec2(index & ((1 << rowBits) - 1), index >> rowBits);
-                    float limit = texelFetch(JetDepth, texel, 0).r;
-                    openCount += q.y * 1.5 < limit ? 1 : 0;
+                // 每步只用可见区间的重心采一次燃气，保留窄缝和两侧的独立透射。
+                float begin = float(i);
+                float finish = min(begin + 1, count);
+                float moment = 0;
+                passage = 0;
+                while (begin < finish) {
+                    float next = min(finish, min(crossing.x, crossing.y));
+                    int index = jetMask.x + cell.y * maskSpan.y * jetMask.y + cell.x * maskSpan.x;
+                    float limit = texelFetch(JetDepth, ivec2(index & 2047, index >> 11), 0).r;
+                    float cut = (limit - origin.y * 1.5) * invSlope;
+                    float first = slope < 0 ? clamp(-cut, begin, next) : begin;
+                    float last = slope < 0 ? next : clamp(cut, begin, next);
+                    passage += last - first;
+                    moment += (last - first) * ((last + first) * 0.5);
+                    if (crossing.x <= next) {
+                        cell.x += direction.x;
+                        crossing.x += period.x;
+                    }
+                    if (crossing.y <= next) {
+                        cell.y += direction.y;
+                        crossing.y += period.y;
+                    }
+                    begin = next;
                 }
-                if (openCount == 0) {
+                if (passage <= 0) {
                     continue;
                 }
-                passage = float(openCount) / float(maskSteps);
+                middle = moment / passage;
             }
+            float distanceAlongRay = start + middle * ds;
+            vec3 p = eye + ray * distanceAlongRay;
             vec2 refraction = vec2(0);
             vec4 gas = sampleJet(p, refraction) * passage;
             distortion += refraction * passage;

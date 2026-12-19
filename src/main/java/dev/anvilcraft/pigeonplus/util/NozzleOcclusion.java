@@ -30,6 +30,8 @@ public final class NozzleOcclusion {
     private long tick = Long.MIN_VALUE;
     private float length;
     private boolean partial;
+    private int xEdges;
+    private int zEdges;
 
     public NozzleOcclusion(Direction facing, float radius) {
         this.facing = facing;
@@ -60,6 +62,7 @@ public final class NozzleOcclusion {
 
     void scan(BlockPos outlet, Function<BlockPos, VoxelShape> collision) {
         boolean clear = true;
+        xEdges = zEdges = PIXELS;
         int half = width / PIXELS / 2;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         // 栅栏和矮墙可高出所在格，水平喷流还需检查截面下方的一排方块。
@@ -127,6 +130,9 @@ public final class NozzleOcclusion {
     }
 
     private void cover(int x0, int z0, int x1, int z1, float depth) {
+        // 边界坐标共同的低位零数决定等深格的最大跨度，横纵方向独立计算。
+        xEdges |= x0 | x1;
+        zEdges |= z0 | z1;
         int rightEdge = Math.min(width, x1);
         int bottom = Math.min(width, z1);
         for (int z = Math.max(0, z0); z < bottom; z++) {
@@ -193,6 +199,16 @@ public final class NozzleOcclusion {
     private static double minAlong(AABB box, Direction direction) {
         return direction.getAxisDirection() == Direction.AxisDirection.POSITIVE
             ? box.min(direction.getAxis()) : -box.max(direction.getAxis());
+    }
+
+    /** 沿局部 X 轴可合并的相邻像素数的二进制对数。 */
+    public int xShift() {
+        return Integer.numberOfTrailingZeros(xEdges);
+    }
+
+    /** 沿局部 Z 轴可合并的相邻像素数的二进制对数。 */
+    public int zShift() {
+        return Integer.numberOfTrailingZeros(zEdges);
     }
 
     public float length() {

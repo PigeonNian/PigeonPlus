@@ -94,10 +94,9 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
                 case HYDROGEN -> NozzleExhaustRenderer.Propellant.HYDROGEN;
                 default -> NozzleExhaustRenderer.Propellant.KEROSENE;
             },
-            length,
             flame.ignition(),
             flame.shutdown(),
-            occlusion.mask()
+            occlusion
         );
         poseStack.popPose();
     }

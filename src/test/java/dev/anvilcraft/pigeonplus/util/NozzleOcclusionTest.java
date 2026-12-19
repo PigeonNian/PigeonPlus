@@ -14,6 +14,10 @@ final class NozzleOcclusionTest {
         }
         for (Direction facing : Direction.values()) {
             verifyOcclusion(new BlockPos(-12, 30, 7), facing);
+            var ignition = new NozzleOcclusion(facing, 3.6f);
+            var narrow = Shapes.box(0.1875, 0.125, 0.25, 1, 1, 0.75);
+            ignition.scan(BlockPos.ZERO, pos -> pos.equals(BlockPos.ZERO.relative(facing, 2)) ? narrow : Shapes.empty());
+            verifyGrid(ignition);
         }
     }
 
@@ -35,6 +39,7 @@ final class NozzleOcclusionTest {
         assert !jet.reaches(outlet, new AABB(outlet.relative(facing, 4).relative(side, 3))) : facing;
 
         jet.scan(outlet, pos -> pos.equals(first) ? Shapes.block() : Shapes.empty());
+        verifyGrid(jet);
         assert jet.length() == full : facing;
         assert depth(jet, 0, 0) == 4 && !jet.reaches(outlet, hidden) : facing;
         assert depth(jet, 1, 0) == full && jet.reaches(outlet, exposed) : facing;
@@ -54,6 +59,7 @@ final class NozzleOcclusionTest {
 
         var slab = Shapes.box(0, 0, 0, 1, 0.5, 1);
         jet.scan(outlet, pos -> pos.equals(first) ? slab : pos.equals(second) ? Shapes.block() : Shapes.empty());
+        verifyGrid(jet);
         if (facing.getAxis().isHorizontal()) {
             Vector3f up = new Vector3f(0, 0.25f, 0).rotate(facing.getRotation().conjugate());
             assert depth(jet, up.x, up.z) == 9 : facing;
@@ -62,10 +68,12 @@ final class NozzleOcclusionTest {
             assert !jet.reaches(outlet, AABB.ofSize(center.add(0, -0.25, 0), 0.5, 0.5, 0.5)) : facing;
             var thin = Shapes.box(0, 0.5, 0, 1, 0.52, 1);
             jet.scan(outlet, pos -> pos.equals(first) ? thin : Shapes.empty());
+            verifyGrid(jet);
             assert !jet.reaches(outlet, AABB.ofSize(center.add(0, 0.01, 0), 0.2, 0.01, 0.2)) : facing;
             assert jet.reaches(outlet, AABB.ofSize(center.add(0, 0.1, 0), 0.2, 0.05, 0.2)) : facing;
             var slit = Shapes.or(Shapes.box(0, 0, 0, 1, 0.5, 1), Shapes.box(0, 0.5625, 0, 1, 1, 1));
             jet.scan(outlet, pos -> pos.equals(first) ? slit : Shapes.empty());
+            verifyGrid(jet);
             assert jet.reaches(outlet, hidden) : facing;
             assert !jet.reaches(outlet, AABB.ofSize(center.add(0, 0.25, 0), 0.2, 0.25, 0.2)) : facing;
             var fence = Shapes.box(0.375, 0, 0.375, 0.625, 1.5, 0.625);
@@ -82,6 +90,20 @@ final class NozzleOcclusionTest {
         assert !jet.reaches(outlet, hidden) && !jet.reaches(outlet, exposed) : facing;
         jet.scan(outlet, pos -> Shapes.empty());
         assert jet.length() == full && jet.mask().length == 0 && jet.reaches(outlet, hidden) : facing;
+    }
+
+    private static void verifyGrid(NozzleOcclusion jet) {
+        float[] mask = jet.mask();
+        assert mask.length > 0 : "应保留部分遮挡的截面";
+        int width = (int) Math.sqrt(mask.length);
+        int spanX = 1 << jet.xShift();
+        int spanZ = 1 << jet.zShift();
+        for (int z = 0; z < width; z++) {
+            for (int x = 0; x < width; x++) {
+                int first = (z - z % spanZ) * width + x - x % spanX;
+                assert mask[z * width + x] == mask[first] : "合并遮挡格跨过了深度边界";
+            }
+        }
     }
 
     private static float depth(NozzleOcclusion jet, float x, float z) {
