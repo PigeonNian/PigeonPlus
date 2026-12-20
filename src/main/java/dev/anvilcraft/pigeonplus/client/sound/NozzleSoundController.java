@@ -1,9 +1,12 @@
 package dev.anvilcraft.pigeonplus.client.sound;
 
+import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
+import dev.anvilcraft.pigeonplus.block.entity.NozzleExhaustBlockEntity;
 import dev.anvilcraft.pigeonplus.client.AnvilCraftPigeonPlusClient;
 import dev.anvilcraft.pigeonplus.client.particle.NozzleStartupParticleUtil;
 import dev.anvilcraft.pigeonplus.client.support.NozzleScreenShakeManager;
-import dev.anvilcraft.pigeonplus.block.entity.NozzleExhaustBlockEntity;
+import dev.anvilcraft.pigeonplus.entity.LiquidRocketEntity;
+import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.util.NozzleCoordinates;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.dubhe.anvilcraft.init.ModParticles;
@@ -16,15 +19,24 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 
+/** 地面喷管按方块位置管理声道，移动喷管按火箭实例管理，避免跨格时重新点火。 */
+@EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID, value = Dist.CLIENT)
 public final class NozzleSoundController {
+    private static final Map<LiquidRocketEntity, Playback> ROCKET_SOUNDS = new IdentityHashMap<>();
     private static final Map<BlockPos, SoundState> SOUND_STATES = new HashMap<>();
     private static final Map<BlockPos, ShutdownState> SHUTDOWN_STATES = new HashMap<>();
     private static final Set<BlockPos> ACTIVE_HINTS = new HashSet<>();
@@ -38,29 +50,42 @@ public final class NozzleSoundController {
     private static final int STARTUP_FLAME_BURST_TICKS = FLAME_DELAY_TICKS;
     private static final int LAST_STARTUP_GAS_TICK = NozzleStartupParticleUtil.STARTUP_RING_TICKS - 1;
     private static final int STARTUP_FLAME_BURST_PARTICLES = 3;
-    private static ClientLevel observedLevel;
+    private static @Nullable ClientLevel observedLevel;
 
     private static final class SoundState {
-        private static final int CROSSFADE_TICKS = 12;
         private final long startNanos;
-        private final BlockPos outlet;
-        private @Nullable NozzleSoundInstance ignition;
-        private NozzleSoundInstance loop;
-        private int audioTicks;
+        private final Playback audio;
         private int lastStartupRingAge;
         private boolean startupFlameBurstSpawned;
 
-        private SoundState(Minecraft minecraft, BlockPos outlet, long now, boolean firing) {
-            this.outlet = outlet;
+        private SoundState(Minecraft minecraft, Vec3 outlet, long now, boolean firing) {
             this.startNanos = firing ? now - (FLAME_DELAY_TICKS + FLAME_GROWTH_TICKS) * TICK_NANOS : now;
             this.lastStartupRingAge = firing ? LAST_STARTUP_GAS_TICK : 0;
             this.startupFlameBurstSpawned = firing;
+            this.audio = new Playback(minecraft, outlet, firing, FLAME_DELAY_TICKS);
+        }
+    }
+
+    private static final class Playback {
+        private static final int CROSSFADE_TICKS = 12;
+        private final int ignitionDelay;
+        private @Nullable NozzleSoundInstance ignition;
+        private NozzleSoundInstance loop;
+        private int audioTicks;
+        private boolean fading;
+
+        private Playback(Minecraft minecraft, Vec3 outlet, boolean firing, int ignitionDelay) {
+            this.ignitionDelay = ignitionDelay;
+            float progress = firing ? 1 : this.crossfade();
             if (!firing) {
                 this.ignition = new NozzleSoundInstance(outlet, true);
-                minecraft.getSoundManager().play(this.ignition);
+                this.ignition.mix(progress);
+                if (!this.ignition.isMuted()) {
+                    minecraft.getSoundManager().play(this.ignition);
+                }
             }
             this.loop = new NozzleSoundInstance(outlet, false);
-            this.loop.mix(firing ? 1 : 0);
+            this.loop.mix(progress);
             if (this.loop.isMuted()) {
                 this.loop.forceStop();
             } else {
@@ -68,14 +93,15 @@ public final class NozzleSoundController {
             }
         }
 
-        private void tickAudio(Minecraft minecraft) {
+        private void tick(Minecraft minecraft, Vec3 outlet) {
             this.audioTicks++;
+            this.loop.moveTo(outlet);
             var sounds = minecraft.getSoundManager();
             // 消音只停止声道，点火和喷焰的计时继续推进。
             if (this.loop.isStopped() || (this.audioTicks % 20 == 0 && !sounds.isActive(this.loop))) {
                 this.loop.forceStop();
                 if (!this.loop.isMuted()) {
-                    this.loop = new NozzleSoundInstance(this.outlet, false);
+                    this.loop = new NozzleSoundInstance(outlet, false);
                     if (this.ignition != null) {
                         this.loop.mix(this.crossfade());
                     }
@@ -83,6 +109,7 @@ public final class NozzleSoundController {
                 }
             }
             if (this.ignition != null) {
+                this.ignition.moveTo(outlet);
                 float progress = this.crossfade();
                 this.loop.mix(progress);
                 this.ignition.mix(progress);
@@ -94,7 +121,7 @@ public final class NozzleSoundController {
         }
 
         private float crossfade() {
-            return Math.clamp((this.audioTicks - FLAME_DELAY_TICKS) / (float) CROSSFADE_TICKS, 0f, 1f);
+            return Math.clamp((this.audioTicks - this.ignitionDelay) / (float) CROSSFADE_TICKS, 0f, 1f);
         }
 
         private void stop() {
@@ -105,6 +132,7 @@ public final class NozzleSoundController {
         }
 
         private void fadeOut() {
+            this.fading = true;
             this.loop.fadeOut();
             if (this.ignition != null) {
                 this.ignition.fadeOut();
@@ -132,6 +160,61 @@ public final class NozzleSoundController {
 
     public static void registerActive(BlockPos pos) {
         ACTIVE_HINTS.add(pos.immutable());
+    }
+
+    @SubscribeEvent
+    public static void onRocketTick(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof LiquidRocketEntity rocket) || !(rocket.level() instanceof ClientLevel level)
+            || rocket.isRemoved()) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level != level) {
+            return;
+        }
+        refreshObservedLevel(level);
+        Playback audio = ROCKET_SOUNDS.get(rocket);
+        if (rocket.waiting() || rocket.throttle() <= 0) {
+            if (audio == null) {
+                return;
+            }
+            if (!audio.fading) {
+                audio.fadeOut();
+            } else if (!minecraft.getSoundManager().isActive(audio.loop)
+                && (audio.ignition == null || !minecraft.getSoundManager().isActive(audio.ignition))) {
+                ROCKET_SOUNDS.remove(rocket);
+            }
+            return;
+        }
+        if (audio != null && !audio.fading) {
+            audio.tick(minecraft, rocket.outletCenter());
+            return;
+        }
+        if (audio != null) {
+            audio.stop();
+        }
+        // 中途开始跟踪或返航时直接续播，避免把进入跟踪范围误当作起飞。
+        int age = rocket.flightTicks();
+        boolean firing = age >= FLAME_GROWTH_TICKS || rocket.descending();
+        ROCKET_SOUNDS.put(rocket, new Playback(minecraft, rocket.outletCenter(), firing, -age));
+    }
+
+    @SubscribeEvent
+    public static void onRocketLeave(EntityLeaveLevelEvent event) {
+        if (event.getEntity() instanceof LiquidRocketEntity rocket && event.getLevel() instanceof ClientLevel) {
+            Playback audio = ROCKET_SOUNDS.remove(rocket);
+            if (audio != null) {
+                BlockPos outlet = rocket.blockPosition().above(LiquidRocketEntity.OUTLET_Y);
+                if (rocket.descending() && event.getLevel() == Minecraft.getInstance().level
+                    && event.getLevel().isLoaded(outlet) && event.getLevel().getBlockState(outlet).is(AddonBlocks.ROCKET_LAUNCH_PAD.get())) {
+                    if (!audio.fading) {
+                        audio.fadeOut();
+                    }
+                } else {
+                    audio.stop();
+                }
+            }
+        }
     }
 
     public static void clientTick() {
@@ -184,19 +267,20 @@ public final class NozzleSoundController {
         SHUTDOWN_STATES.remove(pos);
         Direction facing = jet.facing();
         BlockPos outletPos = jet.outletPos();
-        NozzleScreenShakeManager.getInstance().sustain(Vec3.atCenterOf(outletPos), shakeRange());
+        Vec3 outlet = Vec3.atCenterOf(outletPos);
+        NozzleScreenShakeManager.getInstance().sustain(outlet, shakeRange());
 
         SoundState state = SOUND_STATES.get(pos);
         if (state == null) {
             boolean firing = blockEntity.isExhaustFiring();
-            SOUND_STATES.put(pos, new SoundState(minecraft, outletPos, now, firing));
+            SOUND_STATES.put(pos, new SoundState(minecraft, outlet, now, firing));
             if (!firing) {
                 spawnStartupGasPulses(minecraft.level, outletPos, facing, 0);
             }
             return;
         }
 
-        state.tickAudio(minecraft);
+        state.audio.tick(minecraft, outlet);
         int startupRingAge = elapsedTicks(now, state.startNanos);
         int lastStartupRingAge = state.lastStartupRingAge;
         int targetStartupRingAge = Math.min(startupRingAge, LAST_STARTUP_GAS_TICK);
@@ -239,14 +323,16 @@ public final class NozzleSoundController {
         }
     }
 
-    private static void refreshObservedLevel(ClientLevel level) {
+    private static void refreshObservedLevel(@Nullable ClientLevel level) {
         if (observedLevel == level) {
             return;
         }
-        SOUND_STATES.values().forEach(SoundState::stop);
-        observedLevel = level;
+        ROCKET_SOUNDS.values().forEach(Playback::stop);
+        ROCKET_SOUNDS.clear();
+        SOUND_STATES.values().forEach(state -> state.audio.stop());
         SOUND_STATES.clear();
         SHUTDOWN_STATES.clear();
+        observedLevel = level;
     }
 
     public static void cleanup() {
@@ -254,11 +340,8 @@ public final class NozzleSoundController {
         ClientLevel level = minecraft.level;
         if (level == null) {
             DistantNozzleSound.clear();
-            SOUND_STATES.values().forEach(SoundState::stop);
             ACTIVE_HINTS.clear();
-            SOUND_STATES.clear();
-            SHUTDOWN_STATES.clear();
-            observedLevel = null;
+            refreshObservedLevel(null);
             return;
         }
 
@@ -272,7 +355,7 @@ public final class NozzleSoundController {
             SHUTDOWN_STATES.remove(pos);
             return;
         }
-        state.stop();
+        state.audio.stop();
         SHUTDOWN_STATES.remove(pos);
     }
 
@@ -284,7 +367,7 @@ public final class NozzleSoundController {
         if (state == null) {
             return;
         }
-        state.fadeOut();
+        state.audio.fadeOut();
         long now = System.nanoTime();
         float progress = calculateStartupProgress(now, state.startNanos);
         if (progress > 0) {

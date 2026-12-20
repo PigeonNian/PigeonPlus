@@ -27,7 +27,6 @@ import dev.dubhe.anvilcraft.init.block.ModBlockTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -42,7 +41,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -448,7 +446,8 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         }
         BlockPos obstructionPos = NozzleExhaustUtil.getJetRenderObstructionPos(level, outletPos, facing, length - 1);
         if (obstructionPos != null) {
-            spawnImpactParticles(level, outletPos, obstructionPos, facing, length);
+            Vec3 origin = NozzleCoordinates.point(outletPos, facing, 0.5, -1, 0.5);
+            NozzleImpactParticle.spawn(level, origin, obstructionPos, facing, length, 1);
             length = outletPos.distManhattan(obstructionPos);
         }
         if (facing.getAxis().isHorizontal()) {
@@ -505,32 +504,6 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             }
         }
         return 0;
-    }
-
-    private static void spawnImpactParticles(Level level, BlockPos outlet, BlockPos obstacle, Direction facing, int length) {
-        BlockState state = level.getBlockState(obstacle);
-        Vec3 contact = NozzleCoordinates.impactPoint(obstacle, facing, state.getCollisionShape(level, obstacle));
-        Vec3 origin = NozzleCoordinates.point(outlet, facing, 0.5, -1, 0.5);
-        double distance = contact.distanceTo(origin);
-        if (distance >= length) {
-            return;
-        }
-        double strength = Math.sqrt(1 - distance / NozzleExhaustUtil.JET_RENDER_LENGTH) * Math.min(1, (length - distance) / 3);
-        RandomSource random = level.getRandom();
-        int count = (int) (9 * strength + random.nextDouble());
-        if (count == 0) {
-            return;
-        }
-        MapColor material = state.getMapColor(level, obstacle);
-        int color = material == MapColor.NONE ? MapColor.STONE.col : material.col;
-        var dust = ColorParticleOption.create(AddonParticles.NOZZLE_IMPACT.get(), 0xFF000000 | color);
-        double phase = random.nextDouble() * Math.TAU;
-        // 来流的侧向分量决定撞击后的扩散方向，分扇区采样让稀疏的尘团也能围住落点。
-        for (int i = 0; i < count; i++) {
-            double angle = phase + (i + random.nextDouble() * 0.65) * Math.TAU / count;
-            Vec3 flow = NozzleCoordinates.vector(facing, Math.cos(angle) * 0.4, 1, Math.sin(angle) * 0.4).scale(strength);
-            level.addParticle(dust, contact.x, contact.y, contact.z, flow.x, flow.y, flow.z);
-        }
     }
 
     @Override

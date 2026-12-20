@@ -16,6 +16,8 @@ import dev.anvilcraft.pigeonplus.block.MixedBiomassCauldronBlock;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
 import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
 import dev.anvilcraft.pigeonplus.block.PigeonAnvilBlock;
+import dev.anvilcraft.pigeonplus.block.RocketLaunchPadBlock;
+import dev.anvilcraft.pigeonplus.block.RocketTankBlock;
 import dev.anvilcraft.pigeonplus.block.StasisBeaconBlock;
 import dev.anvilcraft.pigeonplus.block.state.LargeCreamyBreadRollPart;
 import dev.anvilcraft.pigeonplus.block.state.LargeFireworksRocketPart;
@@ -189,6 +191,51 @@ public class AddonBlocks {
         .item(BlockItem::new)
         .model((ctx, prov) -> prov.withExistingParent(ctx.getName(),
             ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "block/feed_spreader_full")))
+        .build()
+        .tag(BlockTags.MINEABLE_WITH_PICKAXE)
+        .register();
+
+    public static final BlockEntry<RocketLaunchPadBlock> ROCKET_LAUNCH_PAD = REGISTRUM
+        .block("rocket_launch_pad", RocketLaunchPadBlock::new)
+        .initialProperties(() -> Blocks.IRON_BLOCK)
+        .properties(p -> p.noOcclusion().pushReaction(PushReaction.BLOCK))
+        .blockstate((ctx, provider) -> provider.simpleBlock(ctx.getEntry(),
+            provider.models().getExistingFile(AnvilCraftPigeonPlus.of("block/rocket_launch_pad"))))
+        .simpleItem()
+        .tag(BlockTags.MINEABLE_WITH_PICKAXE)
+        .register();
+
+    public static final BlockEntry<Block> ROCKET_LANDING_LEG = REGISTRUM
+        .block("rocket_landing_leg", Block::new)
+        .initialProperties(() -> Blocks.IRON_BLOCK)
+        .properties(p -> p.noOcclusion().pushReaction(PushReaction.BLOCK))
+        .blockstate((ctx, provider) -> provider.simpleBlock(ctx.getEntry(),
+            provider.models().getExistingFile(AnvilCraftPigeonPlus.of("block/rocket_landing_leg"))))
+        .simpleItem()
+        .tag(BlockTags.MINEABLE_WITH_PICKAXE)
+        .register();
+
+    public static final BlockEntry<Block> ROCKET_CONTROLLER = REGISTRUM
+        .block("rocket_controller", Block::new)
+        .initialProperties(() -> Blocks.IRON_BLOCK)
+        .properties(p -> p.noOcclusion().pushReaction(PushReaction.BLOCK))
+        .blockstate((ctx, provider) -> provider.simpleBlock(ctx.getEntry(),
+            provider.models().getExistingFile(AnvilCraftPigeonPlus.of("block/rocket_controller"))))
+        .simpleItem()
+        .tag(BlockTags.MINEABLE_WITH_PICKAXE)
+        .register();
+
+    public static final BlockEntry<RocketTankBlock> ROCKET_TANK = REGISTRUM
+        .block("rocket_tank", RocketTankBlock::new)
+        .initialProperties(() -> Blocks.IRON_BLOCK)
+        .properties(p -> p.noOcclusion().pushReaction(PushReaction.BLOCK).isViewBlocking((state, level, pos) -> false))
+        .blockstate((ctx, provider) -> provider.getVariantBuilder(ctx.getEntry()).forAllStates(state ->
+            ConfiguredModel.builder().modelFile(provider.models().getExistingFile(AnvilCraftPigeonPlus.of(
+                state.getValue(RocketTankBlock.PART) == Cube3x3PartHalf.MID_CENTER ? "block/rocket_tank" : "block/nozzle_part"
+            ))).build()))
+        .loot(SimpleMultiPartBlock::loot)
+        .item(SimpleMultiPartBlockItem<Cube3x3PartHalf>::new)
+        .model((ctx, prov) -> prov.withExistingParent(ctx.getName(), AnvilCraftPigeonPlus.of("block/rocket_tank")))
         .build()
         .tag(BlockTags.MINEABLE_WITH_PICKAXE)
         .register();

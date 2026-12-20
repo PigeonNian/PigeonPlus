@@ -4,7 +4,6 @@ import dev.anvilcraft.pigeonplus.init.AddonSounds;
 import dev.dubhe.anvilcraft.api.sound.SoundHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
-import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -12,22 +11,27 @@ import net.minecraft.world.phys.Vec3;
 final class NozzleSoundInstance extends AbstractTickableSoundInstance {
     private static final int FADE_OUT_TICKS = 6;
     private final boolean ignition;
-    private final Vec3 position;
+    private Vec3 position;
     private int fadeTicks;
 
-    NozzleSoundInstance(BlockPos outlet, boolean ignition) {
+    NozzleSoundInstance(Vec3 outlet, boolean ignition) {
         super(ignition ? AddonSounds.ENGINE_ON.get() : AddonSounds.ENGINE_FIRE.get(), SoundSource.BLOCKS, RandomSource.create());
         this.ignition = ignition;
         this.looping = !ignition;
         this.delay = 0;
-        this.position = Vec3.atCenterOf(outlet);
+        this.moveTo(outlet);
+    }
+
+    void moveTo(Vec3 position) {
+        this.position = position;
         this.x = position.x;
         this.y = position.y;
         this.z = position.z;
     }
 
     boolean isMuted() {
-        return SoundHelper.INSTANCE.shouldMute(Minecraft.getInstance().level, getLocation(), position);
+        var level = Minecraft.getInstance().level;
+        return level == null || SoundHelper.INSTANCE.shouldMute(level, getLocation(), position);
     }
 
     @Override
@@ -59,6 +63,9 @@ final class NozzleSoundInstance extends AbstractTickableSoundInstance {
     }
 
     void forceStop() {
-        this.stop();
+        if (!this.isStopped()) {
+            this.stop();
+            Minecraft.getInstance().getSoundManager().stop(this);
+        }
     }
 }

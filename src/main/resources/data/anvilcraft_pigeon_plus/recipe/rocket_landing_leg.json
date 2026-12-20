@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SPS",
+    "IPI",
+    "SSS"
+  ],
+  "key": {
+    "S": { "item": "anvilcraft:polished_heavy_iron_slab" },
+    "P": { "item": "minecraft:piston" },
+    "I": { "item": "minecraft:iron_ingot" }
+  },
+  "result": {
+    "id": "anvilcraft_pigeon_plus:rocket_landing_leg",
+    "count": 4
+  }
+}

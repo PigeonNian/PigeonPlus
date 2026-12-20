@@ -86,14 +86,9 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
         );
         NozzleExhaustRenderer.render(
             poseStack,
-            level.getGameTime() + partialTick,
-            pos,
+            level.getGameTime() + partialTick + (pos.hashCode() & 255),
             facing,
-            switch (blockEntity.getActivePropellant()) {
-                case METHANE -> NozzleExhaustRenderer.Propellant.METHANE;
-                case HYDROGEN -> NozzleExhaustRenderer.Propellant.HYDROGEN;
-                default -> NozzleExhaustRenderer.Propellant.KEROSENE;
-            },
+            blockEntity.getActivePropellant(),
             flame.ignition(),
             flame.shutdown(),
             occlusion
@@ -122,7 +117,7 @@ public class NozzleExhaustBlockEntityRenderer implements BlockEntityRenderer<Noz
         return bounds(blockEntity.getBlockPos(), facing, NozzleExhaustRenderer.RENDER_LENGTH, NozzleExhaustRenderer.IGNITION_RADIUS);
     }
 
-    private static boolean visible(AABB box) {
+    public static boolean visible(AABB box) {
         var minecraft = Minecraft.getInstance();
         return minecraft.levelRenderer.getFrustum().isVisible(box)
             && withinFogRange(box, minecraft.gameRenderer.getMainCamera().getPosition(),

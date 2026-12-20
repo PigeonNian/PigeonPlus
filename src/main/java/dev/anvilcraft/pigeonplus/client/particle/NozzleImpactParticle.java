@@ -1,5 +1,9 @@
 package dev.anvilcraft.pigeonplus.client.particle;
 
+import dev.anvilcraft.pigeonplus.init.AddonParticles;
+import dev.anvilcraft.pigeonplus.util.NozzleCoordinates;
+import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
+import dev.anvilcraft.pigeonplus.util.NozzleOcclusion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
@@ -10,6 +14,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,6 +32,45 @@ public final class NozzleImpactParticle extends TextureSheetParticle {
     public static boolean inRange(BlockPos outlet, Direction facing, int length) {
         AABB path = new AABB(outlet).expandTowards(Vec3.atLowerCornerOf(facing.getNormal()).scale(length - 1));
         return path.inflate(2).distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) <= 32 * 32;
+    }
+
+    public static void tickRocket(Level level, Vec3 outletCenter, float power, float ignition) {
+        BlockPos outlet = BlockPos.containing(outletCenter.x, outletCenter.y - 0.5, outletCenter.z);
+        float length = NozzleExhaustUtil.rocketLength(power) * ignition;
+        int reach = Mth.ceil(length);
+        if (reach <= 1 || !inRange(outlet, Direction.DOWN, reach)) {
+            return;
+        }
+        BlockPos obstacle = NozzleExhaustUtil.getJetRenderObstructionPos(level, outlet, Direction.DOWN, reach - 1);
+        if (obstacle != null) {
+            Vec3 origin = outletCenter.relative(Direction.DOWN, NozzleOcclusion.ORIGIN_OFFSET);
+            spawn(level, origin, obstacle, Direction.DOWN, length, power);
+        }
+    }
+
+    public static void spawn(Level level, Vec3 origin, BlockPos obstacle, Direction facing, float length, float power) {
+        var state = level.getBlockState(obstacle);
+        Vec3 contact = NozzleCoordinates.impactPoint(obstacle, facing, state.getCollisionShape(level, obstacle));
+        double distance = contact.distanceTo(origin);
+        if (distance >= length) {
+            return;
+        }
+        double strength = power * Math.sqrt(1 - distance / NozzleExhaustUtil.JET_RENDER_LENGTH) * Math.min(1, (length - distance) / 3);
+        var random = level.getRandom();
+        int count = (int) (9 * strength + random.nextDouble());
+        if (count == 0) {
+            return;
+        }
+        MapColor material = state.getMapColor(level, obstacle);
+        int color = material == MapColor.NONE ? MapColor.STONE.col : material.col;
+        var dust = ColorParticleOption.create(AddonParticles.NOZZLE_IMPACT.get(), 0xFF000000 | color);
+        double phase = random.nextDouble() * Math.TAU;
+        // 按扇区分布，稀疏的尘团也能围住撞击点。
+        for (int i = 0; i < count; i++) {
+            double angle = phase + (i + random.nextDouble() * 0.65) * Math.TAU / count;
+            Vec3 flow = NozzleCoordinates.vector(facing, Math.cos(angle) * 0.4, 1, Math.sin(angle) * 0.4).scale(strength);
+            level.addParticle(dust, contact.x, contact.y, contact.z, flow.x, flow.y, flow.z);
+        }
     }
 
     private NozzleImpactParticle(ClientLevel level, double x, double y, double z, Vec3 flow, SpriteSet sprites, ColorParticleOption color) {

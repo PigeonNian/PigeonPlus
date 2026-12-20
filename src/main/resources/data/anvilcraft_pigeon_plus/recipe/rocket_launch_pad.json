@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PBP",
+    "CRC",
+    "HHH"
+  ],
+  "key": {
+    "P": { "item": "anvilcraft:polished_heavy_iron_slab" },
+    "B": { "item": "minecraft:blast_furnace" },
+    "C": { "item": "minecraft:copper_ingot" },
+    "R": { "item": "minecraft:comparator" },
+    "H": { "item": "anvilcraft:heavy_iron_block" }
+  },
+  "result": {
+    "id": "anvilcraft_pigeon_plus:rocket_launch_pad",
+    "count": 1
+  }
+}

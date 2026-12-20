@@ -1,0 +1,80 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "anvilcraft_pigeon_plus:block/rocket_steel",
+    "steel": "anvilcraft_pigeon_plus:block/rocket_steel",
+    "hull": "anvilcraft_pigeon_plus:block/rocket_hull",
+    "orange": "anvilcraft_pigeon_plus:block/rocket_orange",
+    "panel": "anvilcraft_pigeon_plus:block/rocket_fittings"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 3, 16],
+      "faces": {
+        "up": {"texture": "#steel"}, "down": {"texture": "#steel"},
+        "north": {"uv": [0, 12, 8, 14], "texture": "#panel"}, "south": {"uv": [0, 12, 8, 14], "texture": "#panel"},
+        "east": {"uv": [0, 12, 8, 14], "texture": "#panel"}, "west": {"uv": [0, 12, 8, 14], "texture": "#panel"}
+      }
+    },
+    {
+      "from": [2, 3, 2], "to": [14, 5, 14],
+      "faces": {
+        "up": {"uv": [0, 0, 16, 16], "texture": "#hull"},
+        "north": {"uv": [1, 14, 7, 16], "texture": "#panel"}, "south": {"uv": [1, 14, 7, 16], "texture": "#panel"},
+        "east": {"uv": [1, 14, 7, 16], "texture": "#panel"}, "west": {"uv": [1, 14, 7, 16], "texture": "#panel"}
+      }
+    },
+    {
+      "from": [4, 5, 4], "to": [12, 10, 12],
+      "faces": {
+        "up": {"uv": [1, 1, 15, 15], "texture": "#orange"},
+        "north": {"uv": [4, 8, 8, 12], "texture": "#panel"}, "south": {"uv": [4, 8, 8, 12], "texture": "#panel"},
+        "east": {"uv": [4, 8, 8, 12], "texture": "#panel"}, "west": {"uv": [4, 8, 8, 12], "texture": "#panel"}
+      }
+    },
+    {
+      "from": [5, 10, 5], "to": [11, 14, 11],
+      "faces": {
+        "north": {"uv": [0, 8, 4, 12], "texture": "#panel"}, "south": {"uv": [0, 8, 4, 12], "texture": "#panel"},
+        "east": {"uv": [0, 8, 4, 12], "texture": "#panel"}, "west": {"uv": [0, 8, 4, 12], "texture": "#panel"}
+      }
+    },
+    {
+      "from": [2, 14, 2], "to": [14, 16, 14],
+      "faces": {
+        "up": {"uv": [0, 0, 16, 16], "texture": "#steel"}, "down": {"uv": [0, 0, 16, 16], "texture": "#steel"},
+        "north": {"uv": [0, 12, 8, 14], "texture": "#panel"}, "south": {"uv": [0, 12, 8, 14], "texture": "#panel"},
+        "east": {"uv": [0, 12, 8, 14], "texture": "#panel"}, "west": {"uv": [0, 12, 8, 14], "texture": "#panel"}
+      }
+    },
+    {
+      "from": [2, 5, 2], "to": [4, 14, 4],
+      "faces": {
+        "north": {"texture": "#steel"}, "south": {"texture": "#steel"},
+        "east": {"texture": "#steel"}, "west": {"texture": "#steel"}
+      }
+    },
+    {
+      "from": [12, 5, 2], "to": [14, 14, 4],
+      "faces": {
+        "north": {"texture": "#steel"}, "south": {"texture": "#steel"},
+        "east": {"texture": "#steel"}, "west": {"texture": "#steel"}
+      }
+    },
+    {
+      "from": [12, 5, 12], "to": [14, 14, 14],
+      "faces": {
+        "north": {"texture": "#steel"}, "south": {"texture": "#steel"},
+        "east": {"texture": "#steel"}, "west": {"texture": "#steel"}
+      }
+    },
+    {
+      "from": [2, 5, 12], "to": [4, 14, 14],
+      "faces": {
+        "north": {"texture": "#steel"}, "south": {"texture": "#steel"},
+        "east": {"texture": "#steel"}, "west": {"texture": "#steel"}
+      }
+    }
+  ]
+}

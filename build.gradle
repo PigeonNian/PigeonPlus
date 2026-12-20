@@ -51,7 +51,8 @@ def regressions = [
     nozzleOcclusionTest: 'util.NozzleOcclusionTest',
     nozzleVisibilityTest: 'client.renderer.block.NozzleVisibilityTest',
     nozzleSoundFieldTest: 'util.NozzleSoundFieldTest',
-    nozzleSceneRegionTest: 'client.renderer.NozzleSceneRegionTest'
+    nozzleSceneRegionTest: 'client.renderer.NozzleSceneRegionTest',
+    rocketFlightTest: 'rocket.RocketFlightTest'
 ].collect { taskName, entryPoint ->
     tasks.register(taskName, JavaExec) {
         group = 'verification'
@@ -67,7 +68,7 @@ def regressions = [
 
 def regressionTest = tasks.register('regressionTest') {
     group = 'verification'
-    description = '验证技能状态、爆炸顺序、喷管坐标、喷流遮挡、伤害与远场声音'
+    description = '验证技能状态、爆炸顺序、喷管坐标、喷流遮挡、伤害、远场声音与火箭飞行'
     dependsOn regressions
 }
 

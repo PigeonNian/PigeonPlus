@@ -4,6 +4,7 @@ in vec3 cameraRelative;
 in vec3 localPos;
 flat in vec3 eye;
 flat in vec2 jet;
+flat in vec3 plume;
 flat in float progress;
 flat in float shutdown;
 flat in float bound;
@@ -37,6 +38,7 @@ float flowNoise(vec2 position) {
 
 // 先沿轴向传播点火前沿，再建立激波。提前关机时只释放已经喷出的燃气。
 vec4 sampleJet(vec3 p, inout vec2 distortion) {
+    p *= plume.xyx;
     float t = clamp(p.y / HEIGHT, 0.0, 1.0);
     float opacity = 1.0;
     float pressure = 1.0;
@@ -120,7 +122,7 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
     float mantle = 1.0 - smoothstep(0.62, 1.22, d);
     float halo = exp(-0.95 * d * d);
     float turbulence = 1.0 + (0.06 + 0.30 * smoothstep(0.22, 0.95, d) + 0.08 * tail) * streak;
-    float plume = (mantle + 0.28 * halo) * turbulence * (1.0 - 0.57 * t);
+    float plumeDensity = (mantle + 0.28 * halo) * turbulence * (1.0 - 0.57 * t);
     distortion += opacity * halo * (flow + vec2(detail, -detail)) * (hydrogen ? 1.4 : 1.0);
     if (hydrogen) {
         // 透过稀薄的氢氧喷流仍能看清背景，亮度主要来自喷口和前几道激波。
@@ -128,7 +130,7 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
         float sheath = exp(-32.0 * band * band) * (1.0 + 0.42 * streak);
         float hot = 3.2 * throat + 0.46 * core * exp(-7.5 * t);
         float shockLight = coneLight * (0.86 * ridge + 0.62 * interior) * (1.0 - smoothstep(0.20, 0.50, t));
-        float mist = (0.19 * plume + 0.095 * sheath + 0.035 * halo) * (1.0 - 0.66 * t);
+        float mist = (0.19 * plumeDensity + 0.095 * sheath + 0.035 * halo) * (1.0 - 0.66 * t);
         vec3 vapor = mix(vec3(0.48, 0.69, 1.0), vec3(0.83, 0.81, 0.91), smoothstep(0.06, 0.48, t));
         vec3 emission = vec3(0.86, 0.95, 1.0) * hot + vec3(0.66, 0.72, 1.0) * shockLight + vapor * mist;
         float mass = hot + shockLight + mist;
@@ -146,7 +148,7 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
         whiteCore *= 1.0 - 0.86 * pressure * (1.0 - smoothstep(0.10, 0.48, t));
         float compression = coneLight * (1.4 * ridge + 2.3 * interior);
         float hot = 3.5 * throat + compression + (2.55 + 0.85 * core) * whiteCore * (1.0 - 0.84 * tail);
-        float gold = (2.25 + 0.95 * breakup) * plume;
+        float gold = (2.25 + 0.95 * breakup) * plumeDensity;
         float fringeGlow = exp(-0.62 * d * d) * (0.82 + 0.32 * streak) + mantle * rim * (0.83 + 0.50 * breakup);
         vec3 warmWhite = vec3(1.0, 0.98, 0.91);
         vec3 amber = mix(vec3(1.0, 0.69, 0.16), vec3(1.0, 0.38, 0.065), tail);
@@ -165,7 +167,7 @@ vec4 sampleJet(vec3 p, inout vec2 distortion) {
     float blue = (0.50 * mantle + 0.18 * halo) * (1.0 - 0.90 * mixing);
     float hot = 2.5 * throat + coneLight * (0.84 * ridge + 1.12 * interior + 0.14 * core);
     float wisps = smoothstep(-0.12, 0.65, streak + 0.32 * detail);
-    float exhaust = smoothstep(0.0, 0.095, t) * (0.43 * jacket + mixing * (0.64 * plume + 0.62 * mantle * wisps));
+    float exhaust = smoothstep(0.0, 0.095, t) * (0.43 * jacket + mixing * (0.64 * plumeDensity + 0.62 * mantle * wisps));
     vec3 downstream = mix(vec3(0.92, 0.28, 0.45), vec3(1.0, 0.48, 0.76), mixing);
     vec3 emission = vec3(0.06, 0.38, 1.0) * blue + vec3(0.57, 0.83, 1.0) * hot + downstream * exhaust;
     float mass = blue + hot + exhaust;
@@ -292,7 +294,9 @@ void main() {
     }
     // 按燃气密度加权，在亮度映射后应用雾效，避免浓焰在雾中仍然饱和。
     float visibility = sum.a > 0 ? visibleMass / sum.a : 0;
-    sum *= ds;
+    sum *= ds * plume.z;
+    distortion *= plume.z;
+    glow *= plume.z;
     float coverageGlow = max(glow.r, max(glow.g, glow.b));
     if (visibleMass * ds < 0.001 && coverageGlow < 0.001) {
         discard;

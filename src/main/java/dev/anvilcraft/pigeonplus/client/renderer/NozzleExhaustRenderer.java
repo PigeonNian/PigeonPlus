@@ -15,7 +15,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -101,10 +100,32 @@ public final class NozzleExhaustRenderer {
     }
 
     public static void render(
-        PoseStack poseStack, float time, BlockPos pos, Direction facing,
-        Propellant propellant, float ignition, float shutdown, NozzleOcclusion occlusion
+        PoseStack poseStack, float time, Direction facing, NozzleExhaustUtil.JetPropellant propellant,
+        float ignition, float shutdown, NozzleOcclusion occlusion
     ) {
-        float length = Math.min(occlusion.length() / SCALE, NozzleExhaustUtil.JET_VISUAL_HEIGHT);
+        int progress = Math.round(ignition * 255) | (Math.round(shutdown * 127) << 8);
+        draw(poseStack, time, facing, propellant, progress, occlusion, 0, RENDER_LENGTH);
+    }
+
+    public static void renderRocket(
+        PoseStack poseStack, float time, NozzleExhaustUtil.JetPropellant propellant, float ignition,
+        float power, NozzleOcclusion occlusion, float heightOffset
+    ) {
+        // 固定喷管使用高七位记录关机进度。移动喷管用符号位区分，复用这七位传递油门响应。
+        int response = Math.round(power * 127);
+        if (response <= 0) {
+            return;
+        }
+        int progress = 0x8000 | (response << 8) | Math.round(ignition * 255);
+        draw(poseStack, time, Direction.DOWN, propellant, progress, occlusion, heightOffset,
+            NozzleExhaustUtil.rocketLength(response / 127f));
+    }
+
+    private static void draw(
+        PoseStack poseStack, float clock, Direction facing, NozzleExhaustUtil.JetPropellant propellant,
+        int progress, NozzleOcclusion occlusion, float heightOffset, float maxLength
+    ) {
+        float length = Math.min(occlusion.length() + heightOffset, maxLength) / SCALE;
         float[] mask = occlusion.mask();
         VolumeShader volume = shader;
         if (volume == null || length < 0.001F) {
@@ -129,8 +150,6 @@ public final class NozzleExhaustRenderer {
             volume.safeGetUniform("DepthToW").set(scale, inverse.m33() * scale);
         }
         Vector3f eye = volume.inverse.set(pose.pose()).invert().transformPosition(volume.eyeOffset, volume.localEye);
-        float clock = time + (pos.hashCode() & 255);
-        int progress = Math.round(ignition * 255) | (Math.round(shutdown * 127) << 8);
         float radius = (progress & 255) < 255 ? IGNITION_RADIUS : RUNNING_RADIUS;
         volume.region.include(volume.viewProjection, pose.pose(), radius, length);
         // 近裁剪面可能切进入口面，靠近喷流时改用出口面覆盖整条视线。
@@ -149,8 +168,13 @@ public final class NozzleExhaustRenderer {
             volume.pending = true;
         }
         // 低三位留给角点，接着的 14 位可寻址整个 2048×2048 批次。两个方向各占三位。
-        int maskData = (batch.appendMask(mask) << 3) | (occlusion.xShift() << 17) | (occlusion.zShift() << 20);
-        int material = ((int) Math.sqrt(mask.length) / 16 << 2) | propellant.id;
+        int maskData = (batch.appendMask(mask, heightOffset) << 3) | (occlusion.xShift() << 17) | (occlusion.zShift() << 20);
+        int fuel = switch (propellant) {
+            case METHANE -> 0;
+            case KEROSENE -> 1;
+            case HYDROGEN -> 2;
+        };
+        int material = ((int) Math.sqrt(mask.length) / 16 << 2) | fuel;
         int eyeX = fixed(eye.x);
         int eyeY = fixed(eye.y);
         int eyeZ = fixed(eye.z);
@@ -183,16 +207,6 @@ public final class NozzleExhaustRenderer {
         return Mth.clamp(Math.round(value * 64), -32768, 32767);
     }
 
-    public enum Propellant {
-        METHANE(0), KEROSENE(1), HYDROGEN(2);
-
-        private final int id;
-
-        Propellant(int id) {
-            this.id = id;
-        }
-    }
-
     private static final class VolumeBatch implements AutoCloseable {
         // 每张遮挡图最多使用 2048 行，以便同一批次在不同显卡上使用相同的寻址范围。
         private static final int MASK_WIDTH = 2048;
@@ -205,14 +219,20 @@ public final class NozzleExhaustRenderer {
         private int maskHeight;
         private boolean dirty;
 
-        private int appendMask(float[] mask) {
+        private int appendMask(float[] mask, float heightOffset) {
             int offset = maskSize;
             maskSize += mask.length;
             if (maskSize > masks.length) {
                 int size = Math.max(masks.length * 2, Math.ceilDiv(maskSize, MASK_WIDTH) * MASK_WIDTH);
                 masks = Arrays.copyOf(masks, Math.min(CAPACITY, size));
             }
-            if (!Arrays.equals(masks, offset, maskSize, mask, 0, mask.length)) {
+            if (heightOffset != 0 && mask.length > 0) {
+                // 遮挡缓存相对于整数出口格，向上移动会增加喷口到每个碰撞面的距离。
+                for (int i = 0; i < mask.length; i++) {
+                    masks[offset + i] = mask[i] + heightOffset;
+                }
+                dirty = true;
+            } else if (!Arrays.equals(masks, offset, maskSize, mask, 0, mask.length)) {
                 System.arraycopy(mask, 0, masks, offset, mask.length);
                 dirty = true;
             }

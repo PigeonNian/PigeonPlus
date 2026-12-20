@@ -28,6 +28,7 @@ public final class NozzleOcclusion {
     private final int width;
     private float[] depths = CLEAR;
     private long tick = Long.MIN_VALUE;
+    private long lastOutlet;
     private float length;
     private boolean partial;
     private int xEdges;
@@ -47,10 +48,11 @@ public final class NozzleOcclusion {
     }
 
     public void update(Level level, BlockPos outlet) {
-        if (tick == level.getGameTime()) {
+        if (tick == level.getGameTime() && lastOutlet == outlet.asLong()) {
             return;
         }
         tick = level.getGameTime();
+        lastOutlet = outlet.asLong();
         scan(outlet, pos -> {
             if (!level.isClientSide && !level.isLoaded(pos)) {
                 return Shapes.block();

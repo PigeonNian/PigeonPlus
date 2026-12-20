@@ -3,9 +3,11 @@ package dev.anvilcraft.pigeonplus.init;
 import dev.anvilcraft.lib.v2.registrum.util.entry.EntityEntry;
 import dev.anvilcraft.pigeonplus.client.renderer.entity.LargeFireworksRocketRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.entity.LargeTntRenderer;
+import dev.anvilcraft.pigeonplus.client.renderer.entity.LiquidRocketRenderer;
 import dev.anvilcraft.pigeonplus.entity.LargeFireworksRocketEntity;
 import dev.anvilcraft.pigeonplus.entity.LargeFireworksRocketSeatEntity;
 import dev.anvilcraft.pigeonplus.entity.LargeTntEntity;
+import dev.anvilcraft.pigeonplus.entity.LiquidRocketEntity;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.world.entity.MobCategory;
 
@@ -55,6 +57,13 @@ public class AddonEntities {
             .updateInterval(2)
             .fireImmune())
         .renderer(() -> LargeTntRenderer::new)
+        .register();
+
+    public static final EntityEntry<LiquidRocketEntity> LIQUID_ROCKET = REGISTRUM
+        .<LiquidRocketEntity>entity("liquid_rocket", LiquidRocketEntity::new, MobCategory.MISC)
+        .lang("Liquid Rocket")
+        .properties(builder -> builder.sized(5, 20).clientTrackingRange(16).updateInterval(1).noSummon().fireImmune())
+        .renderer(() -> LiquidRocketRenderer::new)
         .register();
 
     public static void register() {
