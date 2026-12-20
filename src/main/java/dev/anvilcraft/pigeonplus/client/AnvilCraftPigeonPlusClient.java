@@ -12,6 +12,7 @@ import dev.anvilcraft.pigeonplus.client.hud.RocketPunchChargeHud;
 import dev.anvilcraft.pigeonplus.client.hud.SkillCooldownHud;
 import dev.anvilcraft.pigeonplus.client.hud.SlamDamageHud;
 import dev.anvilcraft.pigeonplus.client.particle.NozzleImpactParticle;
+import dev.anvilcraft.pigeonplus.client.particle.NozzleParticleGroup;
 import dev.anvilcraft.pigeonplus.client.particle.NozzleSteamParticle;
 import dev.anvilcraft.pigeonplus.client.particle.RollingPlasmaParticle;
 import dev.anvilcraft.pigeonplus.client.render.RocketPunchHandAnimation;
@@ -96,6 +97,7 @@ public class AnvilCraftPigeonPlusClient {
         modBus.addListener(this::onRegisterBlockColors);
         modBus.addListener(this::onRegisterFluidModels);
         modBus.addListener(this::onRegisterParticleProviders);
+        modBus.addListener(NozzleParticleGroup::register);
         modBus.addListener(EventPriority.LOWEST, this::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(this::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
@@ -118,6 +120,7 @@ public class AnvilCraftPigeonPlusClient {
     }
 
     private void onRenderLevelStage(RenderLevelStageEvent.AfterLevel event) {
+        NozzleParticleGroup.drawBeforeFlames(event);
         NozzleExhaustRenderer.finishFrame(event);
         SlamIndicatorRenderer.render(event);
     }

@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.client.particle;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -100,8 +101,13 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
     }
 
     @Override
+    public ParticleRenderType getGroup() {
+        return NozzleParticleGroup.TYPE;
+    }
+
+    @Override
     protected Layer getLayer() {
-        return Layer.TRANSLUCENT;
+        return NozzleParticleGroup.LAYER;
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {

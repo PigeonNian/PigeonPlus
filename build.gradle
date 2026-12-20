@@ -50,6 +50,7 @@ def regressions = [
     nozzleCoordinatesTest: 'util.NozzleCoordinatesTest',
     nozzleOcclusionTest: 'util.NozzleOcclusionTest',
     nozzleVisibilityTest: 'client.renderer.block.NozzleVisibilityTest',
+    nozzleParticleTest: 'client.particle.NozzleParticleTest',
     nozzleSoundFieldTest: 'util.NozzleSoundFieldTest',
     nozzleSceneRegionTest: 'client.renderer.NozzleSceneRegionTest'
 ].collect { taskName, entryPoint ->

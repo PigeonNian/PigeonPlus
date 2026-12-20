@@ -2,20 +2,14 @@ package dev.anvilcraft.pigeonplus.client.particle;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.client.renderer.pipeline.variant.ParticleRenderPipelineVariant;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
 public final class NozzleSteamParticle extends SingleQuadParticle {
-    // 透明天气粒子保留地形深度测试且不写深度，蒸汽和扬尘不会截断随后合成的喷焰。
-    static final Layer MIST = new Layer(true, TextureAtlas.LOCATION_PARTICLES, stage -> RenderPipelines.particle(
-        new RenderPipelines.ParticleParameters(ParticleRenderPipelineVariant.WEATHER, stage)));
-
     private final float spin;
     private final float density;
 
@@ -52,8 +46,13 @@ public final class NozzleSteamParticle extends SingleQuadParticle {
     }
 
     @Override
+    public ParticleRenderType getGroup() {
+        return NozzleParticleGroup.TYPE;
+    }
+
+    @Override
     protected Layer getLayer() {
-        return NozzleSteamParticle.MIST;
+        return NozzleParticleGroup.LAYER;
     }
 
     public record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {

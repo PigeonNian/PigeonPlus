@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.client.particle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.BlockPos;
@@ -77,8 +78,13 @@ public final class NozzleImpactParticle extends SingleQuadParticle {
     }
 
     @Override
+    public ParticleRenderType getGroup() {
+        return NozzleParticleGroup.TYPE;
+    }
+
+    @Override
     protected Layer getLayer() {
-        return NozzleSteamParticle.MIST;
+        return NozzleParticleGroup.LAYER;
     }
 
     /** 粒子速度参数描述撞击前的来流，粒子沿碰撞面向四周扩散。 */
