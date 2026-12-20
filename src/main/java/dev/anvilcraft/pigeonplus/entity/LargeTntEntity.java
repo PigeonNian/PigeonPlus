@@ -5,7 +5,6 @@ import dev.anvilcraft.pigeonplus.init.AddonEntities;
 import dev.dubhe.anvilcraft.block.state.Cube3x3PartHalf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -13,11 +12,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoveSimulationType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -43,7 +46,7 @@ public class LargeTntEntity extends Entity {
     public LargeTntEntity(Level level, double x, double y, double z, @Nullable LivingEntity owner) {
         this(AddonEntities.LARGE_TNT.get(), level);
         this.setPos(x, y, z);
-        double angle = level.random.nextDouble() * Math.PI * 2.0;
+        double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
         this.setDeltaMovement(-Math.sin(angle) * 0.02, 0.2, -Math.cos(angle) * 0.02);
         this.setFuse(DEFAULT_FUSE);
         this.xo = x;
@@ -55,6 +58,11 @@ public class LargeTntEntity extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_FUSE, DEFAULT_FUSE);
+    }
+
+    @Override
+    public MoveSimulationType getMoveSimulationType() {
+        return MoveSimulationType.SERVER_AND_CLIENT;
     }
 
     @Override
@@ -71,7 +79,7 @@ public class LargeTntEntity extends Entity {
         int fuse = this.getFuse() - 1;
         this.setFuse(fuse);
         if (fuse <= 0) {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 this.explode();
             }
             this.discard();
@@ -95,7 +103,7 @@ public class LargeTntEntity extends Entity {
             SoundEvents.GENERIC_EXPLODE.value(),
             SoundSource.BLOCKS,
             4.0F,
-            (1.0F + (serverLevel.random.nextFloat() - serverLevel.random.nextFloat()) * 0.2F) * 0.7F
+            (1.0F + (serverLevel.getRandom().nextFloat() - serverLevel.getRandom().nextFloat()) * 0.2F) * 0.7F
         );
         serverLevel.sendParticles(
             ParticleTypes.EXPLOSION_EMITTER, centerX, centerY, centerZ, 1, 0.0, 0.0, 0.0, 0.0);
@@ -134,12 +142,17 @@ public class LargeTntEntity extends Entity {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.putShort("Fuse", (short) this.getFuse());
+    protected void addAdditionalSaveData(ValueOutput output) {
+        output.putShort("Fuse", (short) this.getFuse());
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        this.setFuse(tag.getShort("Fuse"));
+    protected void readAdditionalSaveData(ValueInput input) {
+        this.setFuse(input.getShortOr("Fuse", (short) DEFAULT_FUSE));
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        return false;
     }
 }

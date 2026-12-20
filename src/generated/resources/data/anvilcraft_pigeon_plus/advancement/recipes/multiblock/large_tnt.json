@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:multiblock/large_tnt"
+        "recipes": "anvilcraft_pigeon_plus:multiblock/large_tnt"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

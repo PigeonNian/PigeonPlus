@@ -5,7 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public final class AddonModelSelectionDenylist {
-    public static final ResourceLocation LOCATION = AnvilCraftPigeonPlus.of("model_selection.json");
+    public static final Identifier LOCATION = AnvilCraftPigeonPlus.of("model_selection.json");
     private static volatile Rules rules = Rules.EMPTY;
 
     private AddonModelSelectionDenylist() {
@@ -54,17 +54,16 @@ public final class AddonModelSelectionDenylist {
         return rules.blockEntity().contains(block);
     }
 
-    public static Set<Block> disabledPrecisePicking() {
-        Set<Block> blocks = new HashSet<>(rules.picking());
-        blocks.addAll(rules.outline());
-        return Set.copyOf(blocks);
+    public static boolean excludesPicking(Block block) {
+        return rules.picking().contains(block) || usesOriginalOutline(block);
+    }
+
+    public static boolean usesDynamicSelection(Block block) {
+        return rules.dynamic().contains(block) && !excludesPicking(block) && !excludesBlockEntity(block);
     }
 
     public static Set<Block> dynamicSelectionBlocks() {
-        Set<Block> blocks = new HashSet<>(rules.dynamic());
-        blocks.removeAll(disabledPrecisePicking());
-        blocks.removeAll(rules.blockEntity());
-        return Set.copyOf(blocks);
+        return rules.dynamic();
     }
 
     private static Set<Block> readBlocks(JsonObject json, String name) {
@@ -73,7 +72,7 @@ public final class AddonModelSelectionDenylist {
         }
         Set<Block> blocks = new HashSet<>();
         for (JsonElement entry : GsonHelper.getAsJsonArray(json, name)) {
-            ResourceLocation id = ResourceLocation.parse(GsonHelper.convertToString(entry, name));
+            Identifier id = Identifier.parse(GsonHelper.convertToString(entry, name));
             if (!AnvilCraftPigeonPlus.MOD_ID.equals(id.getNamespace())) {
                 throw new IllegalArgumentException(
                     "Model selection denylist only supports anvilcraft_pigeon_plus blocks: " + id);

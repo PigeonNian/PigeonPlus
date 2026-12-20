@@ -3,12 +3,15 @@ package dev.anvilcraft.pigeonplus.entity;
 import dev.anvilcraft.pigeonplus.block.LargeFireworksRocketBlock;
 import dev.anvilcraft.pigeonplus.init.AddonEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -58,11 +61,11 @@ public class LargeFireworksRocketSeatEntity extends Entity {
 
     /** 没有需要持久化的状态：位置由方块决定，乘客关系由原版存档处理。 */
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    protected void readAdditionalSaveData(ValueInput input) {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    protected void addAdditionalSaveData(ValueOutput output) {
     }
 
     @Override
@@ -76,7 +79,7 @@ public class LargeFireworksRocketSeatEntity extends Entity {
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         return false;
     }
 }

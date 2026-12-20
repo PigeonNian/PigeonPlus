@@ -62,8 +62,5 @@ jobs:
           name: "${{ steps.artifact_name.outputs.name }}"
           path: build/libs/${{ steps.properties.outputs.mod_id }}-neoforge-${{ steps.version.outputs.version }}.jar
 
-      - name: gametest
-        uses: Anvil-Dev/dedicated-server-launch-test@1.21.1-neoforge
-        with:
-          mods: build/libs/${{ steps.properties.outputs.mod_id }}-neoforge-${{ steps.version.outputs.version }}.jar
-          extra-mods: anvilcraft:1.6.0
+      - name: Game tests
+        run: ./gradlew runGameTestServer -PverifyStasis --console=plain

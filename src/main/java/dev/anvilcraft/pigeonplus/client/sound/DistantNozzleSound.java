@@ -48,7 +48,7 @@ public final class DistantNozzleSound extends AbstractTickableSoundInstance {
         }
         var sounds = minecraft.getSoundManager();
         PLAYING.removeIf(sound -> !sound.canPlaySound() || !sounds.isActive(sound));
-        Vec3 listener = minecraft.gameRenderer.getMainCamera().getPosition();
+        Vec3 listener = minecraft.gameRenderer.mainCamera().position();
         long now = level.getGameTime();
         var iterator = PENDING.iterator();
         while (iterator.hasNext()) {
@@ -62,7 +62,7 @@ public final class DistantNozzleSound extends AbstractTickableSoundInstance {
             // 从近处走入远场时只接续轰鸣，避免重放已经经过的起喷冲击。
             boolean launch = arrival.launch() && age <= 1;
             var event = launch ? AddonSounds.ENGINE_DISTANT_LAUNCH : AddonSounds.ENGINE_DISTANT;
-            if (SoundHelper.INSTANCE.shouldMute(level, event.get().getLocation(), arrival.outlet())) {
+            if (SoundHelper.INSTANCE.shouldMute(level, event.get().location(), arrival.outlet())) {
                 iterator.remove();
                 continue;
             }
@@ -102,12 +102,12 @@ public final class DistantNozzleSound extends AbstractTickableSoundInstance {
     @Override
     public boolean canPlaySound() {
         return Minecraft.getInstance().level == this.level && !isStopped()
-            && !SoundHelper.INSTANCE.shouldMute(this.level, getLocation(), this.outlet);
+            && !SoundHelper.INSTANCE.shouldMute(this.level, getIdentifier(), this.outlet);
     }
 
     @Override
     public void tick() {
-        Vec3 listener = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 listener = Minecraft.getInstance().gameRenderer.mainCamera().position();
         this.volume = NozzleSoundField.gain(listener.distanceTo(outlet));
         if (!canPlaySound()) {
             stop();

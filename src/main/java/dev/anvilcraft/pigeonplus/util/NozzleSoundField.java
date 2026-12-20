@@ -69,7 +69,7 @@ public final class NozzleSoundField {
                 }
                 for (var entity : chunk.getBlockEntities().values()) {
                     if (entity instanceof ActiveSilencerBlockEntity silencer && !silencer.isRemoved()
-                        && silencer.shouldMute(event.get().getLocation(), source)) {
+                        && silencer.shouldMute(event.get().location(), source)) {
                         return true;
                     }
                 }

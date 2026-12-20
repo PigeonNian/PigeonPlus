@@ -46,7 +46,7 @@ public final class HandViewCorrection {
     /**
      * 施加俯仰补偿，并返回绕 X 轴的动画角。
      *
-     * <p>调用方随后自行 {@code mulPose(Axis.XP.rotationDegrees(...))}。
+     * <p>调用方随后自行 {@code rotate(Axis.XP.rotationDegrees(...))}。
      * 这样保持「补偿」与「动画」两步分开，与裂地重拳、火箭重拳原本的写法一致
      * ——让已经调好的角度数值继续保持原有效果。
      *
@@ -54,7 +54,7 @@ public final class HandViewCorrection {
      * 位移留在外层才能保持「屏幕方向」，按屏幕调好的前后/上下偏移不受影响。
      */
     public static void apply(PoseStack poseStack, LocalPlayer player, float partialTick) {
-        poseStack.mulPose(Axis.XP.rotationDegrees(player.getViewXRot(partialTick)));
+        poseStack.rotate(Axis.XP.rotationDegrees(player.getViewXRot(partialTick)));
     }
 
     /**
@@ -92,11 +92,11 @@ public final class HandViewCorrection {
         float py = ARM_Y + equipProgress * EQUIP_Y - pivotDropY;
 
         // 1) 俯仰补偿：放在最外层（紧贴相机旋转）才能精确相消
-        poseStack.mulPose(Axis.XP.rotationDegrees(player.getViewXRot(partialTick)));
+        poseStack.rotate(Axis.XP.rotationDegrees(player.getViewXRot(partialTick)));
         // 2) 进入手部枢轴坐标系
         poseStack.translate(px, py, ARM_Z);
         // 3) 动画本体：此时原点就是握把
-        poseStack.mulPose(Axis.XP.rotationDegrees(rotationX));
+        poseStack.rotate(Axis.XP.rotationDegrees(rotationX));
         // 4) 退出，抵消第 2 步；随后原版的 T(p) 让整体回到预期链
         poseStack.translate(-px, -py, -ARM_Z);
     }

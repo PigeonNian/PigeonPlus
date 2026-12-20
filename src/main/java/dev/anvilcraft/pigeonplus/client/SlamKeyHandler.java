@@ -37,7 +37,7 @@ public final class SlamKeyHandler {
         }
         // 复刻原版的调用条件：有界面/覆盖层时 handleKeybinds 根本不会执行，
         // 此时若把点击消费掉，玩家在 GUI 里按 E 就会被静默吞掉
-        if (minecraft.screen != null || minecraft.getOverlay() != null) {
+        if (minecraft.gui.screen() != null || minecraft.gui.overlay() != null) {
             return;
         }
 

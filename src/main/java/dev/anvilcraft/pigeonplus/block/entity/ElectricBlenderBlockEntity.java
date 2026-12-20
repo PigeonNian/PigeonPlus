@@ -13,14 +13,14 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
 public class ElectricBlenderBlockEntity extends BlockEntity implements IPowerConsumer {
     public static final int POWER = 32;
 
-    private PowerGrid grid;
+    private @Nullable PowerGrid grid;
 
     public ElectricBlenderBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -88,7 +88,7 @@ public class ElectricBlenderBlockEntity extends BlockEntity implements IPowerCon
     }
 
     private void setProperty(BooleanProperty property, boolean value) {
-        if (this.level == null || this.level.isClientSide) {
+        if (this.level == null || this.level.isClientSide()) {
             return;
         }
 

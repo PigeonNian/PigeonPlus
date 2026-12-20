@@ -1,12 +1,14 @@
 package dev.anvilcraft.pigeonplus.data.recipe;
 
-import dev.anvilcraft.lib.v2.registrum.providers.RegistrumRecipeProvider;
+import dev.anvilcraft.lib.v2.registrum.providers.generators.RegistrumRecipeProvider;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.anvilcraft.pigeonplus.recipe.ReformingRecipe;
 import dev.dubhe.anvilcraft.init.block.ModFluids;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidStackTemplate;
 
 import java.util.List;
 
@@ -25,13 +27,13 @@ public final class AddonReformingRecipeLoader {
 
     public static void init(RegistrumRecipeProvider provider) {
         provider.accept(
-            AnvilCraftPigeonPlus.of("reforming/liquefied_biogas_to_hydrogen"),
+            ResourceKey.create(Registries.RECIPE, AnvilCraftPigeonPlus.of("reforming/liquefied_biogas_to_hydrogen")),
             new ReformingRecipe(
                 List.of(
-                    new FluidStack(AddonFluids.LIQUEFIED_BIOGAS.get(), 1),
-                    new FluidStack(Fluids.WATER, 2)
+                    new FluidStackTemplate(AddonFluids.LIQUEFIED_BIOGAS.get(), 1),
+                    new FluidStackTemplate(Fluids.WATER, 2)
                 ),
-                new FluidStack(ModFluids.HYDROGEN.get(), 2048)
+                new FluidStackTemplate(ModFluids.HYDROGEN.get(), 2048)
             ),
             null
         );

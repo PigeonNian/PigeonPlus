@@ -17,11 +17,8 @@ import static dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus.REGISTRUM;
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public class AddonDatagen {
     @SubscribeEvent
-    public static void gatherData(GatherDataEvent event) {
-        event.getGenerator().addProvider(
-            event.includeClient(),
-            new AddonSoundDefinitionsProvider(event.getGenerator().getPackOutput(), event.getExistingFileHelper())
-        );
+    public static void gatherData(GatherDataEvent.Client event) {
+        event.getGenerator().addProvider(true, new AddonSoundDefinitionsProvider(event.getGenerator().getPackOutput()));
     }
 
     /**

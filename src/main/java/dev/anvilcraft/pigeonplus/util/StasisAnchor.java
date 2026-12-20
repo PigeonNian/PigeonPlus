@@ -15,14 +15,14 @@ record StasisAnchor(BlockPos beacon, Vec3 position, float yaw, float pitch) {
         @Override
         public void write(RegistryFriendlyByteBuf buffer, StasisAnchor anchor, boolean initialSync) {
             buffer.writeBlockPos(anchor.beacon);
-            buffer.writeVec3(anchor.position);
+            Vec3.STREAM_CODEC.encode(buffer, anchor.position);
             buffer.writeFloat(anchor.yaw);
             buffer.writeFloat(anchor.pitch);
         }
 
         @Override
         public StasisAnchor read(IAttachmentHolder holder, RegistryFriendlyByteBuf buffer, @Nullable StasisAnchor previous) {
-            var anchor = new StasisAnchor(buffer.readBlockPos(), buffer.readVec3(), buffer.readFloat(), buffer.readFloat());
+            var anchor = new StasisAnchor(buffer.readBlockPos(), Vec3.STREAM_CODEC.decode(buffer), buffer.readFloat(), buffer.readFloat());
             anchor.holdClient((Entity) holder);
             return anchor;
         }
@@ -33,20 +33,19 @@ record StasisAnchor(BlockPos beacon, Vec3 position, float yaw, float pitch) {
     }
 
     void holdClient(Entity entity) {
+        // 清除锁定前尚未走完的网络插值，避免解锁时向旧目标移动。
+        entity.getInterpolation().cancel();
         if (entity instanceof LivingEntity living) {
-            // 清除锁定前尚未走完的网络插值，避免解锁时向旧目标移动。
-            living.lerpTo(position.x, position.y, position.z, yaw, pitch, 0);
             living.hurtTime = 0;
             living.hurtDuration = 0;
-            living.walkAnimation.setSpeed(0);
-            living.walkDistO = living.walkDist;
+            living.walkAnimation.stop();
         }
         hold(entity);
     }
 
     void hold(Entity entity) {
-        // moveTo 同时重置实体渲染和锁链使用的两组上一刻坐标。
-        entity.moveTo(position, yaw, pitch);
+        // 同时重置渲染使用的上一刻坐标，避免冻结期间出现位移。
+        entity.snapTo(position, yaw, pitch);
         entity.setDeltaMovement(Vec3.ZERO);
         entity.fallDistance = 0;
     }

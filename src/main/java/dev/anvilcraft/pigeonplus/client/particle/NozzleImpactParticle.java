@@ -3,18 +3,18 @@ package dev.anvilcraft.pigeonplus.client.particle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** 喷流撞击表面后形成贴面薄尘，外缘的慢速尘团随气流翻卷。 */
-public final class NozzleImpactParticle extends TextureSheetParticle {
+public final class NozzleImpactParticle extends SingleQuadParticle {
     private final Vec3 radial;
     private final Vec3 normal;
     private final float speed;
@@ -24,15 +24,14 @@ public final class NozzleImpactParticle extends TextureSheetParticle {
 
     /** 原版普通粒子只在相机周围 32 格内生成，判断整段喷流以保留靠近相机的尾端。 */
     public static boolean inRange(BlockPos outlet, Direction facing, int length) {
-        AABB path = new AABB(outlet).expandTowards(Vec3.atLowerCornerOf(facing.getNormal()).scale(length - 1));
-        return path.inflate(2).distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) <= 32 * 32;
+        AABB path = new AABB(outlet).expandTowards(facing.getUnitVec3().scale(length - 1));
+        return path.inflate(2).distanceToSqr(Minecraft.getInstance().gameRenderer.mainCamera().position()) <= 32 * 32;
     }
 
     private NozzleImpactParticle(ClientLevel level, double x, double y, double z, Vec3 flow, SpriteSet sprites, ColorParticleOption color) {
-        super(level, x, y, z);
-        pickSprite(sprites);
-        Direction facing = Direction.getNearest(flow.x, flow.y, flow.z);
-        this.normal = Vec3.atLowerCornerOf(facing.getOpposite().getNormal());
+        super(level, x, y, z, sprites.get(level.getRandom()));
+        Direction facing = Direction.getApproximateNearest(flow);
+        this.normal = facing.getOpposite().getUnitVec3();
         float strength = (float) -flow.dot(this.normal);
         this.radial = flow.add(this.normal.scale(strength)).normalize();
         setSize(0.08f, 0.08f);
@@ -60,7 +59,7 @@ public final class NozzleImpactParticle extends TextureSheetParticle {
     public void tick() {
         float t = (float) this.age / this.lifetime;
         // 尘团离开冲击中心后失去径向动量，卷到外缘时随回流向喷流方向收拢。
-        float curl = Mth.sin(Mth.PI * Mth.clamp((t - 0.2f) / 0.8f, 0, 1));
+        float curl = Mth.sin(Mth.PI * Math.clamp((t - 0.2f) / 0.8f, 0, 1));
         float rise = 0.015f + this.lift * curl * curl;
         float outward = this.speed * (1 - t) * (1 - t) - this.lift * t * curl;
         setParticleSpeed(radial.x * outward + normal.x * rise,
@@ -78,15 +77,16 @@ public final class NozzleImpactParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return NozzleSteamParticle.TRANSLUCENT_MIST;
+    protected Layer getLayer() {
+        return NozzleSteamParticle.MIST;
     }
 
     /** 粒子速度参数描述撞击前的来流，粒子沿碰撞面向四周扩散。 */
     public record Provider(SpriteSet sprites) implements ParticleProvider<ColorParticleOption> {
         @Override
         public NozzleImpactParticle createParticle(
-            ColorParticleOption color, ClientLevel level, double x, double y, double z, double dx, double dy, double dz
+            ColorParticleOption color, ClientLevel level, double x, double y, double z, double dx, double dy, double dz,
+            RandomSource random
         ) {
             return new NozzleImpactParticle(level, x, y, z, new Vec3(dx, dy, dz), sprites, color);
         }

@@ -4,8 +4,7 @@ import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
 import dev.anvilcraft.pigeonplus.fluid.PotionSoakingRecipes;
 import dev.anvilcraft.pigeonplus.fluid.PotionVariants;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
+import dev.dubhe.anvilcraft.integration.jei.util.JeiRecipeUtil;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,9 +12,11 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.BrewingInput;
+import net.minecraft.world.item.crafting.BrewingRecipe;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jspecify.annotations.Nullable;
@@ -35,12 +36,8 @@ public final class PotionBrewingJeiRecipes {
      * @param amount 展示用的流体容量，小锅传 1000、大锅传 8000
      */
     public static List<PotionBrewingJeiRecipe> build(int amount) {
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        if (connection == null) {
-            return List.of();
-        }
         Map<Item, ReagentGroup> groups = new LinkedHashMap<>();
-        forEachMix(connection.potionBrewing(), (reagent, input, result) -> {
+        forEachMix((reagent, input, result) -> {
             ReagentGroup group = groups.computeIfAbsent(reagent.getItem(), key -> new ReagentGroup(reagent));
             group.inputs.add(inputFluidOf(new PotionContents(input), amount));
             group.outputs.add(toFluid(result, amount));
@@ -88,21 +85,26 @@ public final class PotionBrewingJeiRecipes {
         void accept(ItemStack reagent, Holder<Potion> input, PotionContents result);
     }
 
-    private static void forEachMix(PotionBrewing brewing, MixConsumer consumer) {
-        List<ItemStack> reagents = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
-            ItemStack stack = new ItemStack(item);
-            if (brewing.isIngredient(stack)) {
-                reagents.add(stack);
-            }
-        }
-        BuiltInRegistries.POTION.holders().forEach(potion -> {
+    private static void forEachMix(MixConsumer consumer) {
+        List<BrewingRecipe> brewing = JeiRecipeUtil.getRecipesFromType(RecipeType.BREWING);
+        List<ItemStack> reagents = brewing.stream()
+            .flatMap(recipe -> {
+                var ingredient = recipe.getReagent().ingredient();
+                var custom = ingredient.getCustomIngredient();
+                return custom == null ? ingredient.getValues().stream() : custom.items();
+            })
+            .distinct()
+            .map(ItemStack::new)
+            .toList();
+        BuiltInRegistries.POTION.listElements().forEach(potion -> {
             ItemStack potionStack = potionItem(new PotionContents(potion));
             for (ItemStack reagent : reagents) {
-                if (!brewing.hasMix(potionStack, reagent)) {
+                BrewingInput input = new BrewingInput(potionStack, reagent);
+                var match = brewing.stream().filter(recipe -> recipe.matches(input)).findFirst();
+                if (match.isEmpty()) {
                     continue;
                 }
-                ItemStack mixed = brewing.mix(reagent, potionStack);
+                ItemStack mixed = match.get().assemble(input);
                 // 流体配方无法表示只改变瓶子形态的结果。
                 if (!mixed.is(Items.POTION)) {
                     continue;
@@ -111,7 +113,7 @@ public final class PotionBrewingJeiRecipes {
                 if (result == null || result.potion().isEmpty()) {
                     continue;
                 }
-                if (result.potion().get().is(Potions.MUNDANE) || result.potion().get().is(Potions.THICK)) {
+                if (result.is(potion) || result.is(Potions.MUNDANE) || result.is(Potions.THICK)) {
                     continue;
                 }
                 consumer.accept(reagent, potion, result);
@@ -187,12 +189,8 @@ public final class PotionBrewingJeiRecipes {
      * 泡药：把可浸泡的物品放进药水里，注入对应的药水效果。
      */
     public static List<PotionSoakingJeiRecipe> buildSoaking(int amount) {
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        if (connection == null) {
-            return List.of();
-        }
         Map<String, PotionContents> reachable = new LinkedHashMap<>();
-        forEachMix(connection.potionBrewing(), (reagent, input, result) ->
+        forEachMix((reagent, input, result) ->
             reachable.putIfAbsent(PotionVariants.path(result.potion().orElseThrow()), result)
         );
         // 水本身也算一种浸泡液，它是整条链的起点。

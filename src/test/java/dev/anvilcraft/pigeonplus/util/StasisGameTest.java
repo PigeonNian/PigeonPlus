@@ -1,20 +1,13 @@
 package dev.anvilcraft.pigeonplus.util;
 
-import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-@GameTestHolder(AnvilCraftPigeonPlus.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class StasisGameTest {
-    @GameTest(template = "stasis")
     public static void fallingAnvil(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos beacon = helper.absolutePos(new BlockPos(2, 1, 2));

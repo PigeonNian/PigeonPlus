@@ -23,7 +23,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:air_intake"
+        "recipes": "anvilcraft_pigeon_plus:air_intake"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

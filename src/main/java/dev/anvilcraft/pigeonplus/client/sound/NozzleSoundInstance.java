@@ -27,7 +27,7 @@ final class NozzleSoundInstance extends AbstractTickableSoundInstance {
     }
 
     boolean isMuted() {
-        return SoundHelper.INSTANCE.shouldMute(Minecraft.getInstance().level, getLocation(), position);
+        return SoundHelper.INSTANCE.shouldMute(Minecraft.getInstance().level, getIdentifier(), position);
     }
 
     @Override

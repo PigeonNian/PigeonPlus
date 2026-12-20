@@ -1,27 +1,30 @@
 package dev.anvilcraft.pigeonplus.event;
 
-import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
+import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
+import dev.dubhe.anvilcraft.init.block.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** 在游戏注册表可用后，以真实容器验证配方结算。 */
-@EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public final class CauldronReactionTest {
-    @SubscribeEvent
-    public static void verify(GatherDataEvent event) {
+    public static void verify(GameTestHelper helper) {
         if (!CauldronReactionTest.class.desiredAssertionStatus()) {
             throw new IllegalStateException("回归检查需要启用 Java 断言");
         }
@@ -29,7 +32,36 @@ public final class CauldronReactionTest {
         capacityLimitsProduction();
         componentsDistinguishReformingInputs();
         potionLayersKeepFirstStack();
-        AnvilCraftPigeonPlus.LOGGER.info("CauldronReactionTest 通过");
+        helper.succeed();
+    }
+
+    public static void bottleLayers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var block = ModBlocks.LARGE_CAULDRON.get();
+        var state = block.getStateDefinition().getPossibleStates().stream().filter(block::isMainPart).findFirst().orElseThrow();
+        level.setBlockAndUpdate(pos, state);
+        block.setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
+        if (!(level.getBlockEntity(pos) instanceof LargeCauldronBlockEntity pot)) {
+            helper.fail("大锅主方块缺失");
+            return;
+        }
+        var healing = new PotionContents(Potions.HEALING);
+        var poison = new PotionContents(Potions.POISON);
+        var top = PotionFluidUtil.withContents(new FluidStack(AddonFluids.POTION.get(), 250), healing);
+        var bottom = PotionFluidUtil.withContents(new FluidStack(AddonFluids.POTION.get(), 250), poison);
+        var bottle = new ItemStack(Items.GLASS_BOTTLE);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos.above()), Direction.UP, pos, false);
+        pot.getFluids().setFluids(new ArrayList<>(List.of(bottom, top.copyWithAmount(249))));
+        var shortLayer = PotionBottleFillEventListener.withdrawPotion(level, pos, Direction.UP, hit, bottle);
+        helper.assertTrue(shortLayer == null && pot.getFluids().getTotalAmount() == 499, "顶层不足一瓶时不能扣除任一层");
+        pot.getFluids().setFluids(new ArrayList<>(List.of(bottom, top)));
+        var filled = PotionBottleFillEventListener.withdrawPotion(level, pos, Direction.UP, hit, bottle);
+        helper.assertTrue(filled != null && healing.equals(filled.get(DataComponents.POTION_CONTENTS)), "顶面应取治疗药水");
+        var lower = PotionBottleFillEventListener.withdrawPotion(level, pos, Direction.DOWN, null, bottle);
+        helper.assertTrue(lower != null && poison.equals(lower.get(DataComponents.POTION_CONTENTS)), "下方发射器应取剩余的剧毒药水");
+        helper.assertTrue(pot.getFluids().getTotalAmount() == 0, "装瓶后大锅应为空");
+        helper.succeed();
     }
 
     private static LargeCauldronFluidHandler vessel(FluidStack... layers) {

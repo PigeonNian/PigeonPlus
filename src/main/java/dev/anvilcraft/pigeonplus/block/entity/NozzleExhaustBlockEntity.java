@@ -24,7 +24,7 @@ import dev.dubhe.anvilcraft.AnvilCraft;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import dev.dubhe.anvilcraft.init.ModParticles;
 import dev.dubhe.anvilcraft.init.block.ModBlockTags;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -43,6 +43,8 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -236,7 +238,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
 
     private void syncToClient() {
         this.setChanged();
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             BlockState state = this.getBlockState();
             this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
@@ -249,7 +251,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         return NozzleExhaustUtil.collectRingTargets(this.level, this.worldPosition).toHeatingPoses();
     }
 
-    private void hurtEntities(Level level, BlockPos startPos, Direction facing) {
+    private void hurtEntities(ServerLevel level, BlockPos startPos, Direction facing) {
         if (level.getGameTime() % 10 != 0) {
             return;
         }
@@ -272,7 +274,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
                 continue;
             }
             entity.igniteForSeconds(15.0f);
-            if (entity.hurt(AddonDamageTypes.nozzleExhaust(level), 16.0f)) {
+            if (entity.hurtServer(level, AddonDamageTypes.nozzleExhaust(level), 16f)) {
                 entity.playSound(SoundEvents.GENERIC_BURN, 0.4f, 2.0f + RandomSource.create().nextFloat() * 0.4f);
             }
         }
@@ -351,7 +353,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         if (effectiveHeight <= 0) {
             return;
         }
-        Vec3 acceleration = Vec3.atLowerCornerOf(facing.getNormal()).scale(momentum);
+        Vec3 acceleration = Vec3.atLowerCornerOf(facing.getStep()).scale(momentum);
         Collection<Entity> entities = level.getEntitiesOfClass(
             Entity.class,
             NozzleExhaustUtil.getJetEffectBounds(startPos, facing, effectiveHeight),
@@ -360,7 +362,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         for (Entity entity : entities) {
             if (!StasisTimeFreezeManager.captureMomentum(entity, acceleration)) {
                 entity.setDeltaMovement(entity.getDeltaMovement().add(acceleration));
-                entity.hurtMarked = true;
+                entity.syncVelocity = true;
             }
         }
     }
@@ -534,23 +536,19 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putInt(EXHAUST_TICKS_TAG, this.duration);
-        tag.putInt(BLOCKED_TICKS_TAG, this.blockedTicks);
-        tag.putString(ACTIVE_PROPELLANT_TAG, this.activePropellant.name());
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putInt(EXHAUST_TICKS_TAG, this.duration);
+        output.putInt(BLOCKED_TICKS_TAG, this.blockedTicks);
+        output.putString(ACTIVE_PROPELLANT_TAG, this.activePropellant.name());
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains(EXHAUST_TICKS_TAG)) {
-            this.duration = Math.max(0, tag.getInt(EXHAUST_TICKS_TAG));
-        }
-        if (tag.contains(BLOCKED_TICKS_TAG)) {
-            this.blockedTicks = Math.max(0, tag.getInt(BLOCKED_TICKS_TAG));
-        }
-        this.activePropellant = parsePropellant(tag.getString(ACTIVE_PROPELLANT_TAG));
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.duration = Math.max(0, input.getIntOr(EXHAUST_TICKS_TAG, 0));
+        this.blockedTicks = Math.max(0, input.getIntOr(BLOCKED_TICKS_TAG, 0));
+        this.activePropellant = parsePropellant(input.getStringOr(ACTIVE_PROPELLANT_TAG, ""));
     }
 
     private static NozzleExhaustUtil.JetPropellant parsePropellant(String name) {
@@ -567,7 +565,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         return this.saveWithoutMetadata(registries);
     }
 

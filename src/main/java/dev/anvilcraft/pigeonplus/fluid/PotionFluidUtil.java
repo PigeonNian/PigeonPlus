@@ -3,7 +3,8 @@ package dev.anvilcraft.pigeonplus.fluid;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -32,19 +33,19 @@ public final class PotionFluidUtil {
     }
 
     // 同种药水可能占多个储罐，只保留首个储罐的独立副本和遍历顺序。
-    public static List<FluidStack> allPotions(@Nullable IFluidHandler fluids) {
+    public static List<FluidStack> allPotions(@Nullable ResourceHandler<FluidResource> fluids) {
         if (fluids == null) {
             return List.of();
         }
         Map<PotionContents, FluidStack> found = new LinkedHashMap<>();
-        for (int tank = 0; tank < fluids.getTanks(); tank++) {
-            FluidStack stack = fluids.getFluidInTank(tank);
+        for (int tank = 0; tank < fluids.size(); tank++) {
+            FluidStack stack = fluids.getResource(tank).toStack(fluids.getAmountAsInt(tank));
             if (stack.isEmpty()) {
                 continue;
             }
             PotionContents contents = getContents(stack);
             if (contents != null) {
-                found.computeIfAbsent(contents, key -> stack.copy());
+                found.putIfAbsent(contents, stack);
             }
         }
         return List.copyOf(found.values());

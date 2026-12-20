@@ -51,7 +51,7 @@ public final class PotionBottleTypes {
             if (items.getAmountAsLong(slot) <= 0) {
                 continue;
             }
-            ItemStack stack = items.getUnlimitedStackInSlot(slot).toStack();
+            ItemStack stack = items.getResource(slot).toStack();
             if (isEmptyBottle(stack) && !stack.is(Items.GLASS_BOTTLE)) {
                 return stack.copyWithCount(1);
             }
@@ -64,7 +64,7 @@ public final class PotionBottleTypes {
             return false;
         }
         PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        return contents != null && contents.potion().isPresent() && !contents.potion().get().is(Potions.WATER);
+        return contents != null && contents.potion().isPresent() && !contents.is(Potions.WATER);
     }
 
     public static ItemStack emptyFor(ItemStack potion) {

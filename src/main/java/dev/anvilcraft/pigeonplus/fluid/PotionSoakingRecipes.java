@@ -4,7 +4,7 @@ import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import dev.dubhe.anvilcraft.init.item.ModFoodItems;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -21,8 +21,8 @@ public final class PotionSoakingRecipes {
     private static final int PILL_COUNT = 2;
     private static final int ARROW_COUNT = 8;
 
-    private static final ResourceLocation WEAK_RESIN_BLOCK =
-        ResourceLocation.fromNamespaceAndPath("anvilcraft_pigsplus", "weak_resin_block");
+    private static final Identifier WEAK_RESIN_BLOCK =
+        Identifier.fromNamespaceAndPath("anvilcraft_pigsplus", "weak_resin_block");
     private static final String WEAKNESS = "weakness";
     private static final int RESIN_COUNT = 1;
 

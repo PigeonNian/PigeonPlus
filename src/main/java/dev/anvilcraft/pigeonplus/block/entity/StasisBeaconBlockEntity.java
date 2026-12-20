@@ -3,10 +3,10 @@ package dev.anvilcraft.pigeonplus.block.entity;
 import dev.anvilcraft.pigeonplus.block.StasisBeaconBlock;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
-import lombok.Getter;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
@@ -31,19 +32,14 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     private static final int MAX_LEVELS = 4;
     private static final int BLOCKS_CHECK_PER_TICK = 10;
 
-    @Getter
     private int levels;
-    @Getter
     private int beamHeight;
     private int checkingBeamHeight;
     private int lastCheckY;
     private @Nullable UUID frozenEntityId;
-    @Getter
     private int frozenEntityClientId = -1;
     private @Nullable UUID forceReleasedEntityId;
-    @Getter
     private float frozenAccumulatedDamage;
-    @Getter
     private double frozenAccumulatedSpeed;
     private long frozenSince;
 
@@ -55,7 +51,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         int x = pos.getX();
         int y = pos.getY();
         int z = pos.getZ();
-        int maxY = level.getMaxBuildHeight();
+        int maxY = level.getMaxY();
 
         if (blockEntity.lastCheckY < y) {
             blockEntity.lastCheckY = y;
@@ -66,7 +62,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         for (int i = 0; i < BLOCKS_CHECK_PER_TICK && checkPos.getY() <= maxY; i++) {
             BlockState checkState = level.getBlockState(checkPos);
             if (checkState.getBeaconColorMultiplier(level, checkPos, pos) == null
-                && checkState.getLightBlock(level, checkPos) >= 15
+                && checkState.getLightDampening() >= 15
                 && !checkState.is(Blocks.BEDROCK)) {
                 blockEntity.checkingBeamHeight = checkPos.getY();
                 blockEntity.lastCheckY = maxY;
@@ -79,7 +75,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         if (level.getGameTime() % 80L == 0L) {
             int lastLevels = blockEntity.levels;
             blockEntity.levels = updateBase(level, x, y, z);
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 boolean shouldLit = blockEntity.levels > 0 && !level.hasNeighborSignal(pos);
                 boolean isLit = state.hasProperty(StasisBeaconBlock.LIT) && state.getValue(StasisBeaconBlock.LIT);
                 if (shouldLit && !isLit) {
@@ -95,11 +91,11 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         }
 
         if (blockEntity.lastCheckY >= maxY) {
-            blockEntity.lastCheckY = level.getMinBuildHeight() - 1;
+            blockEntity.lastCheckY = level.getMinY() - 1;
             blockEntity.beamHeight = blockEntity.checkingBeamHeight;
         }
 
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             blockEntity.tickStasis((ServerLevel) level, pos);
         }
     }
@@ -130,7 +126,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         int beaconLevel = 0;
         for (int layer = 1; layer <= MAX_LEVELS; beaconLevel = layer++) {
             int layerY = y - layer;
-            if (layerY < level.getMinBuildHeight()) {
+            if (layerY < level.getMinY()) {
                 break;
             }
 
@@ -188,7 +184,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
                 if (this.frozenAccumulatedDamage != info.damage() || this.frozenAccumulatedSpeed != info.speed()) {
                     this.frozenAccumulatedDamage = info.damage();
                     this.frozenAccumulatedSpeed = info.speed();
-                    this.level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
+                    level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
                     this.syncToClient();
                 }
             }
@@ -247,7 +243,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         this.frozenSince = 0;
         this.frozenAccumulatedDamage = 0;
         this.frozenAccumulatedSpeed = 0;
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             this.level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
         }
         this.syncToClient();
@@ -255,7 +251,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
 
     private void syncToClient() {
         this.setChanged();
-        if (this.level != null && !this.level.isClientSide) {
+        if (this.level != null && !this.level.isClientSide()) {
             BlockState state = this.getBlockState();
             this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
@@ -281,49 +277,58 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         CompoundTag tag = this.saveWithoutMetadata(registries);
         this.writeUpdateTag(tag);
         return tag;
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("FrozenEntityClientId")) {
-            this.frozenEntityClientId = tag.getInt("FrozenEntityClientId");
-        }
-        if (tag.contains("FrozenAccumulatedDamage")) {
-            this.frozenAccumulatedDamage = tag.getFloat("FrozenAccumulatedDamage");
-        }
-        if (tag.contains("FrozenAccumulatedSpeed")) {
-            this.frozenAccumulatedSpeed = tag.getDouble("FrozenAccumulatedSpeed");
-        }
-        this.frozenSince = tag.getLong("FrozenSince");
-        if (tag.contains("HasFrozenEntity") && tag.getBoolean("HasFrozenEntity")) {
-            this.frozenEntityId = tag.getUUID("FrozenEntityId");
-        } else if (tag.contains("HasFrozenEntity")) {
-            this.frozenEntityId = null;
-        }
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.frozenEntityClientId = input.getIntOr("FrozenEntityClientId", -1);
+        this.frozenAccumulatedDamage = input.getFloatOr("FrozenAccumulatedDamage", 0);
+        this.frozenAccumulatedSpeed = input.getDoubleOr("FrozenAccumulatedSpeed", 0);
+        this.frozenSince = input.getLongOr("FrozenSince", 0);
+        this.frozenEntityId = input.read("FrozenEntityId", UUIDUtil.CODEC).orElse(null);
     }
 
     private void writeUpdateTag(CompoundTag tag) {
-        tag.putBoolean("HasFrozenEntity", this.frozenEntityId != null);
         tag.putInt("FrozenEntityClientId", this.frozenEntityClientId);
         tag.putFloat("FrozenAccumulatedDamage", this.frozenAccumulatedDamage);
         tag.putDouble("FrozenAccumulatedSpeed", this.frozenAccumulatedSpeed);
         // 客户端可以从世界时间推算时长，锁定期间无需逐刻发送方块更新。
         tag.putLong("FrozenSince", this.frozenSince);
         if (this.frozenEntityId != null) {
-            tag.putUUID("FrozenEntityId", this.frozenEntityId);
+            tag.store("FrozenEntityId", UUIDUtil.CODEC, this.frozenEntityId);
         }
     }
 
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
-        this.lastCheckY = level.getMinBuildHeight() - 1;
-        this.beamHeight = level.getMaxBuildHeight();
+        this.lastCheckY = level.getMinY() - 1;
+        this.beamHeight = level.getMaxY();
+    }
+
+    public int getLevels() {
+        return this.levels;
+    }
+
+    public int getBeamHeight() {
+        return this.beamHeight;
+    }
+
+    public int getFrozenEntityClientId() {
+        return this.frozenEntityClientId;
+    }
+
+    public float getFrozenAccumulatedDamage() {
+        return this.frozenAccumulatedDamage;
+    }
+
+    public double getFrozenAccumulatedSpeed() {
+        return this.frozenAccumulatedSpeed;
     }
 
     public int getComparatorOutput() {

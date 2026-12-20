@@ -8,16 +8,12 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.anvilcraft.pigeonplus.init.AddonRecipeTypes;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil.JetPropellant;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -28,7 +24,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 public record NozzleJetRecipe(
     Selector fuel, Selector oxidizer, int fuelAmount, int oxidizerAmount, int intervalTicks,
     double momentum, JetPropellant renderType, int priority
-) implements Recipe<NozzleJetRecipe.Input> {
+) implements FluidProcessRecipe<NozzleJetRecipe.Input> {
     private static final Codec<Integer> POSITIVE = Codec.intRange(1, Integer.MAX_VALUE);
     public static final MapCodec<NozzleJetRecipe> CODEC = RecordCodecBuilder.<NozzleJetRecipe>mapCodec(i -> i.group(
         Selector.CODEC.fieldOf("fuel").forGetter(NozzleJetRecipe::fuel),
@@ -48,7 +44,7 @@ public record NozzleJetRecipe(
         ).xmap(Selector::new, Selector::value);
 
         public boolean test(FluidStack stack) {
-            return value.map(stack::is, fluid -> stack.getFluid().isSame(fluid));
+            return value.map(stack::is, stack::is);
         }
     }
 
@@ -61,7 +57,7 @@ public record NozzleJetRecipe(
     public boolean matches(Input input, Level level) {
         boolean hasFuel = false;
         long availableOxidizer = 0;
-        for (int i = 0; i < input.fluids.getTanks(); i++) {
+        for (int i = 0; i < input.fluids.size(); i++) {
             FluidStack stack = input.fluids.getFluidInTank(i);
             if (stack.isEmpty()) {
                 continue;
@@ -85,18 +81,22 @@ public record NozzleJetRecipe(
         @Override public boolean isEmpty() { return fluids.getTotalAmount() == 0; }
     }
 
-    @Override public boolean isSpecial() { return true; }
-    @Override public boolean canCraftInDimensions(int width, int height) { return false; }
-    @Override public ItemStack assemble(Input input, HolderLookup.Provider registries) { return ItemStack.EMPTY; }
-    @Override public ItemStack getResultItem(HolderLookup.Provider registries) { return ItemStack.EMPTY; }
-    @Override public RecipeType<?> getType() { return AddonRecipeTypes.NOZZLE_JET_TYPE.get(); }
-    @Override public RecipeSerializer<?> getSerializer() { return AddonRecipeTypes.NOZZLE_JET_SERIALIZER.get(); }
+    public static final RecipeSerializer<NozzleJetRecipe> SERIALIZER = new RecipeSerializer<>(
+        CODEC, ByteBufCodecs.fromCodecWithRegistries(CODEC.codec())
+    );
 
-    public static class Serializer implements RecipeSerializer<NozzleJetRecipe> {
-        private static final StreamCodec<RegistryFriendlyByteBuf, NozzleJetRecipe> STREAM_CODEC =
-            ByteBufCodecs.fromCodecWithRegistries(CODEC.codec());
+    @Override
+    public String group() {
+        return "nozzle_jet";
+    }
 
-        @Override public MapCodec<NozzleJetRecipe> codec() { return CODEC; }
-        @Override public StreamCodec<RegistryFriendlyByteBuf, NozzleJetRecipe> streamCodec() { return STREAM_CODEC; }
+    @Override
+    public RecipeSerializer<NozzleJetRecipe> getSerializer() {
+        return AddonRecipeTypes.NOZZLE_JET_SERIALIZER.get();
+    }
+
+    @Override
+    public RecipeType<NozzleJetRecipe> getType() {
+        return AddonRecipeTypes.NOZZLE_JET_TYPE.get();
     }
 }

@@ -9,6 +9,7 @@ import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -19,9 +20,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 生物泡在装有药水的鱼缸或大型炼药锅里时，消耗药水获得对应效果。
@@ -35,17 +37,16 @@ public class PotionSoakEffectListener {
 
     @SubscribeEvent
     public static void onFishTankInside(FishTankEvent.EntityInside event) {
-        if (event.getLevel().isClientSide()) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
-        FluidTank tank = event.getTank().getFluidHandler();
-        apply(event.getEntity(), tank, PotionContainerGeometry.fishTankSurfaceY(event.getPos(), tank));
+        var tank = event.getTank().getFluidHandler();
+        apply(level, event.getEntity(), tank, PotionContainerGeometry.fishTankSurfaceY(event.getPos(), tank));
     }
 
     @SubscribeEvent
     public static void onCauldronInside(LargeCauldronEvent.EntityInside event) {
-        Level level = event.getLevel();
-        if (level.isClientSide()) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         LargeCauldronBlockEntity main = mainCauldron(level, event.getPos(), event.getState());
@@ -53,10 +54,10 @@ public class PotionSoakEffectListener {
             return;
         }
         LargeCauldronFluidHandler fluids = main.getFluids();
-        apply(event.getEntity(), fluids, PotionContainerGeometry.cauldronSurfaceY(main.getBlockPos(), fluids));
+        apply(level, event.getEntity(), fluids, PotionContainerGeometry.cauldronSurfaceY(main.getBlockPos(), fluids));
     }
 
-    private static void apply(Entity entity, IFluidHandler fluids, double surfaceY) {
+    private static void apply(ServerLevel level, Entity entity, ResourceHandler<FluidResource> fluids, double surfaceY) {
         if (!(entity instanceof LivingEntity living)) {
             return;
         }
@@ -65,7 +66,7 @@ public class PotionSoakEffectListener {
         if (entity.getY() >= surfaceY) {
             return;
         }
-        if (!claimCheck(living, living.level().getGameTime())) {
+        if (!claimCheck(living, level.getGameTime())) {
             return;
         }
         for (FluidStack potion : PotionFluidUtil.allPotions(fluids)) {
@@ -73,20 +74,20 @@ public class PotionSoakEffectListener {
             if (contents == null || shouldSkip(living, contents)) {
                 continue;
             }
-            FluidStack cost = potion.copyWithAmount(SOAK_COST);
-            // 先模拟再执行，避免药水不足时抽出零头却不给效果。
-            if (fluids.drain(cost, IFluidHandler.FluidAction.SIMULATE).getAmount() < SOAK_COST) {
-                continue;
+            try (Transaction transaction = Transaction.openRoot()) {
+                if (fluids.extract(FluidResource.of(potion), SOAK_COST, transaction) < SOAK_COST) {
+                    continue;
+                }
+                transaction.commit();
             }
-            fluids.drain(cost, IFluidHandler.FluidAction.EXECUTE);
-            applyEffects(living, contents);
+            applyEffects(level, living, contents);
         }
     }
 
     // 已有该效果（且强度不低）就不消耗；没有效果可给的药水（水、粗制）也跳过。
     private static boolean shouldSkip(LivingEntity living, PotionContents contents) {
         for (MobEffectInstance instance : contents.getAllEffects()) {
-            if (instance.getEffect().value().isInstantenous()) {
+            if (instance.getEffect().value().isInstantaneous()) {
                 // 瞬时效果不会留存，无法「已拥有」，所以每次都该结算。
                 return false;
             }
@@ -98,11 +99,11 @@ public class PotionSoakEffectListener {
         return true;
     }
 
-    private static void applyEffects(LivingEntity living, PotionContents contents) {
+    private static void applyEffects(ServerLevel level, LivingEntity living, PotionContents contents) {
         for (MobEffectInstance instance : contents.getAllEffects()) {
             MobEffect effect = instance.getEffect().value();
-            if (effect.isInstantenous()) {
-                effect.applyInstantenousEffect(null, null, living, instance.getAmplifier(), 1.0);
+            if (effect.isInstantaneous()) {
+                effect.applyInstantaneousEffect(level, null, null, living, instance.getAmplifier(), 1);
             } else {
                 // 沿用该药水自身的时长，等价于把这一瓶药水喝下去。
                 living.addEffect(new MobEffectInstance(instance));
@@ -115,7 +116,7 @@ public class PotionSoakEffectListener {
     // getPersistentData 是 Entity 上的方法，所以对任何生物都适用。
     private static boolean claimCheck(LivingEntity living, long tick) {
         CompoundTag data = living.getPersistentData();
-        long last = data.getLong(CHECK_STAMP);
+        long last = data.getLongOr(CHECK_STAMP, 0L);
         if (last != 0L && tick - last < CHECK_INTERVAL_TICKS) {
             return false;
         }

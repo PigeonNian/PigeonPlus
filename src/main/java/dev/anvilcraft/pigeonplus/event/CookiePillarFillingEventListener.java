@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public class CookiePillarFillingEventListener {
@@ -85,7 +86,7 @@ public class CookiePillarFillingEventListener {
         event.setCanceled(true);
     }
 
-    private static Block filledPillarFor(ItemStack held) {
+    private static @Nullable Block filledPillarFor(ItemStack held) {
         if (held.is(AddonItems.LIQUID_CHOCOLATE_BUCKET.get())) {
             return AddonBlocks.CHOCOLATE_COOKIE_PILLAR.get();
         }
@@ -98,7 +99,7 @@ public class CookiePillarFillingEventListener {
         return null;
     }
 
-    private static Item chocolateBucketFor(BlockState state) {
+    private static @Nullable Item chocolateBucketFor(BlockState state) {
         if (state.is(AddonBlocks.CHOCOLATE_COOKIE_PILLAR.get())) {
             return AddonItems.LIQUID_CHOCOLATE_BUCKET.get();
         }

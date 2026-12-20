@@ -56,7 +56,7 @@ public final class StasisTimeFreezeManager {
         FROZEN_ENTITIES.put(entityId, state);
         state.restore(entity);
         entity.setData(ANCHOR, anchor);
-        entity.hurtMarked = true;
+        entity.syncVelocity = true;
         return true;
     }
 
@@ -200,9 +200,9 @@ public final class StasisTimeFreezeManager {
             }
             this.restore(entity);
             if (applyStoredEffects) {
-                this.apply(entity);
+                this.apply(level, entity);
             }
-            entity.hurtMarked = true;
+            entity.syncVelocity = true;
         }
 
         private void accumulateDamage(DamageSource source, float damage) {
@@ -228,15 +228,15 @@ public final class StasisTimeFreezeManager {
         private void restore(Entity entity) {
             this.anchor.hold(entity);
             if (entity instanceof LivingEntity living) {
-                living.invulnerableTime = 0;
+                living.setInvulnerableTime(0);
             }
         }
 
-        private void apply(Entity entity) {
+        private void apply(ServerLevel level, Entity entity) {
             if (entity instanceof LivingEntity living) {
                 for (StoredDamage damage : this.storedDamage) {
-                    living.invulnerableTime = 0;
-                    living.hurt(damage.source(), damage.amount());
+                    living.setInvulnerableTime(0);
+                    living.hurtServer(level, damage.source(), damage.amount());
                 }
             }
             if (this.accumulatedMomentum.lengthSqr() > 1.0E-8) {

@@ -12,33 +12,33 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.fluids.FluidInstance;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import org.joml.Vector3f;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 
 public class GasEscapeUtil {
     private static final int DRAIN_GAS_ESCAPE_INTERVAL_TICKS = 5;
-    private static final int DRAIN_GAS_ESCAPE_AMOUNT = FluidType.BUCKET_VOLUME / 4;
+    private static final int DRAIN_GAS_ESCAPE_AMOUNT = FluidInstance.BUCKET_VOLUME / 4;
 
     private GasEscapeUtil() {
     }
 
-    public static void escapeDrainGas(Level level, BlockPos pos, IFluidHandler handler) {
+    public static void escapeDrainGas(Level level, BlockPos pos, ResourceHandler<FluidResource> handler) {
         if (level.isClientSide()
             || level.getGameTime() % DRAIN_GAS_ESCAPE_INTERVAL_TICKS != 0
             || !isDrainAirExposed(level, pos)) {
             return;
         }
-        for (int tank = 0; tank < handler.getTanks(); tank++) {
-            FluidStack stack = handler.getFluidInTank(tank);
+        for (int tank = 0; tank < handler.size(); tank++) {
+            FluidResource stack = handler.getResource(tank);
             if (!(stack.getFluid() instanceof GasFluid)) {
                 continue;
             }
-            int amount = Math.min(DRAIN_GAS_ESCAPE_AMOUNT, stack.getAmount());
-            FluidStack drained = handler.drain(stack.copyWithAmount(amount), IFluidHandler.FluidAction.EXECUTE);
-            if (!drained.isEmpty()) {
-                spawnDrainGasParticles((ServerLevel) level, pos, drained);
+            int amount = Math.min(DRAIN_GAS_ESCAPE_AMOUNT, handler.getAmountAsInt(tank));
+            int drained = FluidTransactions.extract(handler, tank, stack, amount);
+            if (drained > 0) {
+                spawnDrainGasParticles((ServerLevel) level, pos, stack.toStack(drained));
             }
         }
     }
@@ -58,10 +58,10 @@ public class GasEscapeUtil {
         return false;
     }
 
-    public static boolean hasStoredBiogas(IFluidHandler handler) {
-        for (int tank = 0; tank < handler.getTanks(); tank++) {
-            FluidStack stack = handler.getFluidInTank(tank);
-            if (!stack.isEmpty() && stack.getFluid().isSame(AddonFluids.GASEOUS_BIOGAS.get())) {
+    public static boolean hasStoredBiogas(ResourceHandler<FluidResource> handler) {
+        for (int tank = 0; tank < handler.size(); tank++) {
+            FluidResource stack = handler.getResource(tank);
+            if (!stack.isEmpty() && stack.getFluid() == AddonFluids.GASEOUS_BIOGAS.get()) {
                 return true;
             }
         }
@@ -75,7 +75,7 @@ public class GasEscapeUtil {
         int count = Math.clamp(gas.getAmount() / 40, 6, 18);
         for (int i = 0; i < count; i++) {
             Direction direction = Direction.getRandom(random);
-            Vec3 normal = Vec3.atLowerCornerOf(direction.getNormal());
+            Vec3 normal = direction.getUnitVec3();
             Vec3 particlePos = center.add(normal.scale(0.48)).add(
                 (random.nextDouble() - 0.5) * 0.35,
                 (random.nextDouble() - 0.5) * 0.35,
@@ -100,13 +100,13 @@ public class GasEscapeUtil {
         }
     }
 
-    private static Vector3f gasParticleColor(Fluid fluid) {
-        if (fluid.isSame(AddonFluids.GASEOUS_BIOGAS.get())) {
-            return new Vector3f(0.42f, 0.56f, 0.24f);
+    private static int gasParticleColor(Fluid fluid) {
+        if (fluid == AddonFluids.GASEOUS_BIOGAS.get()) {
+            return 0x6B8F3D;
         }
-        if (fluid.isSame(AddonFluids.COMPRESSED_AIR.get())) {
-            return new Vector3f(0.85f, 0.95f, 1.0f);
+        if (fluid == AddonFluids.COMPRESSED_AIR.get()) {
+            return 0xD9F2FF;
         }
-        return new Vector3f(0.8f, 0.85f, 0.9f);
+        return 0xCCD9E6;
     }
 }

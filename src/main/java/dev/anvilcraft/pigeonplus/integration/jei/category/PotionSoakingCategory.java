@@ -19,13 +19,12 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -68,7 +67,7 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
     }
 
     @Override
-    public RecipeType<PotionSoakingJeiRecipe> getRecipeType() {
+    public IRecipeType<PotionSoakingJeiRecipe> getRecipeType() {
         return AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING;
     }
 
@@ -100,7 +99,7 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
     ) {
         // 物品在上、药水在下，与本体「有物品输入时物品上移、流体下移」的排法一致。
         builder.addSlot(RecipeIngredientRole.INPUT, JeiSlotUtil.INPUT_X, JeiSlotUtil.ITEM_Y)
-            .addItemStack(recipe.input());
+            .add(recipe.input());
         IRecipeSlotBuilder potionSlot = JeiFluidUtil.addFluidSlot(
             builder,
             RecipeIngredientRole.INPUT,
@@ -136,16 +135,13 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
     public void draw(
         PotionSoakingJeiRecipe recipe,
         IRecipeSlotsView recipeSlotsView,
-        GuiGraphics guiGraphics,
+        GuiGraphicsExtractor guiGraphics,
         double mouseX,
         double mouseY
     ) {
         float anvilYOffset = JeiRenderHelper.getAnvilAnimationOffset(this.timer);
-        RenderSupport.renderBlock(
-            guiGraphics, Blocks.ANVIL.defaultBlockState(), 81, ANVIL_Y + anvilYOffset, 20,
-            MODEL_SCALE, RenderSupport.SINGLE_BLOCK);
-        RenderSupport.renderBlock(
-            guiGraphics, this.tank, 81, TANK_Y, 10, MODEL_SCALE, RenderSupport.SINGLE_BLOCK);
+        RenderSupport.renderBlockAt(guiGraphics, this.tank, 81, TANK_Y, MODEL_SCALE);
+        RenderSupport.renderBlockAt(guiGraphics, Blocks.ANVIL.defaultBlockState(), 81, ANVIL_Y + anvilYOffset, MODEL_SCALE);
         this.arrowIn.draw(guiGraphics, ARROW_IN_X, ARROW_Y);
         this.arrowOut.draw(guiGraphics, ARROW_OUT_X, ARROW_Y);
 
@@ -164,9 +160,9 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         AnvilCraftJeiPlugin.addAnvilProcessingCatalysts(
             registration, AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING);
-        registration.addRecipeCatalyst(
-            new ItemStack(Items.CAULDRON), AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING);
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.FISH_TANK), AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING);
+        registration.addCraftingStation(
+            AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING,
+            Items.CAULDRON, ModBlocks.FISH_TANK
+        );
     }
 }

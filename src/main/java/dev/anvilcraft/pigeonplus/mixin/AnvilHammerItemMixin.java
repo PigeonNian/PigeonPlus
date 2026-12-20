@@ -9,18 +9,18 @@ import dev.anvilcraft.pigeonplus.util.UppercutManager;
 import dev.dubhe.anvilcraft.api.hammer.HammerManager;
 import dev.dubhe.anvilcraft.api.hammer.HammerRotateBehavior;
 import dev.dubhe.anvilcraft.api.hammer.IHammerChangeable;
-import dev.dubhe.anvilcraft.item.AnvilHammerItem;
+import dev.dubhe.anvilcraft.item.tool.AnvilHammerItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.phys.BlockHitResult;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -48,7 +48,7 @@ public class AnvilHammerItemMixin {
      */
     @Inject(method = "dropAnvil", at = @At("HEAD"), cancellable = true)
     private static void pigeonplus$stripDropAnvil(
-        Player player, Level level, BlockPos blockPos, CallbackInfoReturnable<Boolean> cir
+        @Nullable Player player, Level level, BlockPos blockPos, CallbackInfoReturnable<Boolean> cir
     ) {
         if (player != null && DoomfistEnchantmentUtil.hasDoomfist(player.getMainHandItem())) {
             cir.setReturnValue(false);
@@ -95,7 +95,7 @@ public class AnvilHammerItemMixin {
      */
     @Inject(method = "use", at = @At("HEAD"), cancellable = true)
     private void pigeonplus$blockChargeWhileDashing(
-        Level level, Player player, InteractionHand usedHand, CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir
+        Level level, Player player, InteractionHand usedHand, CallbackInfoReturnable<InteractionResult> cir
     ) {
         ItemStack stack = player.getItemInHand(usedHand);
         if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) {
@@ -105,14 +105,14 @@ public class AnvilHammerItemMixin {
         // 用 SkillCooldowns 的按侧查询：服务端读权威截止时刻，客户端读本地镜像。
         if (RocketPunchManager.isDashing(player)
             || SkillCooldowns.isOnCooldown(player, SkillCooldowns.Skill.ROCKET_PUNCH)) {
-            cir.setReturnValue(InteractionResultHolder.fail(stack));
+            cir.setReturnValue(InteractionResult.FAIL);
             return;
         }
         // 其他技能进行中（上勾拳上升 / 裂地位移）也不得起手蓄力。
         // 不用 SkillGate.isBusy：它包含 isCharging，而蓄力起点上 isUsingItem 尚为 false；
         // 直接查另外两个技能更直白，也不会自我死锁。
         if (UppercutManager.isAscending(player) || SlamManager.isSlamming(player)) {
-            cir.setReturnValue(InteractionResultHolder.fail(stack));
+            cir.setReturnValue(InteractionResult.FAIL);
         }
     }
 
@@ -152,7 +152,7 @@ public class AnvilHammerItemMixin {
      * 火箭跳：不再生效。
      */
     @Inject(method = "canRocketJump", at = @At("HEAD"), cancellable = true)
-    private static void pigeonplus$stripRocketJump(Player player, CallbackInfoReturnable<Boolean> cir) {
+    private static void pigeonplus$stripRocketJump(@Nullable Player player, CallbackInfoReturnable<Boolean> cir) {
         if (DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
             cir.setReturnValue(false);
         }

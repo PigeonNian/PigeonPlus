@@ -23,7 +23,7 @@ public class MultiBlockConversionCategoryMixin {
         int original,
         @Local(argsOnly = true) RecipeHolder<MultiblockConversionRecipe> recipe
     ) {
-        if (recipe.id().getPath().endsWith(FIREWORKS_RECIPE_PATH)) {
+        if (recipe.id().identifier().getPath().endsWith(FIREWORKS_RECIPE_PATH)) {
             return 3;
         }
         return original;

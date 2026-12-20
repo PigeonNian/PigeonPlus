@@ -1,6 +1,7 @@
 package dev.anvilcraft.pigeonplus.util;
 
 import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
+import dev.dubhe.anvilcraft.api.fluid.FluidStackResourceHandler;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -10,7 +11,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 import java.util.List;
 
@@ -42,7 +42,7 @@ public final class PotionParticleUtil {
         );
     }
 
-    public static void emitFishTankParticles(Level level, BlockPos pos, FluidTank tank) {
+    public static void emitFishTankParticles(Level level, BlockPos pos, FluidStackResourceHandler tank) {
         if (!(level instanceof ServerLevel serverLevel) || !shouldEmitThisTick(serverLevel)) {
             return;
         }

@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:blending/liquid_chocolate_dark"
+        "recipes": "anvilcraft_pigeon_plus:blending/liquid_chocolate_dark"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

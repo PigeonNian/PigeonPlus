@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:multiblock_conversion/large_creamy_bread_roll"
+        "recipes": "anvilcraft_pigeon_plus:multiblock_conversion/large_creamy_bread_roll"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

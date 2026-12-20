@@ -1,11 +1,11 @@
 package dev.anvilcraft.pigeonplus.data.recipe;
 
-import dev.anvilcraft.lib.v2.registrum.providers.RegistrumRecipeProvider;
+import dev.anvilcraft.lib.v2.registrum.providers.generators.RegistrumRecipeProvider;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.anvilcraft.pigeonplus.recipe.anvil.wrap.BlendingRecipe;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
-import dev.dubhe.anvilcraft.init.item.ModFoodItems;
+import dev.dubhe.anvilcraft.init.item.ModItems;
 import dev.dubhe.anvilcraft.recipe.anvil.wrap.SolidLiquidRecipe;
 import dev.dubhe.anvilcraft.recipe.anvil.wrap.SuperHeatingRecipe;
 import net.minecraft.world.item.Items;
@@ -31,23 +31,23 @@ public class AddonLiquidChocolateRecipeLoader {
         );
 
         BlendingRecipe.builder()
-            .requires(ModFoodItems.COCOA_LIQUOR, 8)
-            .requires(ModFoodItems.COCOA_BUTTER, 4)
-            .requires(ModFoodItems.CREAM,4)
+            .requires(ModItems.COCOA_LIQUOR, 8)
+            .requires(ModItems.COCOA_BUTTER, 4)
+            .requires(ModItems.CREAM, 4)
             .requires(Items.SUGAR, 2)
             .transform(AnvilCraftPigeonPlus.of("liquid_chocolate"), PRODUCE)
             .requiresHeat()
             .save(provider, AnvilCraftPigeonPlus.of("blending/liquid_chocolate"));
         BlendingRecipe.builder()
-            .requires(ModFoodItems.COCOA_LIQUOR, 12)
-            .requires(ModFoodItems.COCOA_BUTTER, 4)
-            .requires(Items.SUGAR ,2)
+            .requires(ModItems.COCOA_LIQUOR, 12)
+            .requires(ModItems.COCOA_BUTTER, 4)
+            .requires(Items.SUGAR, 2)
             .transform(AnvilCraftPigeonPlus.of("liquid_chocolate_dark"), PRODUCE)
             .requiresHeat()
             .save(provider, AnvilCraftPigeonPlus.of("blending/liquid_chocolate_dark"));
         BlendingRecipe.builder()
-            .requires(ModFoodItems.COCOA_BUTTER, 12)
-            .requires(ModFoodItems.CREAM, 4)
+            .requires(ModItems.COCOA_BUTTER, 12)
+            .requires(ModItems.CREAM, 4)
             .requires(Items.SUGAR, 2)
             .transform(AnvilCraftPigeonPlus.of("liquid_chocolate_white"), PRODUCE)
             .requiresHeat()

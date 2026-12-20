@@ -12,11 +12,11 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeHolderType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -39,7 +39,7 @@ public class FermentationCategory extends LargeCauldronCategory<RecipeHolder<Fer
     }
 
     @Override
-    public RecipeType<RecipeHolder<FermentationRecipe>> getRecipeType() {
+    public IRecipeHolderType<FermentationRecipe> getRecipeType() {
         return AnvilCraftPigeonPlusJeiPlugin.FERMENTATION;
     }
 
@@ -62,7 +62,7 @@ public class FermentationCategory extends LargeCauldronCategory<RecipeHolder<Fer
             INPUT_Y + 1,
             16,
             16,
-            recipe.input().getAmount(),
+            recipe.inputTemplate().amount(),
             false,
             List.of(recipe.input())
         );
@@ -73,18 +73,18 @@ public class FermentationCategory extends LargeCauldronCategory<RecipeHolder<Fer
             OUTPUT_Y + 1,
             16,
             16,
-            recipe.output().getAmount(),
+            recipe.outputTemplate().amount(),
             true,
             List.of(recipe.output())
         );
-        builder.addSlot(RecipeIngredientRole.CATALYST, CATALYST_X + 1, BLENDER_Y + 1)
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, CATALYST_X + 1, BLENDER_Y + 1)
             .addItemStacks(List.of(
                 new ItemStack(AddonBlocks.BLENDER),
                 new ItemStack(AddonBlocks.ELECTRIC_BLENDER)
             ))
             .addRichTooltipCallback((slotView, tooltip) -> tooltip.add(BLENDER_REQUIREMENT));
         // 热源单独一格：和搅拌机缺一不可，混在一格里轮播会看成二选一。
-        builder.addSlot(RecipeIngredientRole.CATALYST, CATALYST_X + 1, REQUIREMENT_Y + 1)
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, CATALYST_X + 1, REQUIREMENT_Y + 1)
             .addItemStacks(List.of(
                 new ItemStack(ModBlocks.HEATER),
                 new ItemStack(ModBlocks.BURNING_HEATER)
@@ -96,7 +96,7 @@ public class FermentationCategory extends LargeCauldronCategory<RecipeHolder<Fer
     public void draw(
         RecipeHolder<FermentationRecipe> recipeHolder,
         IRecipeSlotsView recipeSlotsView,
-        GuiGraphics guiGraphics,
+        GuiGraphicsExtractor guiGraphics,
         double mouseX,
         double mouseY
     ) {
@@ -111,17 +111,10 @@ public class FermentationCategory extends LargeCauldronCategory<RecipeHolder<Fer
     }
 
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(
-            ModBlocks.LARGE_CAULDRON.asStack(), AnvilCraftPigeonPlusJeiPlugin.FERMENTATION);
-        registration.addRecipeCatalyst(
-            ModBlocks.GIANT_ANVIL.asStack(), AnvilCraftPigeonPlusJeiPlugin.FERMENTATION);
-        registration.addRecipeCatalyst(
-            new ItemStack(AddonBlocks.BLENDER), AnvilCraftPigeonPlusJeiPlugin.FERMENTATION);
-        registration.addRecipeCatalyst(
-            new ItemStack(AddonBlocks.ELECTRIC_BLENDER), AnvilCraftPigeonPlusJeiPlugin.FERMENTATION);
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.HEATER), AnvilCraftPigeonPlusJeiPlugin.FERMENTATION);
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.BURNING_HEATER), AnvilCraftPigeonPlusJeiPlugin.FERMENTATION);
+        registration.addCraftingStation(
+            AnvilCraftPigeonPlusJeiPlugin.FERMENTATION,
+            ModBlocks.LARGE_CAULDRON, ModBlocks.GIANT_ANVIL, AddonBlocks.BLENDER,
+            AddonBlocks.ELECTRIC_BLENDER, ModBlocks.HEATER, ModBlocks.BURNING_HEATER
+        );
     }
 }

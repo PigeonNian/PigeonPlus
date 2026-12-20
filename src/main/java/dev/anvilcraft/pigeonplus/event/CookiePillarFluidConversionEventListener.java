@@ -5,6 +5,7 @@ import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
@@ -13,12 +14,12 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RotatedPillarBlock;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public class CookiePillarFluidConversionEventListener {
@@ -43,14 +44,8 @@ public class CookiePillarFluidConversionEventListener {
             BlockState placed = replacement.defaultBlockState()
                 .setValue(RotatedPillarBlock.AXIS, context.getClickedFace().getAxis());
             level.setBlockAndUpdate(target, placed);
-            level.playSound(
-                null,
-                target,
-                SoundType.NETHERRACK.getPlaceSound(),
-                SoundSource.BLOCKS,
-                1.0F,
-                1.0F
-            );
+            SoundEvents.NETHERRACK.placeSound().ifPresent(sound ->
+                level.playSound(null, target, sound.value(), SoundSource.BLOCKS, 1, 1));
             if (!event.getEntity().getAbilities().instabuild) {
                 held.shrink(1);
             }
@@ -59,18 +54,18 @@ public class CookiePillarFluidConversionEventListener {
         event.setCanceled(true);
     }
 
-    private static Block filledFor(BlockState state) {
+    private static @Nullable Block filledFor(BlockState state) {
         if (!state.getFluidState().isSource()) {
             return null;
         }
         Fluid fluid = state.getFluidState().getType();
-        if (fluid.isSame(AddonFluids.LIQUID_CHOCOLATE.get())) {
+        if (fluid == AddonFluids.LIQUID_CHOCOLATE.get()) {
             return AddonBlocks.CHOCOLATE_COOKIE_PILLAR.get();
         }
-        if (fluid.isSame(AddonFluids.LIQUID_CHOCOLATE_DARK.get())) {
+        if (fluid == AddonFluids.LIQUID_CHOCOLATE_DARK.get()) {
             return AddonBlocks.DARK_CHOCOLATE_COOKIE_PILLAR.get();
         }
-        if (fluid.isSame(AddonFluids.LIQUID_CHOCOLATE_WHITE.get())) {
+        if (fluid == AddonFluids.LIQUID_CHOCOLATE_WHITE.get()) {
             return AddonBlocks.WHITE_CHOCOLATE_COOKIE_PILLAR.get();
         }
         return null;

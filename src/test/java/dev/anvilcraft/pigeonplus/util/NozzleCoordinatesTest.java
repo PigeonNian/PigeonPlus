@@ -22,7 +22,7 @@ final class NozzleCoordinatesTest {
             assert contact.equals(center.relative(facing.getOpposite(), 0.5)) : facing;
             Vec3 behind = NozzleCoordinates.point(outlet, facing, 0.25, -0.75, 0.875);
             Vec3 ahead = NozzleCoordinates.point(outlet, facing, 0.25, 1.25, 0.875);
-            Vec3 axial = Vec3.atLowerCornerOf(facing.getNormal()).scale(2);
+            Vec3 axial = Vec3.ZERO.relative(facing, 2);
             assert ahead.subtract(behind).equals(axial) : facing;
             assert NozzleCoordinates.vector(facing, 0, 2, 0).equals(axial) : facing;
             Vec3 offset = NozzleCoordinates.vector(facing, 0.25, 0.75, 0.875);

@@ -14,7 +14,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -73,7 +73,7 @@ public class LivingEntityTravelMixin {
             SlamLeapRegistry.tick(player.getUUID());
             if (!SlamLeapRegistry.isLeaping(player.getUUID())) {
                 player.setDeltaMovement(velocity);
-                player.hurtMarked = true;
+                player.syncVelocity = true;
             }
             ci.cancel();
             return;
@@ -129,7 +129,7 @@ public class LivingEntityTravelMixin {
         // 翻越期间允许贴墙上升，普通撞墙才通知服务端提前结束冲刺。
         if (!dash.climbing() && player.horizontalCollision) {
             pigeonplus$stopOnHit(player);
-            PacketDistributor.sendToServer(new RocketPunchCancelPacket());
+            ClientPacketDistributor.sendToServer(new RocketPunchCancelPacket());
         }
 
         ci.cancel();

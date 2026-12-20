@@ -26,13 +26,12 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeHolderType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Blocks;
@@ -60,7 +59,7 @@ public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
     }
 
     @Override
-    public RecipeType<RecipeHolder<BlendingRecipe>> getRecipeType() {
+    public IRecipeHolderType<BlendingRecipe> getRecipeType() {
         return AnvilCraftPigeonPlusJeiPlugin.BLENDING;
     }
 
@@ -118,39 +117,15 @@ public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
     public void draw(
         RecipeHolder<BlendingRecipe> recipeHolder,
         IRecipeSlotsView recipeSlotsView,
-        GuiGraphics guiGraphics,
+        GuiGraphicsExtractor guiGraphics,
         double mouseX,
         double mouseY
     ) {
         BlendingRecipe recipe = recipeHolder.value();
         float anvilYOffset = JeiRenderHelper.getAnvilAnimationOffset(timer);
-        RenderSupport.renderBlock(
-            guiGraphics,
-            Blocks.ANVIL.defaultBlockState(),
-            81,
-            12 + anvilYOffset,
-            20,
-            12,
-            RenderSupport.SINGLE_BLOCK
-        );
-        RenderSupport.renderBlock(
-            guiGraphics,
-            getDisplayedInputCauldron(recipe),
-            81,
-            30,
-            10,
-            12,
-            RenderSupport.SINGLE_BLOCK
-        );
-        RenderSupport.renderBlock(
-            guiGraphics,
-            getDisplayedBlender(recipe),
-            81,
-            40,
-            0,
-            12,
-            RenderSupport.SINGLE_BLOCK
-        );
+        RenderSupport.renderBlockAt(guiGraphics, getDisplayedBlender(recipe), 81, 40, 12);
+        RenderSupport.renderBlockAt(guiGraphics, getDisplayedInputCauldron(recipe), 81, 30, 12);
+        RenderSupport.renderBlockAt(guiGraphics, Blocks.ANVIL.defaultBlockState(), 81, 12 + anvilYOffset, 12);
 
         arrowIn.draw(guiGraphics, 54, 20);
         arrowOut.draw(guiGraphics, 92, 19);
@@ -255,9 +230,10 @@ public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
 
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         AnvilCraftJeiPlugin.addAnvilProcessingCatalysts(registration, AnvilCraftPigeonPlusJeiPlugin.BLENDING);
-        registration.addRecipeCatalyst(new ItemStack(Items.CAULDRON), AnvilCraftPigeonPlusJeiPlugin.BLENDING);
-        registration.addRecipeCatalyst(new ItemStack(ModBlocks.FISH_TANK), AnvilCraftPigeonPlusJeiPlugin.BLENDING);
-        registration.addRecipeCatalyst(new ItemStack(AddonBlocks.BLENDER), AnvilCraftPigeonPlusJeiPlugin.BLENDING);
-        registration.addRecipeCatalyst(new ItemStack(AddonBlocks.ELECTRIC_BLENDER), AnvilCraftPigeonPlusJeiPlugin.BLENDING);
+        registration.addCraftingStation(
+            AnvilCraftPigeonPlusJeiPlugin.BLENDING,
+            Items.CAULDRON, ModBlocks.FISH_TANK, AddonBlocks.BLENDER,
+            AddonBlocks.ELECTRIC_BLENDER
+        );
     }
 }

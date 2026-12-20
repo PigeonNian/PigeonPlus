@@ -1,9 +1,8 @@
 package dev.anvilcraft.pigeonplus.util;
 
+import dev.dubhe.anvilcraft.api.fluid.FluidStackResourceHandler;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 /**
  * 药水容器的液面几何。
@@ -30,14 +29,14 @@ public final class PotionContainerGeometry {
             + (CAULDRON_MAX_Y - CAULDRON_MIN_Y) * fill(fluids.getTotalAmount(), capacity);
     }
 
-    public static double fishTankSurfaceY(BlockPos pos, FluidTank tank) {
-        return pos.getY() + TANK_WALL + TANK_WIDTH * fill(tank.getFluidAmount(), tank.getCapacity());
+    public static double fishTankSurfaceY(BlockPos pos, FluidStackResourceHandler tank) {
+        return pos.getY() + TANK_WALL + TANK_WIDTH * tank.getFill();
     }
 
     private static float fill(int amount, int capacity) {
         if (capacity <= 0) {
             return 0.0F;
         }
-        return Mth.clamp((float) amount / capacity, 0.0F, 1.0F);
+        return Math.clamp((float) amount / capacity, 0f, 1f);
     }
 }

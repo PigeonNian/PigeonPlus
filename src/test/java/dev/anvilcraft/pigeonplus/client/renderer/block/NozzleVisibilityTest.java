@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.client.renderer.block;
 
-import com.mojang.blaze3d.shaders.FogShape;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,17 +20,15 @@ final class NozzleVisibilityTest {
         for (Direction facing : Direction.values()) {
             AABB jet = bounds(pos, facing, 18, 1);
             Vec3 camera = Vec3.atCenterOf(pos).relative(facing, 24);
-            for (FogShape shape : FogShape.values()) {
-                assert withinFogRange(jet, camera, 10, shape) : facing;
-                assert !withinFogRange(bounds(pos, facing, 4, 1), camera, 10, shape) : facing;
-                assert withinFogRange(jet, jet.getCenter(), 1, shape) : facing;
-                assert !withinFogRange(jet, camera.relative(facing, 10), 10, shape) : facing;
-            }
+            assert withinFogRange(jet, camera, 10, 10) : facing;
+            assert !withinFogRange(bounds(pos, facing, 4, 1), camera, 10, 10) : facing;
+            assert withinFogRange(jet, jet.getCenter(), 1, 1) : facing;
+            assert !withinFogRange(jet, camera.relative(facing, 10), 10, 10) : facing;
         }
         AABB box = new AABB(8, 8, -1, 12, 12, 1);
-        assert withinFogRange(box, Vec3.ZERO, 10, FogShape.CYLINDER);
-        assert !withinFogRange(box, Vec3.ZERO, 10, FogShape.SPHERE);
-        assert !withinFogRange(box, Vec3.ZERO, 8, FogShape.CYLINDER);
+        assert withinFogRange(box, Vec3.ZERO, 10, Double.POSITIVE_INFINITY);
+        assert !withinFogRange(box, Vec3.ZERO, Double.POSITIVE_INFINITY, 10);
+        assert !withinFogRange(box, Vec3.ZERO, 8, Double.POSITIVE_INFINITY);
 
         Frustum frustum = new Frustum(new Matrix4f(), new Matrix4f().perspective((float) Math.PI / 2, 1, 0.05F, 128));
         frustum.prepare(0, 0, 0);

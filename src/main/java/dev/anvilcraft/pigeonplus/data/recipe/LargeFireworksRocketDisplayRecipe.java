@@ -43,7 +43,7 @@ final class LargeFireworksRocketDisplayRecipe {
             .of(Blocks.STRIPPED_OAK_LOG)
             .with(BlockStateProperties.AXIS, Direction.Axis.Y));
         INPUT_MAPPING.put('B', BlockStatePredicate.builder().of(AddonBlocks.PAPER_BLOCK.get()));
-        INPUT_MAPPING.put('C', BlockStatePredicate.builder().of(ModBlocks.GUNPOWDER_BLOCK.get()));
+        INPUT_MAPPING.put('C', BlockStatePredicate.builder().of(ModBlocks.GUNPOWER_BLOCK.get()));
 
         List<StairVariant> variants = new ArrayList<>();
         for (int y = 0; y < LargeFireworksRocketStructure.HEIGHT; y++) {

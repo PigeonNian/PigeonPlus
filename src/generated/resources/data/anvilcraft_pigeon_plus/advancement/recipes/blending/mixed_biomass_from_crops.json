@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:blending/mixed_biomass_from_crops"
+        "recipes": "anvilcraft_pigeon_plus:blending/mixed_biomass_from_crops"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

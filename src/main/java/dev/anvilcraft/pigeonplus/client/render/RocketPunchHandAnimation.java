@@ -9,7 +9,6 @@ import dev.anvilcraft.pigeonplus.util.RocketPunchDashRegistry;
 import dev.anvilcraft.pigeonplus.util.RocketPunchManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 
 /**
@@ -132,7 +131,7 @@ public final class RocketPunchHandAnimation {
         } else if (player.isUsingItem() && DoomfistEnchantmentUtil.isDoomfistHammer(player.getUseItem())) {
             // 蓄力进度：与 RocketPunchChargeHud 用同一套算法，保证手部动作与进度条同步
             float elapsed = RocketPunchManager.TOTAL_CHARGE_TICKS - player.getUseItemRemainingTicks() + partialTick;
-            float progress = Mth.clamp(elapsed / RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, 1.0f);
+            float progress = Math.clamp(elapsed / RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, 1.0f);
             if (progress > 0.0f) {
                 active = true;
                 // 缓出：起手快、接近满时变慢，最后一段「稳稳压住」
@@ -159,9 +158,9 @@ public final class RocketPunchHandAnimation {
         // 先绕 Y 再绕 X：先把手横向甩开、再抬起，符合「抡起来蓄力」的直觉。
         // 顺序反过来的话，Y 轴旋转会把已经抬起的锤子再横向推一下，看着别扭。
         if (rotationY != 0.0f) {
-            poseStack.mulPose(Axis.YP.rotationDegrees(rotationY));
+            poseStack.rotate(Axis.YP.rotationDegrees(rotationY));
         }
-        poseStack.mulPose(Axis.XP.rotationDegrees(rotationX));
+        poseStack.rotate(Axis.XP.rotationDegrees(rotationX));
     }
 
     /**
@@ -171,7 +170,7 @@ public final class RocketPunchHandAnimation {
      * 缓出则像有惯性——甩出去时快，稳住时慢。
      */
     private static float easeOut(float t) {
-        float inv = 1.0f - Mth.clamp(t, 0.0f, 1.0f);
+        float inv = 1.0f - Math.clamp(t, 0.0f, 1.0f);
         return 1.0f - inv * inv;
     }
 }

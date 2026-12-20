@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:item_inject/nozzle"
+        "recipes": "anvilcraft_pigeon_plus:item_inject/nozzle"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

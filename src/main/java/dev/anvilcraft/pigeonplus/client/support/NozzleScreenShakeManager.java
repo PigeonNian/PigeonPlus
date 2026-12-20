@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public final class NozzleScreenShakeManager {
     private static final NozzleScreenShakeManager INSTANCE = new NozzleScreenShakeManager();
@@ -46,7 +47,7 @@ public final class NozzleScreenShakeManager {
         if (distance > radius) {
             return;
         }
-        float falloff = Mth.clamp((float) (1.0D - distance / radius), 0.0F, 1.0F);
+        float falloff = Math.clamp((float) (1.0D - distance / radius), 0.0F, 1.0F);
         if (falloff <= 0.01F) {
             return;
         }
@@ -70,7 +71,7 @@ public final class NozzleScreenShakeManager {
         if (distance > radius) {
             return;
         }
-        float falloff = Mth.clamp((float) (1.0D - distance / radius), 0.0F, 1.0F);
+        float falloff = Math.clamp((float) (1.0D - distance / radius), 0.0F, 1.0F);
         if (falloff <= 0.01F) {
             return;
         }
@@ -86,7 +87,7 @@ public final class NozzleScreenShakeManager {
         return this.isStartupActive(now) || this.isContinuousActive(now);
     }
 
-    public float[] computeAngleOffsets() {
+    public float @Nullable [] computeAngleOffsets() {
         long now = System.nanoTime();
         if (!this.isStartupActive(now) && !this.isContinuousActive(now)) {
             return null;
@@ -107,12 +108,12 @@ public final class NozzleScreenShakeManager {
         return new float[] {yaw, pitch, roll};
     }
 
-    private float[] computeStartupOffsets(long now) {
+    private float @Nullable [] computeStartupOffsets(long now) {
         if (!this.isStartupActive(now)) {
             return null;
         }
         float progress = (now - this.startupStartNanos) / (float) STARTUP_DURATION_NANOS;
-        float falloff = (1.0F - Mth.clamp(progress, 0.0F, 1.0F));
+        float falloff = (1.0F - Math.clamp(progress, 0.0F, 1.0F));
         falloff = falloff * falloff * this.startupIntensity;
         if (falloff <= 0.01F) {
             return null;
@@ -129,7 +130,7 @@ public final class NozzleScreenShakeManager {
         return new float[] {yaw, pitch, roll};
     }
 
-    private float[] computeContinuousOffsets(long now) {
+    private float @Nullable [] computeContinuousOffsets(long now) {
         if (!this.isContinuousActive(now)) {
             return null;
         }
@@ -155,7 +156,7 @@ public final class NozzleScreenShakeManager {
             return 1.0F;
         }
         float release = (sinceLastSustain - CONTINUOUS_HOLD_NANOS) / (float) CONTINUOUS_RELEASE_NANOS;
-        return 1.0F - Mth.clamp(release, 0.0F, 1.0F);
+        return 1.0F - Math.clamp(release, 0.0F, 1.0F);
     }
 
     private float amplitudeScale() {

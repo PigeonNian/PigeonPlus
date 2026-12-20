@@ -1,20 +1,26 @@
-#version 150
-uniform vec3 TerrainFog;
-in vec3 cameraRelative;
-in vec3 localPos;
-flat in vec3 eye;
-flat in vec2 jet;
-flat in float progress;
-flat in float shutdown;
-flat in float bound;
-flat in int fuel;
-flat in ivec2 jetMask;
-flat in ivec2 maskSpan;
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+layout(std140) uniform NozzleFrame {
+    mat4 ViewProjection;
+    vec4 TerrainFog;
+    vec2 DepthToW;
+};
+
+layout(location = 0) in vec3 cameraRelative;
+layout(location = 1) in vec3 localPos;
+layout(location = 2) flat in vec3 eye;
+layout(location = 3) flat in vec2 jet;
+layout(location = 4) flat in float progress;
+layout(location = 5) flat in float shutdown;
+layout(location = 6) flat in float bound;
+layout(location = 7) flat in int fuel;
+layout(location = 8) flat in ivec2 jetMask;
+layout(location = 9) flat in ivec2 maskSpan;
 uniform sampler2D JetDepth;
 uniform sampler2D SceneDepth;
 uniform sampler2D SceneColor;
-uniform vec2 DepthToW;
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const int KEROSENE = 1;
 const int HYDROGEN = 2;
@@ -205,15 +211,17 @@ void main() {
     float start = max(0.0, max(lo.x, max(lo.y, lo.z)));
     // 同一条射线上的雾距离与局部步长成正比，圆柱雾的高度轴始终取世界 Y 轴。
     float rayLength = length(localPos - eye);
-    float fogDistance = TerrainFog.z == 0 ? length(cameraRelative) : max(length(cameraRelative.xz), abs(cameraRelative.y));
-    vec2 fogRange = TerrainFog.xy * (rayLength / fogDistance);
+    float cylindrical = max(length(cameraRelative.xz), abs(cameraRelative.y));
+    vec2 terrain = TerrainFog.xy * (rayLength / max(cylindrical, 0.00001));
+    vec2 environment = TerrainFog.zw * (rayLength / max(length(cameraRelative), 0.00001));
+    vec2 fogRange = min(terrain, environment);
     float end = min(fogRange.y, min(hi.x, min(hi.y, hi.z)));
     // 代理盒的背面可能在墙后，按场景深度截断体积采样。
     float depth = texelFetch(SceneDepth, ivec2(gl_FragCoord.xy), 0).r;
     float rayScale = gl_FragCoord.w * rayLength;
     vec3 glow = vec3(0.0);
-    if (depth < 1.0) {
-        float sceneW = DepthToW.x / (depth * 2.0 - 1.0 + DepthToW.y);
+    if (depth > 0.0) {
+        float sceneW = 1.0 / (depth * DepthToW.x + DepthToW.y);
         float distanceToScene = sceneW * rayScale;
         end = min(end, distanceToScene);
         // 包围盒只确定采样范围，实际金属表面由场景深度定位。
@@ -306,9 +314,9 @@ void main() {
     // 颜色插值覆盖四个纹素，任何一个属于前景都会把方块轮廓带进火焰。
     ivec2 low = ivec2(floor(pixel - 0.5));
     ivec2 high = ivec2(ceil(pixel - 0.5));
-    float nearest = min(min(texelFetch(SceneDepth, low, 0).r, texelFetch(SceneDepth, high, 0).r),
-        min(texelFetch(SceneDepth, ivec2(low.x, high.y), 0).r, texelFetch(SceneDepth, ivec2(high.x, low.y), 0).r));
-    if (nearest >= 1.0 || DepthToW.x * rayScale / (nearest * 2.0 - 1.0 + DepthToW.y) >= end) {
+    float nearest = max(max(texelFetch(SceneDepth, low, 0).r, texelFetch(SceneDepth, high, 0).r),
+        max(texelFetch(SceneDepth, ivec2(low.x, high.y), 0).r, texelFetch(SceneDepth, ivec2(high.x, low.y), 0).r));
+    if (nearest <= 0.0 || rayScale / (nearest * DepthToW.x + DepthToW.y) >= end) {
         vec3 original = texelFetch(SceneColor, ivec2(gl_FragCoord.xy), 0).rgb;
         vec3 delta = textureLod(SceneColor, pixel / size, 0.0).rgb - original;
         // 只为折射的颜色差分配混合权重，纯色背景下不会额外遮盖其他喷管。

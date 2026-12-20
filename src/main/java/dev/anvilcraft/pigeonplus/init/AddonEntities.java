@@ -26,6 +26,7 @@ public class AddonEntities {
             .sized(3.0F, 9.0F)
             .clientTrackingRange(16)
             .updateInterval(1)
+            .noLootTable()
             .fireImmune())
         .renderer(() -> LargeFireworksRocketRenderer::new)
         .register();
@@ -40,6 +41,7 @@ public class AddonEntities {
             .sized(0.5F, 0.5F)
             .clientTrackingRange(16)
             .noSummon()
+            .noLootTable()
             .fireImmune())
         .renderer(() -> NoopRenderer::new)
         .register();
@@ -53,6 +55,7 @@ public class AddonEntities {
             .clientTrackingRange(16)
             // 大碰撞箱下落时一 tick 位移明显，10 tick 同步一次会让客户端看到"一跳一跳"的位移。
             .updateInterval(2)
+            .noLootTable()
             .fireImmune())
         .renderer(() -> LargeTntRenderer::new)
         .register();

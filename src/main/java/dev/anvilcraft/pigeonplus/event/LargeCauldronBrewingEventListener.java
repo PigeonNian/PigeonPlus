@@ -2,32 +2,30 @@ package dev.anvilcraft.pigeonplus.event;
 
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.fluid.PotionBrewingHelper;
-import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
-import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.dubhe.anvilcraft.api.event.AnvilEvent;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
 import dev.dubhe.anvilcraft.api.itemhandler.LargeCauldronInputHandler;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public class LargeCauldronBrewingEventListener {
     // 一次酿造 8B，对应大型炼药锅的 8 个储罐各 1 桶。
     private static final int BREW_AMOUNT = 8000;
 
-    private static Level lastLevel;
-    private static BlockPos lastPos;
+    private static @Nullable Level lastLevel;
+    private static @Nullable BlockPos lastPos;
     private static long lastTick = Long.MIN_VALUE;
 
     @SubscribeEvent
@@ -40,10 +38,7 @@ public class LargeCauldronBrewingEventListener {
         tryBrew(event.getLevel(), event.getPos());
     }
 
-    private static void tryBrew(Level level, BlockPos anvilPos) {
-        if (level.isClientSide()) {
-            return;
-        }
+    private static void tryBrew(ServerLevel level, BlockPos anvilPos) {
         LargeCauldronBlockEntity main = findCauldron(level, anvilPos);
         if (main == null) {
             return;
@@ -73,12 +68,11 @@ public class LargeCauldronBrewingEventListener {
     }
 
     private static boolean brewAny(
-        Level level,
+        ServerLevel level,
         LargeCauldronBlockEntity main,
         LargeCauldronFluidHandler fluids,
         LargeCauldronInputHandler input
     ) {
-        PotionBrewing brewing = level.potionBrewing();
         for (FluidStack stored : fluids.copyFluids()) {
             if (stored.isEmpty()) {
                 continue;
@@ -87,46 +81,16 @@ public class LargeCauldronBrewingEventListener {
             if (contents == null) {
                 continue;
             }
-            PotionBrewingHelper.Selection selection = PotionBrewingHelper.select(brewing, contents, input);
+            PotionBrewingHelper.Selection selection = PotionBrewingHelper.select(level, contents, input);
             if (selection == null) {
                 continue;
             }
-            if (brew(level, main, fluids, input, stored, selection)) {
+            if (PotionBrewingHelper.brew(fluids, input, stored, selection, Math.min(stored.getAmount(), BREW_AMOUNT))) {
+                level.playSound(null, main.getBlockPos(), SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1, 1);
                 return true;
             }
         }
         return false;
-    }
-
-    private static boolean brew(
-        Level level,
-        LargeCauldronBlockEntity main,
-        LargeCauldronFluidHandler fluids,
-        LargeCauldronInputHandler input,
-        FluidStack stored,
-        PotionBrewingHelper.Selection selection
-    ) {
-        int amount = Math.min(stored.getAmount(), BREW_AMOUNT);
-        // 匹配含组件（isSameFluidSameComponents），所以要先带上原有组件再抽。
-        FluidStack drained =
-            fluids.drainStoredFluid(stored.copyWithAmount(amount), IFluidHandler.FluidAction.EXECUTE);
-        if (drained.isEmpty()) {
-            return false;
-        }
-        FluidStack product = PotionFluidUtil.withContents(
-            new FluidStack(AddonFluids.POTION.get(), drained.getAmount()), selection.result());
-        int filled = fluids.fill(product, IFluidHandler.FluidAction.EXECUTE);
-        if (filled < drained.getAmount()) {
-            // 产物放不回去（该药水的罐已满且无空罐）：收回已放入的、还原原流体，并且不消耗材料。
-            if (filled > 0) {
-                fluids.drainStoredFluid(product.copyWithAmount(filled), IFluidHandler.FluidAction.EXECUTE);
-            }
-            fluids.fill(drained, IFluidHandler.FluidAction.EXECUTE);
-            return false;
-        }
-        input.extractItem(selection.slot(), 1, false);
-        level.playSound(null, main.getBlockPos(), SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1.0F, 1.0F);
-        return true;
     }
 
     private static boolean isDuplicate(Level level, BlockPos pos) {
@@ -140,7 +104,7 @@ public class LargeCauldronBrewingEventListener {
         return false;
     }
 
-    private static LargeCauldronBlockEntity findCauldron(Level level, BlockPos anvilPos) {
+    private static @Nullable LargeCauldronBlockEntity findCauldron(Level level, BlockPos anvilPos) {
         for (BlockPos pos : BlockPos.betweenClosed(
             anvilPos.offset(-1, -1, -1), anvilPos.offset(1, -1, 1))) {
             BlockState state = level.getBlockState(pos);

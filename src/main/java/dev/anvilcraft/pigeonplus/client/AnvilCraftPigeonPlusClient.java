@@ -1,95 +1,106 @@
 package dev.anvilcraft.pigeonplus.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.anvilcraft.lib.v2.config.ConfigManager;
 import dev.anvilcraft.pigeonplus.AddonClientConfig;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
-import dev.anvilcraft.lib.v2.config.ConfigManager;
 import dev.anvilcraft.pigeonplus.block.entity.BlenderBlockEntity;
 import dev.anvilcraft.pigeonplus.block.entity.ElectricBlenderBlockEntity;
 import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
+import dev.anvilcraft.pigeonplus.client.fluid.PotionFluidClientExtensions;
 import dev.anvilcraft.pigeonplus.client.hud.RocketPunchChargeHud;
 import dev.anvilcraft.pigeonplus.client.hud.SkillCooldownHud;
 import dev.anvilcraft.pigeonplus.client.hud.SlamDamageHud;
+import dev.anvilcraft.pigeonplus.client.particle.NozzleImpactParticle;
+import dev.anvilcraft.pigeonplus.client.particle.NozzleSteamParticle;
+import dev.anvilcraft.pigeonplus.client.particle.RollingPlasmaParticle;
 import dev.anvilcraft.pigeonplus.client.render.RocketPunchHandAnimation;
 import dev.anvilcraft.pigeonplus.client.render.SlamHandAnimation;
 import dev.anvilcraft.pigeonplus.client.render.SlamIndicatorRenderer;
 import dev.anvilcraft.pigeonplus.client.render.UppercutHandAnimation;
-import dev.anvilcraft.pigeonplus.client.particle.NozzleImpactParticle;
-import dev.anvilcraft.pigeonplus.client.particle.NozzleSteamParticle;
-import dev.anvilcraft.pigeonplus.client.particle.RollingPlasmaParticle;
 import dev.anvilcraft.pigeonplus.client.renderer.NozzleExhaustRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.AnvilPumpBlockEntityRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.BlenderBlockEntityRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.FeedSpreaderBlockEntityRenderer;
-import dev.anvilcraft.pigeonplus.client.fluid.PotionFluidClientExtensions;
-import dev.anvilcraft.pigeonplus.client.renderer.block.NozzleExhaustBlockEntityRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.LargeFireworksRocketBlockEntityRenderer;
+import dev.anvilcraft.pigeonplus.client.renderer.block.NozzleCauldronAttachment;
+import dev.anvilcraft.pigeonplus.client.renderer.block.NozzleExhaustBlockEntityRenderer;
 import dev.anvilcraft.pigeonplus.client.renderer.block.StasisBeaconBlockEntityRenderer;
-import dev.anvilcraft.pigeonplus.client.selection.AddonModelBlockSelection;
+import dev.anvilcraft.pigeonplus.client.renderer.entity.LargeFireworksRocketRenderer;
 import dev.anvilcraft.pigeonplus.client.selection.AddonModelSelectionDenylist;
-import dev.anvilcraft.pigeonplus.client.sound.NozzleSoundController;import dev.anvilcraft.pigeonplus.client.sound.RocketPunchChargeSoundController;
+import dev.anvilcraft.pigeonplus.client.sound.NozzleSoundController;
+import dev.anvilcraft.pigeonplus.client.sound.RocketPunchChargeSoundController;
 import dev.anvilcraft.pigeonplus.client.tooltip.AddonItemTooltipManager;
 import dev.anvilcraft.pigeonplus.client.tooltip.StasisBeaconTooltipProvider;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
-import dev.anvilcraft.pigeonplus.init.AddonItems;
 import dev.anvilcraft.pigeonplus.init.AddonParticles;
 import dev.anvilcraft.pigeonplus.util.DoomfistEnchantmentUtil;
 import dev.anvilcraft.pigeonplus.util.SkillCooldowns;
+import dev.dubhe.anvilcraft.api.tooltip.HudTooltipManager;
+import dev.dubhe.anvilcraft.client.renderer.blockentity.LargeCauldronRenderHooks;
 import dev.dubhe.anvilcraft.util.ModClientFluidTypeExtensionImpl;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.ParticleResources;
+import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.fluid.FluidTintSource;
+import net.neoforged.neoforge.client.fluid.FluidTintSources;
+import net.neoforged.neoforge.client.model.standalone.SimpleUnbakedStandaloneModel;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
-import dev.dubhe.anvilcraft.api.tooltip.HudTooltipManager;
+import net.neoforged.neoforge.registries.RegisterEvent;
+
+import java.util.List;
+import java.util.Objects;
 
 @Mod(value = AnvilCraftPigeonPlus.MOD_ID, dist = Dist.CLIENT)
 public class AnvilCraftPigeonPlusClient {
     public static final AddonClientConfig CLIENT_CONFIG = ConfigManager.register(AnvilCraftPigeonPlus.MOD_ID, AddonClientConfig::new);
 
     public AnvilCraftPigeonPlusClient(IEventBus modBus, ModContainer container) {
-        // 必须早于 ModelEvent.ModifyBakingResult：anvillib 的 cube 模块在该事件里
-        // 烘焙 ModelSelections 快照，登记晚了本轮就没有本模组的模型几何，
-        // 精确拾取与准星描边都要等下次资源重载才生效。
-        // 这里只登记命名空间——它只用字符串，构造期调用安全；
-        // 需要方块实例的黑名单必须等注册完成，见 onModifyBakingResult。
+        // 方块实例在注册结束后才可用，排除规则必须赶在模型烘焙之前加载。
         AddonCubeSelection.enableOwnNamespace();
         // HIGHEST：必须早于 cube 模块在同一事件里的 LOWEST 烘焙，否则黑名单这一轮不生效。
         modBus.addListener(EventPriority.HIGHEST, this::onModifyBakingResult);
-        modBus.addListener(AddonModelBlockSelection::reload);
         modBus.addListener(this::onRegisterAdditionalModels);
         modBus.addListener(this::onRegisterBER);
-        modBus.addListener(NozzleExhaustRenderer::registerShader);
         modBus.addListener(this::onClientSetup);
         modBus.addListener(this::onRegisterClientExtensions);
         modBus.addListener(this::onRegisterBlockColors);
-        modBus.addListener(this::onRegisterItemColors);
+        modBus.addListener(this::onRegisterFluidModels);
         modBus.addListener(this::onRegisterParticleProviders);
-        modBus.addListener(this::onRegisterGuiLayers);
+        modBus.addListener(EventPriority.LOWEST, this::onRegisterGuiLayers);
         NeoForge.EVENT_BUS.addListener(this::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(this::onClientTickPre);
+        NeoForge.EVENT_BUS.addListener(SlamIndicatorRenderer::extract);
         NeoForge.EVENT_BUS.addListener(this::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(this::onRenderHand);
         NeoForge.EVENT_BUS.addListener(this::onLoggingOut);
@@ -106,22 +117,9 @@ public class AnvilCraftPigeonPlusClient {
         SlamKeyHandler.handleInventoryKey();
     }
 
-    /**
-     * 在世界中绘制指向性裂地重拳的地面扇形指示器。
-     *
-     * <p>用 {@code AFTER_LEVEL} 阶段：此时世界已经画完、深度缓冲可用，
-     * 画在贴地的位置才不会被地形遮挡或穿插。
-     */
-    private void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            return;
-        }
-        NozzleExhaustRenderer.finishFrame(event.getModelViewMatrix());
-        SlamIndicatorRenderer.render(
-            event.getPoseStack(),
-            event.getModelViewMatrix(),
-            event.getCamera().getPosition()
-        );
+    private void onRenderLevelStage(RenderLevelStageEvent.AfterLevel event) {
+        NozzleExhaustRenderer.finishFrame(event);
+        SlamIndicatorRenderer.render(event);
     }
 
     /**
@@ -175,7 +173,7 @@ public class AnvilCraftPigeonPlusClient {
     }
 
     private void onItemTooltip(ItemTooltipEvent event) {
-        AddonItemTooltipManager.addTooltip(event.getItemStack(), event.getToolTip());
+        AddonItemTooltipManager.addTooltip(event.getItemStack(), event.getToolTip(), event.getFlags());
     }
 
     /**
@@ -187,255 +185,118 @@ public class AnvilCraftPigeonPlusClient {
      */
     private void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
         AddonModelSelectionDenylist.reload(Minecraft.getInstance().getResourceManager());
-        AddonCubeSelection.excludeFromPrecisePicking();
+        AddonCubeSelection.registerDynamicModels();
     }
 
-    private void onRegisterAdditionalModels(ModelEvent.RegisterAdditional event) {
-        ResourceLocation blenderHead = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/blender/blender_head");
-        ResourceLocation blenderHeadBlaze = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/blender/blender_head_blaze");
-        ResourceLocation anvilPumpPiston = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/anvil_pump_pistion");
-        ResourceLocation largeCauldronTop = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/large_cauldron_top");
-        ResourceLocation largeCauldronBottom = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/large_cauldron_bottom");
-        ResourceLocation feedSpreaderBucket = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/feed_spreader_bucket");
-        ResourceLocation feedSpreaderPiston = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/feed_spreader_piston");
-        // 点燃后实体用的底段模型。它不是任何方块状态的模型，所以要单独登记，
-        // 否则实体渲染器取不到、箭体下半段会消失。
-        ResourceLocation litLargeFireworksRocketBottom = ResourceLocation.fromNamespaceAndPath(
-            AnvilCraftPigeonPlus.MOD_ID, "block/lit_large_fireworks_rocket_bottom");
-        event.register(new ModelResourceLocation(blenderHead, "standalone"));
-        event.register(new ModelResourceLocation(blenderHeadBlaze, "standalone"));
-        event.register(new ModelResourceLocation(anvilPumpPiston, "standalone"));
-        event.register(new ModelResourceLocation(largeCauldronTop, "standalone"));
-        event.register(new ModelResourceLocation(largeCauldronBottom, "standalone"));
-        event.register(new ModelResourceLocation(feedSpreaderBucket, "standalone"));
-        event.register(new ModelResourceLocation(feedSpreaderPiston, "standalone"));
-        event.register(ModelResourceLocation.standalone(litLargeFireworksRocketBottom));
+    private void onRegisterAdditionalModels(ModelEvent.RegisterStandalone event) {
+        event.register(BlenderBlockEntityRenderer.IRON,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/blender/blender_head")));
+        event.register(BlenderBlockEntityRenderer.BLAZE,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/blender/blender_head_blaze")));
+        event.register(AnvilPumpBlockEntityRenderer.PISTON,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/anvil_pump_pistion")));
+        event.register(NozzleCauldronAttachment.TOP,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/large_cauldron_top")));
+        event.register(NozzleCauldronAttachment.BOTTOM,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/large_cauldron_bottom")));
+        event.register(FeedSpreaderBlockEntityRenderer.BUCKET_MODEL,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/feed_spreader_bucket")));
+        event.register(FeedSpreaderBlockEntityRenderer.PISTON_MODEL,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/feed_spreader_piston")));
+        event.register(LargeFireworksRocketRenderer.LIT_BOTTOM,
+            SimpleUnbakedStandaloneModel.blockStateModel(AnvilCraftPigeonPlus.of("block/lit_large_fireworks_rocket_bottom")));
     }
 
-    private void onRegisterBER(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModBlockEntities.BLENDER.get(), BlenderBlockEntityRenderer<BlenderBlockEntity>::new);
-        event.registerBlockEntityRenderer(
-            ModBlockEntities.ELECTRIC_BLENDER.get(), BlenderBlockEntityRenderer<ElectricBlenderBlockEntity>::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.ANVIL_PUMP.get(), AnvilPumpBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.FEED_SPREADER.get(), FeedSpreaderBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.STASIS_BEACON.get(), StasisBeaconBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.NOZZLE_EXHAUST.get(), NozzleExhaustBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(
-            ModBlockEntities.LARGE_FIREWORKS_ROCKET.get(), LargeFireworksRocketBlockEntityRenderer::new);
+    private void onRegisterBER(RegisterEvent event) {
+        event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, registry -> {
+            renderer(registry, ModBlockEntities.BLENDER.get(), BlenderBlockEntityRenderer<BlenderBlockEntity>::new);
+            renderer(registry, ModBlockEntities.ELECTRIC_BLENDER.get(), BlenderBlockEntityRenderer<ElectricBlenderBlockEntity>::new);
+            renderer(registry, ModBlockEntities.ANVIL_PUMP.get(), AnvilPumpBlockEntityRenderer::new);
+            renderer(registry, ModBlockEntities.FEED_SPREADER.get(), FeedSpreaderBlockEntityRenderer::new);
+            renderer(registry, ModBlockEntities.STASIS_BEACON.get(), StasisBeaconBlockEntityRenderer::new);
+            renderer(registry, ModBlockEntities.NOZZLE_EXHAUST.get(), NozzleExhaustBlockEntityRenderer::new);
+            renderer(registry, ModBlockEntities.LARGE_FIREWORKS_ROCKET.get(), LargeFireworksRocketBlockEntityRenderer::new);
+        });
+    }
+
+    private static <T extends BlockEntity, S extends BlockEntityRenderState> void renderer(
+        RegisterEvent.RegisterHelper<BlockEntityRendererProvider<?, ?>> registry,
+        BlockEntityType<T> type,
+        BlockEntityRendererProvider<T, S> provider
+    ) {
+        registry.register(Objects.requireNonNull(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type)), provider);
     }
 
     private void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             HudTooltipManager.INSTANCE.registerBlockEntityTooltip(new StasisBeaconTooltipProvider());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUEFIED_BIOGAS.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUEFIED_BIOGAS_FLOWING.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_OXYGEN.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_OXYGEN_FLOWING.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_HYDROGEN.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_HYDROGEN_FLOWING.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_CHOCOLATE.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_CHOCOLATE_FLOWING.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_CHOCOLATE_DARK.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_CHOCOLATE_DARK_FLOWING.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_CHOCOLATE_WHITE.get(), RenderType.translucent());
-            ItemBlockRenderTypes.setRenderLayer(AddonFluids.LIQUID_CHOCOLATE_WHITE_FLOWING.get(), RenderType.translucent());
+            LargeCauldronRenderHooks.register(new NozzleCauldronAttachment());
         });
     }
 
     private void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.withDefaultNamespace("block/water_still"),
-                ResourceLocation.withDefaultNamespace("block/water_flow"),
-                0x6B8E3D,
-                24.0f,
-                0xFF6B8E3D,
-                false
-            ),
-            AddonFluids.GASEOUS_BIOGAS_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.withDefaultNamespace("block/water_still"),
-                ResourceLocation.withDefaultNamespace("block/water_flow"),
-                0xD9F2FF,
-                48.0f,
-                0x66D9F2FF,
-                false
-            ),
-            AddonFluids.COMPRESSED_AIR_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.withDefaultNamespace("block/water_still"),
-                ResourceLocation.withDefaultNamespace("block/water_flow"),
-                0x6E5F2C,
-                20.0f,
-                0xFF6E5F2C,
-                false
-            ),
-            AddonFluids.MIXED_BIOMASS_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.withDefaultNamespace("block/water_still"),
-                ResourceLocation.withDefaultNamespace("block/water_flow"),
-                0x8FD2B3,
-                28.0f,
-                0xD08FD2B3,
-                false
-            ),
-            AddonFluids.LIQUEFIED_BIOGAS_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.withDefaultNamespace("block/water_still"),
-                ResourceLocation.withDefaultNamespace("block/water_flow"),
-                0x87CEEB,
-                8.0f,
-                0x7087CEEB,
-                false
-            ),
-            AddonFluids.LIQUID_OXYGEN_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.withDefaultNamespace("block/water_still"),
-                ResourceLocation.withDefaultNamespace("block/water_flow"),
-                0xB8E2F4,
-                8.0f,
-                0x70B8E2F4,
-                false
-            ),
-            AddonFluids.LIQUID_HYDROGEN_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.fromNamespaceAndPath(
-                    AnvilCraftPigeonPlus.MOD_ID,
-                    "block/liquid_chocolate"
-                ),
-                ResourceLocation.fromNamespaceAndPath(
-                    AnvilCraftPigeonPlus.MOD_ID,
-                    "block/liquid_chocolate_flow"
-                )
-            ),
-            AddonFluids.LIQUID_CHOCOLATE_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.fromNamespaceAndPath(
-                    AnvilCraftPigeonPlus.MOD_ID,
-                    "block/liquid_chocolate_dark"
-                ),
-                ResourceLocation.fromNamespaceAndPath(
-                    AnvilCraftPigeonPlus.MOD_ID,
-                    "block/liquid_chocolate_dark_flow"
-                )
-            ),
-            AddonFluids.LIQUID_CHOCOLATE_DARK_TYPE
-        );
-        event.registerFluidType(
-            new ModClientFluidTypeExtensionImpl(
-                ResourceLocation.fromNamespaceAndPath(
-                    AnvilCraftPigeonPlus.MOD_ID,
-                    "block/liquid_chocolate_white"
-                ),
-                ResourceLocation.fromNamespaceAndPath(
-                    AnvilCraftPigeonPlus.MOD_ID,
-                    "block/liquid_chocolate_white_flow"
-                )
-            ),
-            AddonFluids.LIQUID_CHOCOLATE_WHITE_TYPE
-        );
-        // 药水的颜色随组件变化，所以不能用固定颜色的通用扩展，需专门的实现。
-        event.registerFluidType(new PotionFluidClientExtensions(), AddonFluids.POTION_TYPE);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(0x6B8E3D, 24), AddonFluids.GASEOUS_BIOGAS);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(0xD9F2FF, 48), AddonFluids.COMPRESSED_AIR);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(0x6E5F2C, 20), AddonFluids.MIXED_BIOMASS);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(0x8FD2B3, 28), AddonFluids.LIQUEFIED_BIOGAS);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(0x87CEEB, 8), AddonFluids.LIQUID_OXYGEN);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(0xB8E2F4, 8), AddonFluids.LIQUID_HYDROGEN);
     }
 
-    private void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
-        DynamicFluidContainerModel.Colors colors = new DynamicFluidContainerModel.Colors();
-        event.register(
-            colors,
-            AddonItems.GASEOUS_BIOGAS_BUCKET.get(),
-            AddonItems.COMPRESSED_AIR_BUCKET.get(),
-            AddonItems.MIXED_BIOMASS_BUCKET.get()
-        );
-        event.register(
-            (stack, tintIndex) -> {
-                int color = colors.getColor(stack, tintIndex);
-                return (color & 0x00FFFFFF) | 0xFF000000;
-            },
-            AddonItems.LIQUEFIED_BIOGAS_BUCKET.get(),
-            AddonItems.LIQUID_OXYGEN_BUCKET.get()
-        );
+    private void onRegisterFluidModels(RegisterFluidModelsEvent event) {
+        event.register(AddonFluids.GASEOUS_BIOGAS, waterModel(FluidTintSources.constant(0xFF6B8E3D)));
+        event.register(AddonFluids.COMPRESSED_AIR, waterModel(FluidTintSources.constant(0x66D9F2FF)));
+        event.register(AddonFluids.MIXED_BIOMASS, waterModel(FluidTintSources.constant(0xFF6E5F2C)));
+        event.register(AddonFluids.LIQUEFIED_BIOGAS, waterModel(FluidTintSources.constant(0xD08FD2B3)));
+        event.register(AddonFluids.LIQUID_OXYGEN, waterModel(FluidTintSources.constant(0x7087CEEB)));
+        event.register(AddonFluids.LIQUID_HYDROGEN, waterModel(FluidTintSources.constant(0x70B8E2F4)));
+        event.register(AddonFluids.POTION, waterModel(new PotionFluidClientExtensions()));
+        event.register(AddonFluids.LIQUID_CHOCOLATE, chocolateModel("liquid_chocolate"));
+        event.register(AddonFluids.LIQUID_CHOCOLATE_DARK, chocolateModel("liquid_chocolate_dark"));
+        event.register(AddonFluids.LIQUID_CHOCOLATE_WHITE, chocolateModel("liquid_chocolate_white"));
     }
 
-    private void onRegisterBlockColors(RegisterColorHandlersEvent.Block event) {
-        event.register(
-            (state, level, pos, tintIndex) -> tintIndex == 0 ? 0x6E5F2C : 0xFFFFFF,
-            AddonBlocks.MIXED_BIOMASS_CAULDRON.get()
-        );
+    private static FluidModel.Unbaked waterModel(FluidTintSource tint) {
+        return new FluidModel.Unbaked(new Material(Identifier.withDefaultNamespace("block/water_still")),
+            new Material(Identifier.withDefaultNamespace("block/water_flow")), null, tint);
     }
 
-    private void onRegisterParticleProviders(RegisterParticleProvidersEvent event) {
-        event.registerSpriteSet(AddonParticles.NOZZLE_IMPACT.get(), NozzleImpactParticle.Provider::new);
-        event.registerSpriteSet(AddonParticles.NOZZLE_STEAM.get(), NozzleSteamParticle.Provider::new);
-        event.registerSpriteSet(AddonParticles.ROLLING_PLASMA.get(), RollingPlasmaParticle.Provider::new);
-        event.registerSpriteSet(AddonParticles.ROLLING_METHANE_PLASMA.get(), RollingPlasmaParticle.MethaneProvider::new);
-        event.registerSpriteSet(AddonParticles.ROLLING_HYDROGEN_PLASMA.get(), RollingPlasmaParticle.HydrogenProvider::new);
+    private static FluidModel.Unbaked chocolateModel(String name) {
+        return new FluidModel.Unbaked(new Material(AnvilCraftPigeonPlus.of("block/" + name)),
+            new Material(AnvilCraftPigeonPlus.of("block/" + name + "_flow")), null, FluidTintSources.constant(-1));
     }
 
-    /**
-     * 注册火箭重拳的界面层。
-     *
-     * <p>同时抑制 AnvilCraft 的 {@code anvil_hammer_use} 层：那个 HUD 会在任何铁砧锤
-     * “正在使用中”时画准心进度条，而铁拳附魔把右键改成了蓄力，于是它会以
-     * {@code PORTABLE_ANVIL_USE_TICKS}(40) 为分母画一条与蓄力（32 tick）不同步的进度条。
-     *
-     * <p>这里用 {@code wrapLayer} 而不是 {@code replaceLayer}：NeoForge 的
-     * {@code wrapLayer} 会拿到原层，我们才能在“非铁拳”情况下继续调用原实现，
-     * 保持其他铁砧锤的便携铁砧进度条不变。
-     *
-     * <p>注意 {@code wrapLayer} 在目标层不存在时会抛 {@code IllegalArgumentException}，
-     * 而模组监听器的执行顺序并不保证 AnvilCraft 先注册，因此这里包一层 try/catch：
-     * 万一顺序不利就放弃抑制，只失去“隐藏原进度条”这一项，不至于让客户端崩溃。
-     */
+    private void onRegisterBlockColors(RegisterColorHandlersEvent.BlockTintSources event) {
+        event.register(List.of(state -> 0xFF6E5F2C), AddonBlocks.MIXED_BIOMASS_CAULDRON.get());
+    }
+
+    private void onRegisterParticleProviders(RegisterEvent event) {
+        event.register(ClientRegistries.PARTICLE_PROVIDER, registry -> {
+            sprite(registry, AddonParticles.NOZZLE_IMPACT.get(), NozzleImpactParticle.Provider::new);
+            sprite(registry, AddonParticles.NOZZLE_STEAM.get(), NozzleSteamParticle.Provider::new);
+            sprite(registry, AddonParticles.ROLLING_PLASMA.get(), RollingPlasmaParticle.Provider::new);
+            sprite(registry, AddonParticles.ROLLING_METHANE_PLASMA.get(), RollingPlasmaParticle.MethaneProvider::new);
+            sprite(registry, AddonParticles.ROLLING_HYDROGEN_PLASMA.get(), RollingPlasmaParticle.HydrogenProvider::new);
+        });
+    }
+
+    private static <T extends ParticleOptions> void sprite(
+        RegisterEvent.RegisterHelper<ParticleProvider<?>> registry, ParticleType<T> type, ParticleResources.SpriteParticleRegistration<T> factory
+    ) {
+        registry.register(Objects.requireNonNull(BuiltInRegistries.PARTICLE_TYPE.getKey(type)),
+            ParticleResources.instantiateSpriteParticleRegistration(type, factory));
+    }
+
     private void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(
-            ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "rocket_punch_charge"),
-            RocketPunchChargeHud::render
-        );
-        event.registerAboveAll(
-            ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "skill_cooldown"),
-            SkillCooldownHud::render
-        );
-        event.registerAboveAll(
-            ResourceLocation.fromNamespaceAndPath(AnvilCraftPigeonPlus.MOD_ID, "slam_damage"),
-            SlamDamageHud::render
-        );
-        try {
-            event.wrapLayer(
-                ResourceLocation.fromNamespaceAndPath("anvilcraft", "anvil_hammer_use"),
-                original -> (graphics, deltaTracker) -> {
-                    // 手持带铁拳附魔的铁砧锤蓄力时，改由 RocketPunchChargeHud 绘制
-                    Minecraft minecraft = Minecraft.getInstance();
-                    if (minecraft.player != null
-                        && minecraft.player.isUsingItem()
-                        && DoomfistEnchantmentUtil.isDoomfistHammer(minecraft.player.getUseItem())) {
-                        return;
-                    }
-                    original.render(graphics, deltaTracker);
-                }
-            );
-        } catch (IllegalArgumentException ignored) {
-            // AnvilCraft 的层尚未注册；放弃抑制，优先保证客户端不崩
-        }
+        event.registerAboveAll(AnvilCraftPigeonPlus.of("rocket_punch_charge"), RocketPunchChargeHud::render);
+        event.registerAboveAll(AnvilCraftPigeonPlus.of("skill_cooldown"), SkillCooldownHud::render);
+        event.registerAboveAll(AnvilCraftPigeonPlus.of("slam_damage"), SlamDamageHud::render);
+        // 铁拳的蓄力时间与便携铁砧不同，两个进度条不能同时显示。
+        event.wrapLayer(Identifier.fromNamespaceAndPath("anvilcraft", "anvil_hammer_use"), original -> graphics -> {
+            var player = Minecraft.getInstance().player;
+            if (player == null || !player.isUsingItem() || !DoomfistEnchantmentUtil.isDoomfistHammer(player.getUseItem())) {
+                original.render(graphics);
+            }
+        });
     }
 }

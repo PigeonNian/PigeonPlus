@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:item_inject/pigeon_anvil_feather"
+        "recipes": "anvilcraft_pigeon_plus:item_inject/pigeon_anvil_feather"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

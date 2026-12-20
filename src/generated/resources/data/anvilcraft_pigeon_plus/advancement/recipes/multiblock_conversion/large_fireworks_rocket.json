@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:multiblock_conversion/large_fireworks_rocket"
+        "recipes": "anvilcraft_pigeon_plus:multiblock_conversion/large_fireworks_rocket"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

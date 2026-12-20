@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "dev.anvilcraft.pigeonplus.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [
     "AbstractMultiPartBlockMixin",
     "AnvilHammerItemMixin",
@@ -21,14 +21,16 @@
   ],
   "client": [
     "LivingEntityTravelMixin",
+    "client.CubeHighlightEventsMixin",
     "client.EntityClientMixin",
     "client.FishTankBlockEntityRendererMixin",
     "client.FluidRenderHelperMixin",
-    "client.FluidTankRenderUtilMixin",
+    "client.GameRendererMixin",
     "client.KeyboardInputMixin",
     "client.LargeCauldronBlockEntityRendererMixin",
     "client.LargeFluidTankBlockEntityRendererMixin",
     "client.MinecraftClientMixin",
+    "client.ModelBlockSelectionMixin",
     "client.ModelSelectionBakeryMixin",
     "client.MultiBlockCraftingCategoryMixin",
     "client.MultiBlockConversionCategoryMixin"

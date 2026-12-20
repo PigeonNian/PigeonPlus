@@ -1,6 +1,6 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import dev.dubhe.anvilcraft.block.CookiePillarBlock;
+import dev.dubhe.anvilcraft.block.cake.CookiePillarBlock;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,7 +12,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.redstone.Orientation;
+import org.jspecify.annotations.Nullable;
 
 public class FilledCookiePillarBlock extends CookiePillarBlock {
     private static final int FLOWING_LEVEL = 5;
@@ -26,15 +27,15 @@ public class FilledCookiePillarBlock extends CookiePillarBlock {
 
     @Override
     public FluidState getFluidState(BlockState state) {
-        return this.fluid.getSource(false);
+        return this.fluid.getSource();
     }
 
     @Override
     public ItemStack getCloneItemStack(
-        BlockState state,
-        HitResult target,
         LevelReader level,
         BlockPos pos,
+        BlockState state,
+        boolean includeData,
         Player player
     ) {
         return new ItemStack(ModBlocks.COOKIE_PILLAR.get());
@@ -52,10 +53,10 @@ public class FilledCookiePillarBlock extends CookiePillarBlock {
         Level level,
         BlockPos pos,
         Block neighborBlock,
-        BlockPos neighborPos,
+        @Nullable Orientation orientation,
         boolean movedByPiston
     ) {
-        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
+        super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
         this.leak(level, pos, state);
     }
 
@@ -69,10 +70,10 @@ public class FilledCookiePillarBlock extends CookiePillarBlock {
             if (!targetState.canBeReplaced()) {
                 continue;
             }
-            if (targetState.getFluidState().getType().isSame(this.fluid)) {
+            if (targetState.getFluidState().is(this.fluid)) {
                 continue;
             }
-            BlockState flowing = this.fluid.getFlowing(FLOWING_LEVEL, false).createLegacyBlock();
+            BlockState flowing = this.fluid.getFlowing(FLOWING_LEVEL).createLegacyBlock();
             if (flowing.isAir()) {
                 continue;
             }

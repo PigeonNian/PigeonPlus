@@ -33,7 +33,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:stasis_beacon"
+        "recipes": "anvilcraft_pigeon_plus:stasis_beacon"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

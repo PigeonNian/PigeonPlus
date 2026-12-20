@@ -3,15 +3,12 @@ package dev.anvilcraft.pigeonplus.client.particle;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.util.RandomSource;
 
-public class RollingPlasmaParticle extends TextureSheetParticle {
+public class RollingPlasmaParticle extends SingleQuadParticle {
     private final SpriteSet sprites;
     private final ColorProfile colorProfile;
 
@@ -26,7 +23,7 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
         SpriteSet sprites,
         ColorProfile colorProfile
     ) {
-        super(level, x, y, z);
+        super(level, x, y, z, sprites.first());
         this.xd = xSpeed + (Math.random() * 2.0 - 1.0) * 0.008F;
         this.yd = ySpeed + (Math.random() * 2.0 - 1.0) * 0.004F;
         this.zd = zSpeed + (Math.random() * 2.0 - 1.0) * 0.008F;
@@ -103,11 +100,10 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    protected Layer getLayer() {
+        return Layer.TRANSLUCENT;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class Provider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
@@ -116,7 +112,7 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
         }
 
         @Override
-        public @Nullable Particle createParticle(
+        public Particle createParticle(
             SimpleParticleType type,
             ClientLevel level,
             double x,
@@ -124,13 +120,13 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
             double z,
             double xSpeed,
             double ySpeed,
-            double zSpeed
+            double zSpeed,
+            RandomSource random
         ) {
             return new RollingPlasmaParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.sprites, ColorProfile.AIR);
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class MethaneProvider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
@@ -139,7 +135,7 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
         }
 
         @Override
-        public @Nullable Particle createParticle(
+        public Particle createParticle(
             SimpleParticleType type,
             ClientLevel level,
             double x,
@@ -147,13 +143,13 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
             double z,
             double xSpeed,
             double ySpeed,
-            double zSpeed
+            double zSpeed,
+            RandomSource random
         ) {
             return new RollingPlasmaParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.sprites, ColorProfile.METHANE);
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class HydrogenProvider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
@@ -162,7 +158,7 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
         }
 
         @Override
-        public @Nullable Particle createParticle(
+        public Particle createParticle(
             SimpleParticleType type,
             ClientLevel level,
             double x,
@@ -170,7 +166,8 @@ public class RollingPlasmaParticle extends TextureSheetParticle {
             double z,
             double xSpeed,
             double ySpeed,
-            double zSpeed
+            double zSpeed,
+            RandomSource random
         ) {
             return new RollingPlasmaParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.sprites, ColorProfile.HYDROGEN);
         }

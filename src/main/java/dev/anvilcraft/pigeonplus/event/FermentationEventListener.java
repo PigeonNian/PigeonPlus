@@ -5,6 +5,7 @@ import dev.anvilcraft.pigeonplus.init.AddonRecipeTypes;
 import dev.anvilcraft.pigeonplus.recipe.FermentationRecipe;
 import dev.dubhe.anvilcraft.api.event.AnvilEvent;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
+import dev.dubhe.anvilcraft.recipe.sync.RecipesRecord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
@@ -33,7 +34,7 @@ public class FermentationEventListener {
             return;
         }
         for (RecipeHolder<FermentationRecipe> holder
-            : level.getRecipeManager().getAllRecipesFor(AddonRecipeTypes.FERMENTATION_TYPE.get())) {
+            : RecipesRecord.getRecipes(level).byType(AddonRecipeTypes.FERMENTATION_TYPE.get())) {
             FermentationRecipe recipe = holder.value();
             if (reaction.process(main.getFluids(), List.of(recipe.input()), recipe.output())) {
                 CauldronReaction.consumeFuel(level, main.getBlockPos());

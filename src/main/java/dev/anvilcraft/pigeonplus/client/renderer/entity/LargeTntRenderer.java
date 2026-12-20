@@ -5,64 +5,46 @@ import dev.anvilcraft.pigeonplus.block.LargeTntBlock;
 import dev.anvilcraft.pigeonplus.entity.LargeTntEntity;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.dubhe.anvilcraft.block.state.Cube3x3PartHalf;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.client.renderer.entity.TntMinecartRenderer;
+import net.minecraft.client.renderer.entity.TntRenderer;
+import net.minecraft.client.renderer.entity.state.TntRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 
-public class LargeTntRenderer extends EntityRenderer<LargeTntEntity> {
-    private final BlockRenderDispatcher blockRenderer;
+public class LargeTntRenderer extends EntityRenderer<LargeTntEntity, TntRenderState> {
+    private final BlockModelResolver resolver;
 
     public LargeTntRenderer(EntityRendererProvider.Context context) {
         super(context);
-        this.blockRenderer = context.getBlockRenderDispatcher();
-        this.shadowRadius = 1.5F;
+        resolver = context.getBlockModelResolver();
+        shadowRadius = 1.5f;
     }
 
     @Override
-    public @NonNull ResourceLocation getTextureLocation(@NonNull LargeTntEntity entity) {
-        return TextureAtlas.LOCATION_BLOCKS;
+    public TntRenderState createRenderState() {
+        return new TntRenderState();
     }
 
     @Override
-    public void render(
-        @NonNull LargeTntEntity entity,
-        float entityYaw,
-        float partialTick,
-        @NonNull PoseStack poseStack,
-        @NonNull MultiBufferSource buffer,
-        int packedLight
-    ) {
-        BlockState state = AddonBlocks.LARGE_TNT.get().defaultBlockState()
-            .setValue(LargeTntBlock.PART, Cube3x3PartHalf.MID_CENTER);
+    public void extractRenderState(LargeTntEntity entity, TntRenderState state, float partialTick) {
+        super.extractRenderState(entity, state, partialTick);
+        state.fuseRemainingInTicks = entity.getFuse() - partialTick + 1;
+        resolver.update(state.blockState, AddonBlocks.LARGE_TNT.get().defaultBlockState()
+            .setValue(LargeTntBlock.PART, Cube3x3PartHalf.MID_CENTER), TntRenderer.BLOCK_DISPLAY_CONTEXT);
+    }
 
-        poseStack.pushPose();
-        // 引信最后 10 tick 逐级膨胀，与原版 TNT 的蓄势感一致。
-        float pulse = 1.0F;
-        float remaining = (float) entity.getFuse() - partialTick + 1.0F;
-        if (remaining < 10.0F) {
-            float swell = Mth.clamp(1.0F - remaining / 10.0F, 0.0F, 1.0F);
-            swell *= swell;
-            swell *= swell;
-            pulse = 1.0F + swell * 0.3F;
-        }
-        // 碰撞箱虽然缩到 2.9，模型仍按 3 格绘制：外观与方块结构完全一致，不做缩放。
-        poseStack.scale(pulse, pulse, pulse);
-        poseStack.translate(-0.5, 1.0, -0.5);
-
-        int overlay = entity.getFuse() / 5 % 2 == 0
-            ? OverlayTexture.pack(OverlayTexture.u(1.0F), 10)
-            : OverlayTexture.NO_OVERLAY;
-        this.blockRenderer.renderSingleBlock(state, poseStack, buffer, packedLight, overlay, ModelData.EMPTY, null);
-        poseStack.popPose();
-
-        super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
+    @Override
+    public void submit(TntRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        pose.pushPose();
+        float pulse = 1 + TntRenderer.getSwellAmount(state.fuseRemainingInTicks);
+        pose.scale(pulse, pulse, pulse);
+        pose.translate(-0.5, 1, -0.5);
+        TntMinecartRenderer.submitWhiteSolidBlock(state.blockState, pose, collector, state.lightCoords,
+            TntRenderer.isLit(state.fuseRemainingInTicks), state.outlineColor);
+        pose.popPose();
+        super.submit(state, pose, collector, camera);
     }
 }

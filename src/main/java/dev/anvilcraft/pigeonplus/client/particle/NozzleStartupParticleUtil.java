@@ -56,6 +56,7 @@ public final class NozzleStartupParticleUtil {
                 level.addParticle(
                     AddonParticles.ROLLING_PLASMA.get(),
                     true,
+                    false,
                     pos.x,
                     pos.y,
                     pos.z,

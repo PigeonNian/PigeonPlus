@@ -22,7 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -132,7 +132,7 @@ public final class SlamManager {
             return;
         }
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         // 冷却未走完不放行（唯一的权威判断）
         if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) {
             return;
@@ -180,7 +180,7 @@ public final class SlamManager {
             return false;
         }
 
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) {
             return false;
         }
@@ -226,7 +226,7 @@ public final class SlamManager {
      * <p>沿视线找第一个可站立的方块，取其上方一格中心作为落点。
      * 找不到（看向天空/超出距离）或超出射程时返回 null。
      */
-    private static Vec3 findLandingSpot(ServerLevel level, ServerPlayer player) {
+    private static @Nullable Vec3 findLandingSpot(ServerLevel level, ServerPlayer player) {
         BlockHitResult hit = (BlockHitResult) player.pick(TARGET_RANGE, 0.0f, false);
         if (hit.getType() != HitResult.Type.BLOCK) {
             return null;
@@ -260,7 +260,7 @@ public final class SlamManager {
      * 落地结算：按滞空时长计算伤害，并对前方扇形区域生效。
      */
     public static void impact(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         Long startTime = AIRBORNE.remove(player.getUUID());
         if (startTime == null) {
             return;
@@ -307,8 +307,8 @@ public final class SlamManager {
         int rubbleCount = 60;
         for (int i = 0; i < rubbleCount; i++) {
             // 角度在 ±半角 内均匀取，半径带随机以免看起来像同心圆
-            double angle = Math.toRadians((level.random.nextDouble() * 2.0 - 1.0) * SECTOR_HALF_ANGLE);
-            double radius = SECTOR_RADIUS * Math.sqrt(level.random.nextDouble());
+            double angle = Math.toRadians((level.getRandom().nextDouble() * 2.0 - 1.0) * SECTOR_HALF_ANGLE);
+            double radius = SECTOR_RADIUS * Math.sqrt(level.getRandom().nextDouble());
             Vec3 offset = rotateY(forward, angle).scale(radius);
 
             level.sendParticles(
@@ -320,11 +320,11 @@ public final class SlamManager {
 
         // 2) 贴地的尘土环：用 DUST 画一圈偏土黄的颜色，强化“裂地”观感
         DustParticleOptions dust = new DustParticleOptions(
-            new Vector3f(0.55f, 0.45f, 0.32f), 1.6f
+            0x8C7352, 1.6f
         );
         for (int i = 0; i < 40; i++) {
-            double angle = Math.toRadians((level.random.nextDouble() * 2.0 - 1.0) * SECTOR_HALF_ANGLE);
-            Vec3 offset = rotateY(forward, angle).scale(SECTOR_RADIUS * level.random.nextDouble());
+            double angle = Math.toRadians((level.getRandom().nextDouble() * 2.0 - 1.0) * SECTOR_HALF_ANGLE);
+            Vec3 offset = rotateY(forward, angle).scale(SECTOR_RADIUS * level.getRandom().nextDouble());
             level.sendParticles(
                 dust,
                 origin.x + offset.x, groundY, origin.z + offset.z,
@@ -454,8 +454,8 @@ public final class SlamManager {
                 }
             }
 
-            target.invulnerableTime = 0;
-            target.hurt(AddonDamageTypes.seismicSlam(level, player), damage);
+            target.setInvulnerableTime(0);
+            target.hurtServer(level, AddonDamageTypes.seismicSlam(level, player), damage);
 
             // 砸地以击退为主：从玩家指向目标的方向给一个水平冲量，并略微上抬
             Vec3 push = new Vec3(toTarget.x, 0.0, toTarget.z);
@@ -464,7 +464,7 @@ public final class SlamManager {
             }
             push = push.normalize().scale(0.9).add(0.0, 0.35, 0.0);
             target.setDeltaMovement(push);
-            target.hurtMarked = true;
+            target.syncVelocity = true;
             target.fallDistance = 0.0f;
 
             target.addEffect(new MobEffectInstance(AddonMobEffects.STUN, STUN_TICKS, 0, false, true), null);

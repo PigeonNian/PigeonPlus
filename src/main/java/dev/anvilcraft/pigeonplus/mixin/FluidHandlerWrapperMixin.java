@@ -9,6 +9,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,58 +20,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FluidHandlerWrapper.class)
 public class FluidHandlerWrapperMixin {
     @ModifyExpressionValue(
-        method = "determineFilledContainer",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z"
-        )
+        method = "drainToItem",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/world/item/Items;GLASS_BOTTLE:Lnet/minecraft/world/item/Item;")
     )
-    private static boolean pigeonplus$acceptOwnBottles(
-        boolean original,
-        @Local(argsOnly = true) ItemStack emptyContainer
-    ) {
-        if (original) {
-            return true;
-        }
-        return PotionBottleTypes.isEmptyBottle(emptyContainer);
+    private Item pigeonplus$acceptOwnBottles(Item original, @Local(argsOnly = true) ItemStack container) {
+        return PotionBottleTypes.isEmptyBottle(container) ? container.getItem() : original;
     }
 
-    @ModifyExpressionValue(
-        method = "determineFilledContainer",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/item/alchemy/PotionContents;createItemStack(Lnet/minecraft/world/item/Item;Lnet/minecraft/core/Holder;)Lnet/minecraft/world/item/ItemStack;"
-        )
-    )
-    private static ItemStack pigeonplus$waterInOwnBottle(
-        ItemStack original,
-        @Local(argsOnly = true) ItemStack emptyContainer
-    ) {
-        Item filled = PotionBottleTypes.filledFor(emptyContainer);
-        if (filled == null || filled == original.getItem()) {
-            return original;
-        }
-        ItemStack water = new ItemStack(filled);
-        water.set(DataComponents.POTION_CONTENTS, new PotionContents(net.minecraft.world.item.alchemy.Potions.WATER));
-        return water;
-    }
-
-    @Inject(method = "determineFilledContainer", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "determineFilledContainer", at = @At("HEAD"), cancellable = true)
     private static void pigeonplus$determinePotionBottle(
         FluidStack drained,
         ItemStack emptyContainer,
         CallbackInfoReturnable<ItemStack> cir
     ) {
-        ItemStack resolved = cir.getReturnValue();
-        if (resolved != null && !resolved.isEmpty()) {
-            return;
-        }
-        PotionContents contents = PotionFluidUtil.getContents(drained);
-        if (contents == null || contents.potion().isEmpty()) {
-            return;
-        }
         Item filled = PotionBottleTypes.filledFor(emptyContainer);
         if (filled == null) {
+            return;
+        }
+        PotionContents contents = drained.is(Fluids.WATER) ? new PotionContents(Potions.WATER) : PotionFluidUtil.getContents(drained);
+        if (contents == null || contents.potion().isEmpty()) {
             return;
         }
         ItemStack potion = new ItemStack(filled);

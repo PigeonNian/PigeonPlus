@@ -155,7 +155,7 @@ public final class UppercutHandAnimation {
      * 缓出插值：起步快、接近终点时变慢。
      */
     private static float easeOut(float t) {
-        float inv = 1.0f - Mth.clamp(t, 0.0f, 1.0f);
+        float inv = 1.0f - Math.clamp(t, 0.0f, 1.0f);
         return 1.0f - inv * inv;
     }
 }

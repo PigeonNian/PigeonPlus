@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.mixin;
 
-import dev.anvilcraft.pigeonplus.util.HeaterCompat;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.anvilcraft.pigeonplus.util.PotionParticleUtil;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
@@ -47,30 +46,26 @@ public class LargeCauldronBlockEntityMixin {
         }
     }
 
+    @Inject(method = "tryIgnite", at = @At("RETURN"), cancellable = true)
+    private void pigeonplus$igniteMixedPropellant(boolean simulate, CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ()) {
+            return;
+        }
+        LargeCauldronBlockEntity main = ((LargeCauldronBlockEntity) (Object) this).getMainPart();
+        if (main.isIgnited() || !NozzleExhaustUtil.hasAnyPropellant(main)) {
+            return;
+        }
+        // 推进剂按整锅配方匹配，不需要像单层可燃流体那样调整层序。
+        if (!simulate) {
+            main.setIgnited(true);
+        }
+        cir.setReturnValue(true);
+    }
+
     @Inject(method = "canIgniteTopFluid", at = @At("RETURN"), cancellable = true)
     private void pigeonplus$allowMixedPropellantIgnition(CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValueZ()
             && NozzleExhaustUtil.hasAnyPropellant((LargeCauldronBlockEntity) (Object) this)) {
-            cir.setReturnValue(true);
-        }
-    }
-
-    @Inject(method = "isActiveRecipeHelper", at = @At("RETURN"), cancellable = true)
-    private static void pigeonplus$acceptHeatingBlenderAsHelper(
-        BlockState state,
-        CallbackInfoReturnable<Boolean> cir
-    ) {
-        if (!cir.getReturnValueZ() && HeaterCompat.isHeatingElectricBlender(state)) {
-            cir.setReturnValue(true);
-        }
-    }
-
-    @Inject(method = "isActiveHeatingHelper", at = @At("RETURN"), cancellable = true)
-    private static void pigeonplus$acceptHeatingBlenderAsHeatingHelper(
-        BlockState state,
-        CallbackInfoReturnable<Boolean> cir
-    ) {
-        if (!cir.getReturnValueZ() && HeaterCompat.isHeatingElectricBlender(state)) {
             cir.setReturnValue(true);
         }
     }

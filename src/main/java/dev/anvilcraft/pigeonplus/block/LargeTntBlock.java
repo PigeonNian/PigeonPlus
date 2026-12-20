@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.pigeonplus.entity.LargeTntEntity;
 import dev.dubhe.anvilcraft.api.hammer.IHammerRemovable;
 import dev.dubhe.anvilcraft.block.multipart.SimpleMultiPartBlock;
@@ -26,15 +25,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 
 public class LargeTntBlock extends SimpleMultiPartBlock<Cube3x3PartHalf> implements IHammerRemovable {
-    public static final MapCodec<LargeTntBlock> CODEC = simpleCodec(LargeTntBlock::new);
     public static final EnumProperty<Cube3x3PartHalf> PART =
         EnumProperty.create("part", Cube3x3PartHalf.class);
     private static final int ACTIVATION_CHECK_DELAY = 1;
@@ -43,11 +42,6 @@ public class LargeTntBlock extends SimpleMultiPartBlock<Cube3x3PartHalf> impleme
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
             .setValue(PART, Cube3x3PartHalf.BOTTOM_CENTER));
-    }
-
-    @Override
-    protected MapCodec<? extends Block> codec() {
-        return CODEC;
     }
 
     @Override
@@ -70,14 +64,14 @@ public class LargeTntBlock extends SimpleMultiPartBlock<Cube3x3PartHalf> impleme
         return original.setValue(PART, Cube3x3PartHalf.MID_CENTER);
     }
 
-    public static String getModelName(BlockState state) {
-        return state.hasProperty(PART) && state.getValue(PART) == Cube3x3PartHalf.MID_CENTER
+    public static String getModelName(Cube3x3PartHalf part) {
+        return part == Cube3x3PartHalf.MID_CENTER
             ? "large_tnt"
             : "large_tnt_part";
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean propagatesSkylightDown(BlockState state) {
         return true;
     }
 
@@ -100,7 +94,7 @@ public class LargeTntBlock extends SimpleMultiPartBlock<Cube3x3PartHalf> impleme
         Level level,
         BlockPos pos,
         Block neighborBlock,
-        BlockPos neighborPos,
+        @Nullable Orientation orientation,
         boolean movedByPiston
     ) {
         if (level.isClientSide() || !state.is(this)) {
@@ -176,7 +170,7 @@ public class LargeTntBlock extends SimpleMultiPartBlock<Cube3x3PartHalf> impleme
         }
         if (!player.getAbilities().instabuild) {
             if (flint) {
-                held.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
+                held.hurtAndBreak(1, player, hand);
             } else {
                 held.consume(1, player);
             }
@@ -188,12 +182,12 @@ public class LargeTntBlock extends SimpleMultiPartBlock<Cube3x3PartHalf> impleme
     @Override
     protected void onExplosionHit(
         BlockState state,
-        Level level,
+        ServerLevel level,
         BlockPos pos,
         Explosion explosion,
         BiConsumer<ItemStack, BlockPos> dropConsumer
     ) {
-        if (!level.isClientSide() && this.igniteByExplosion(level, pos)) {
+        if (this.igniteByExplosion(level, pos)) {
             return;
         }
         super.onExplosionHit(state, level, pos, explosion, dropConsumer);
@@ -203,7 +197,7 @@ public class LargeTntBlock extends SimpleMultiPartBlock<Cube3x3PartHalf> impleme
         if (level.isClientSide()) {
             return false;
         }
-        return this.prime(level, pos, level.getBlockState(pos), null, level.random.nextInt(20) + 10);
+        return this.prime(level, pos, level.getBlockState(pos), null, level.getRandom().nextInt(20) + 10);
     }
 
     private boolean prime(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity igniter, int fuse) {

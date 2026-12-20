@@ -2,8 +2,6 @@
   "replace": false,
   "values": [
     "anvilcraft_pigeon_plus:liquid_hydrogen",
-    "anvilcraft_pigeon_plus:flowing_liquid_hydrogen",
-    "anvilcraft_pigeon_plus:liquefied_biogas",
-    "anvilcraft_pigeon_plus:flowing_liquefied_biogas"
+    "anvilcraft_pigeon_plus:liquefied_biogas"
   ]
 }

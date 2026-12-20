@@ -36,7 +36,7 @@ apply from: "$rootDir/gradle/scripts/publishing.gradle"
 apply from: "$rootDir/gradle/scripts/resources.gradle"
 apply from: "$rootDir/dependencies.gradle"
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version)
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
@@ -71,21 +71,20 @@ def regressionTest = tasks.register('regressionTest') {
     dependsOn regressions
 }
 
+// 回归用例通过 JavaExec 启用断言，Gradle 的 JUnit 扫描器无法发现这些 main 入口。
+tasks.named('test', Test) {
+    dependsOn regressionTest
+    failOnNoDiscoveredTests = false
+}
 check.dependsOn regressionTest
 
-// 需要真实注册表和世界的检查只在指定的测试运行中加载。
-if (providers.gradleProperty('verifyCauldron').isPresent() || providers.gradleProperty('verifyStasis').isPresent()) {
+// 流体组件在服务端加载数据包后才可用，容器和世界测试共用测试服务器。
+if (providers.gradleProperty('verifyStasis').isPresent() || providers.gradleProperty('verifyCauldron').isPresent()) {
     neoForge.mods.named(mod_id) {
         sourceSet(sourceSets.test)
     }
-}
-if (providers.gradleProperty('verifyStasis').isPresent()) {
     neoForge.runs.named('gameTestServer') {
         gameDirectory = layout.buildDirectory.dir('stasisGameTest')
-    }
-}
-if (providers.gradleProperty('verifyCauldron').isPresent()) {
-    neoForge.runs.named('data') {
         jvmArgument '-ea:dev.anvilcraft.pigeonplus.event.CauldronReactionTest'
     }
 }

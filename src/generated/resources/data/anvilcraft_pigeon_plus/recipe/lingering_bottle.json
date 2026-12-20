@@ -1,13 +1,8 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
-    "A": {
-      "item": "minecraft:dragon_breath"
-    },
-    "G": {
-      "item": "minecraft:glass_bottle"
-    }
+    "A": "minecraft:dragon_breath",
+    "G": "minecraft:glass_bottle"
   },
   "pattern": [
     "GGG",
@@ -15,7 +10,6 @@
     "GGG"
   ],
   "result": {
-    "count": 1,
     "id": "anvilcraft_pigeon_plus:lingering_bottle"
   }
 }

@@ -1,17 +1,16 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.lib.v2.util.ShapeUtil;
 import dev.anvilcraft.pigeonplus.block.state.LargeCreamyBreadRollPart;
 import dev.anvilcraft.pigeonplus.init.ModCriterionTriggers;
 import dev.dubhe.anvilcraft.api.hammer.IHammerRemovable;
 import dev.dubhe.anvilcraft.block.multipart.FlexibleMultiPartBlock;
-import dev.dubhe.anvilcraft.util.PlayerUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,7 +19,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
@@ -29,16 +29,14 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.ItemAbilities;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -46,12 +44,11 @@ import java.util.List;
 import java.util.Map;
 
 public class LargeCreamyBreadRollBlock
-    extends FlexibleMultiPartBlock<LargeCreamyBreadRollPart, DirectionProperty, Direction>
+    extends FlexibleMultiPartBlock<LargeCreamyBreadRollPart, EnumProperty<Direction>, Direction>
     implements IHammerRemovable {
-    public static final MapCodec<LargeCreamyBreadRollBlock> CODEC = simpleCodec(LargeCreamyBreadRollBlock::new);
     public static final EnumProperty<LargeCreamyBreadRollPart> PART =
         EnumProperty.create("part", LargeCreamyBreadRollPart.class);
-    public static final DirectionProperty FACING = DirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = DirectionalBlock.FACING;
     public static final BooleanProperty CONNECTED_FRONT = BooleanProperty.create("connected_front");
     public static final BooleanProperty CONNECTED_BACK = BooleanProperty.create("connected_back");
     private static final int FOOD_LEVEL = 15;
@@ -81,11 +78,6 @@ public class LargeCreamyBreadRollBlock
     }
 
     @Override
-    protected MapCodec<? extends Block> codec() {
-        return CODEC;
-    }
-
-    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(CONNECTED_FRONT, CONNECTED_BACK);
@@ -102,7 +94,7 @@ public class LargeCreamyBreadRollBlock
     }
 
     @Override
-    public DirectionProperty getAdditionalProperty() {
+    public EnumProperty<Direction> getAdditionalProperty() {
         return FACING;
     }
 
@@ -152,16 +144,18 @@ public class LargeCreamyBreadRollBlock
     }
 
     @Override
-    public BlockState updateShape(
+    protected BlockState updateShape(
         BlockState state,
-        Direction directionToNeighbour,
-        BlockState neighbourState,
-        LevelAccessor level,
+        LevelReader level,
+        ScheduledTickAccess ticks,
         BlockPos pos,
-        BlockPos neighbourPos
+        Direction directionToNeighbour,
+        BlockPos neighbourPos,
+        BlockState neighbourState,
+        RandomSource random
     ) {
         BlockState updated = super.updateShape(
-            state, directionToNeighbour, neighbourState, level, pos, neighbourPos);
+            state, level, ticks, pos, directionToNeighbour, neighbourPos, neighbourState, random);
         if (!updated.is(this)) {
             return updated;
         }
@@ -201,12 +195,10 @@ public class LargeCreamyBreadRollBlock
         return mainPos.relative(direction).equals(neighbourMainPos);
     }
 
-    public static String getModelName(BlockState state) {
-        if (!state.getValue(PART).isMain()) {
+    public static String getModelName(LargeCreamyBreadRollPart part, boolean front, boolean back) {
+        if (!part.isMain()) {
             return "large_creamy_bread_roll_part";
         }
-        boolean front = state.getValue(CONNECTED_FRONT);
-        boolean back = state.getValue(CONNECTED_BACK);
         if (front && back) {
             return "large_creamy_bread_roll_part2";
         }
@@ -242,7 +234,7 @@ public class LargeCreamyBreadRollBlock
         level.playSound(
             null,
             pos,
-            SoundEvents.GENERIC_EAT,
+            SoundEvents.GENERIC_EAT.value(),
             SoundSource.PLAYERS,
             1.0F,
             1.0F + (level.getRandom().nextFloat() - level.getRandom().nextFloat()) * 0.4F
@@ -258,7 +250,7 @@ public class LargeCreamyBreadRollBlock
         }
         this.refreshNeighbourConnections(level, parts);
         level.gameEvent(player, GameEvent.BLOCK_DESTROY, pos);
-        stack.hurtAndBreak(1, player, PlayerUtil.handToSlot(hand));
+        stack.hurtAndBreak(1, player, hand);
         if (player instanceof ServerPlayer serverPlayer) {
             ModCriterionTriggers.BREAD_ROLL_EATEN.get().trigger(serverPlayer);
         }
@@ -294,7 +286,7 @@ public class LargeCreamyBreadRollBlock
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean propagatesSkylightDown(BlockState state) {
         return true;
     }
 

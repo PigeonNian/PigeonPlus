@@ -10,7 +10,7 @@ import mezz.jei.api.gui.ITickTimer;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.category.IRecipeCategory;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -66,7 +66,7 @@ abstract class LargeCauldronCategory<T> implements IRecipeCategory<T> {
         return 14 + index / 2 * 19;
     }
 
-    void drawGrid(GuiGraphics graphics, int inputs) {
+    void drawGrid(GuiGraphicsExtractor graphics, int inputs) {
         for (int index = 0; index < inputs; index++) {
             slot.draw(graphics, inputX(index), inputY(index));
         }
@@ -75,26 +75,24 @@ abstract class LargeCauldronCategory<T> implements IRecipeCategory<T> {
         drawCauldron(graphics);
     }
 
-    void drawSingleInput(GuiGraphics graphics, int x, int y) {
+    void drawSingleInput(GuiGraphicsExtractor graphics, int x, int y) {
         slot.draw(graphics, x, y);
         slot.draw(graphics, OUTPUT_X, OUTPUT_Y);
         drawCatalysts(graphics);
         drawCauldron(graphics);
     }
 
-    private void drawCatalysts(GuiGraphics graphics) {
+    private void drawCatalysts(GuiGraphicsExtractor graphics) {
         slot.draw(graphics, CATALYST_X, BLENDER_Y);
         slot.draw(graphics, CATALYST_X, REQUIREMENT_Y);
     }
 
-    private void drawCauldron(GuiGraphics guiGraphics) {
+    private void drawCauldron(GuiGraphicsExtractor guiGraphics) {
         this.arrowIn.draw(guiGraphics, 47, 30);
         this.arrowOut.draw(guiGraphics, 99, 29);
 
         float anvilYOffset = JeiRenderHelper.getAnvilAnimationOffset(this.timer) / 3F;
-        RenderSupport.renderBlock(
-            guiGraphics, this.giantAnvil, 81, 23 + anvilYOffset, 20, MODEL_SCALE, RenderSupport.SINGLE_BLOCK);
-        RenderSupport.renderBlock(
-            guiGraphics, this.largeCauldron, 81, 45, 10, MODEL_SCALE, RenderSupport.SINGLE_BLOCK);
+        RenderSupport.renderBlockAt(guiGraphics, this.largeCauldron, 81, 45, MODEL_SCALE);
+        RenderSupport.renderBlockAt(guiGraphics, this.giantAnvil, 81, 23 + anvilYOffset, MODEL_SCALE);
     }
 }

@@ -7,8 +7,7 @@ import dev.anvilcraft.pigeonplus.util.SkillGate;
 import dev.anvilcraft.pigeonplus.util.UppercutAscentRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * 客户端侧的上勾拳状态：Shift 单击触发 + 上升阶段。
@@ -81,7 +80,7 @@ public final class UppercutClientState {
             return;
         }
 
-        PacketDistributor.sendToServer(new UppercutRequestPacket());
+        ClientPacketDistributor.sendToServer(new UppercutRequestPacket());
     }
 
     /**
@@ -110,7 +109,7 @@ public final class UppercutClientState {
             return 0.0f;
         }
         float elapsed = SWING_DURATION - (swingTicks - partialTick);
-        return Mth.clamp(elapsed / SWING_DURATION, 0.0f, 1.0f);
+        return Math.clamp(elapsed / SWING_DURATION, 0.0f, 1.0f);
     }
 
     /**

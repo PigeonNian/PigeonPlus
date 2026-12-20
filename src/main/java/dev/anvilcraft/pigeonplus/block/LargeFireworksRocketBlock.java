@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.lib.v2.util.ShapeUtil;
 import dev.anvilcraft.pigeonplus.block.entity.LargeFireworksRocketBlockEntity;
 import dev.anvilcraft.pigeonplus.block.state.LargeFireworksRocketPart;
@@ -9,7 +8,7 @@ import dev.anvilcraft.pigeonplus.entity.LargeFireworksRocketSeatEntity;
 import dev.dubhe.anvilcraft.api.hammer.IHammerRemovable;
 import dev.dubhe.anvilcraft.block.multipart.AbstractMultiPartBlock;
 import dev.dubhe.anvilcraft.block.multipart.SimpleMultiPartBlock;
-import dev.dubhe.anvilcraft.item.AnvilHammerItem;
+import dev.dubhe.anvilcraft.item.tool.AnvilHammerItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -22,7 +21,6 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,7 +36,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.pathfinder.PathComputationType;
@@ -48,7 +45,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -58,7 +55,6 @@ import java.util.UUID;
 
 public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFireworksRocketPart>
     implements IHammerRemovable, EntityBlock {
-    public static final MapCodec<LargeFireworksRocketBlock> CODEC = simpleCodec(LargeFireworksRocketBlock::new);
     public static final EnumProperty<LargeFireworksRocketPart> PART =
         EnumProperty.create("part", LargeFireworksRocketPart.class);
     /**
@@ -67,7 +63,7 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
      * <p>用原版 {@code FACING}（南北东西四向）而非自建属性，好处是直接复用原版
      * blockstate 的 {@code y} 旋转约定（north=0 / east=90 / south=180 / west=270）。
      */
-    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     
     /**
      * 整支火箭的碰撞轮廓，由三段模型的 elements 逐盒平移而来（1/16 单位，以主部件角为原点）。
@@ -105,11 +101,6 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
     }
 
     @Override
-    protected MapCodec<? extends Block> codec() {
-        return CODEC;
-    }
-
-    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(PART, FACING);
     }
@@ -131,7 +122,7 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
      * 它只负责检查空间并转发到这里。
      */
     @Override
-    public BlockState getPlacementState(BlockPlaceContext context) {
+    public @Nullable BlockState getPlacementState(BlockPlaceContext context) {
         BlockState state = super.getPlacementState(context);
         if (state == null) {
             return null;
@@ -245,14 +236,14 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
             if (seat.isVehicle()) {
                 return InteractionResult.PASS;
             }
-            player.startRiding(seat, true);
+            player.startRiding(seat, true, true);
             return InteractionResult.CONSUME;
         }
         // 座位落在结构顶面中心（顶面那一格的上面一格）。
         LargeFireworksRocketSeatEntity seat = new LargeFireworksRocketSeatEntity(
             serverLevel, top.getX() + 0.5, top.getY(), top.getZ() + 0.5);
         serverLevel.addFreshEntity(seat);
-        player.startRiding(seat, true);
+        player.startRiding(seat, true, true);
         return InteractionResult.CONSUME;
     }
 
@@ -322,12 +313,12 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
         if (rider != null) {
             // 强制上马：乘客自身的 canRide 检查（例如潜行）在这里不适用。
             // 刻意不给免伤——坐在火箭顶上被自己的烟花炸死是预期行为。
-            rider.startRiding(rocket, true);
+            rider.startRiding(rocket, true, true);
         }
         // 与 TNT 一致：创造模式不消耗
         if (!player.getAbilities().instabuild) {
             if (held.is(Items.FLINT_AND_STEEL)) {
-                held.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
+                held.hurtAndBreak(1, player, hand);
             } else {
                 held.consume(1, player);
             }
@@ -351,12 +342,11 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
             return InteractionResult.PASS;
         }
         if (fireworks.isPearlFull()) {
-            player.displayClientMessage(
+            player.sendOverlayMessage(
                 Component.translatable(
                     "message.anvilcraft_pigeon_plus.large_fireworks_rocket.pearl_full",
                     LargeFireworksRocketBlockEntity.MAX_PEARLS
-                ),
-                true
+                )
             );
             return InteractionResult.FAIL;
         }
@@ -370,13 +360,12 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
             null, mainPos, SoundEvents.ENDER_PEARL_THROW, SoundSource.BLOCKS,
             1.0F, 1.0F
         );
-        player.displayClientMessage(
+        player.sendOverlayMessage(
             Component.translatable(
                 "message.anvilcraft_pigeon_plus.large_fireworks_rocket.pearl_installed",
                 fireworks.getPearlCount(),
                 LargeFireworksRocketBlockEntity.MAX_PEARLS
-            ),
-            true
+            )
         );
         return InteractionResult.CONSUME;
     }
@@ -396,12 +385,11 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
             return InteractionResult.PASS;
         }
         if (fireworks.isFull()) {
-            player.displayClientMessage(
+            player.sendOverlayMessage(
                 Component.translatable(
                     "message.anvilcraft_pigeon_plus.large_fireworks_rocket.full",
                     LargeFireworksRocketBlockEntity.MAX_STARS
-                ),
-                true
+                )
             );
             return InteractionResult.FAIL;
         }
@@ -419,13 +407,12 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
             null, mainPos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS,
             1.0F, 1.0F
         );
-        player.displayClientMessage(
+        player.sendOverlayMessage(
             Component.translatable(
                 "message.anvilcraft_pigeon_plus.large_fireworks_rocket.installed",
                 fireworks.getStarCount(),
                 LargeFireworksRocketBlockEntity.MAX_STARS
-            ),
-            true
+            )
         );
         return InteractionResult.CONSUME;
     }
@@ -446,7 +433,7 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
      */
     @Override
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        List<ItemStack> drops = super.getDrops(state, params);
+        List<ItemStack> drops = new ArrayList<>(super.getDrops(state, params));
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
             instanceof LargeFireworksRocketBlockEntity fireworks) {
             for (FireworkExplosion explosion : fireworks.getExplosions()) {
@@ -467,7 +454,7 @@ public class LargeFireworksRocketBlock extends SimpleMultiPartBlock<LargeFirewor
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean propagatesSkylightDown(BlockState state) {
         // 靠模型轮廓判断：箭体内部是实心整格（不向下透光），边缘与尾翼则是部分占位。
         return !Block.isShapeFullBlock(this.getPartShape(state)) && state.getFluidState().isEmpty();
     }

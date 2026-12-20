@@ -1,26 +1,18 @@
 package dev.anvilcraft.pigeonplus.entity;
 
-import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
+import com.mojang.serialization.Codec;
 import dev.anvilcraft.pigeonplus.client.render.LargeFireworksRocketBurst;
 import dev.anvilcraft.pigeonplus.init.AddonDamageTypes;
 import dev.anvilcraft.pigeonplus.init.AddonEntities;
 import dev.dubhe.anvilcraft.block.entity.celestial.CelestialTravelManager;
-import lombok.Getter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +25,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.ItemStack;
@@ -41,11 +35,13 @@ import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
@@ -133,9 +129,6 @@ public class LargeFireworksRocketEntity extends Entity {
      */
     public static final int MAX_PEARLS = 4;
 
-    /** 月球维度（AnvilCraft 本体）。 */
-    private static final ResourceKey<Level> MUN_LEVEL =
-        ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("anvilcraft", "mun"));
     /** 登月所需高度（格）。与本体 {@code MunTravelEventListener.ESCAPE_HEIGHT} 一致。 */
     private static final double ESCAPE_HEIGHT = 512.0;
     /**
@@ -150,18 +143,7 @@ public class LargeFireworksRocketEntity extends Entity {
     /**
      * 已飞行 tick 数。
      */
-    @Getter
     private int life;
-
-    /**
-     * 客户端插值状态：从服务端位置包收到的目标点，以及还要几 tick 走完。
-     */
-    private int lerpSteps;
-    private double lerpX;
-    private double lerpY;
-    private double lerpZ;
-    private double lerpYRot;
-    private double lerpXRot;
 
     /**
      * 本次飞行的登月判定结果：{@code null} = 还没掷过骰。
@@ -211,7 +193,6 @@ public class LargeFireworksRocketEntity extends Entity {
      * 装填的珍珠各自绑定的玩家。
 
      */
-    @Getter
     private List<UUID> pearlOwners = List.of();
 
     /**
@@ -359,6 +340,14 @@ public class LargeFireworksRocketEntity extends Entity {
         this.entityData.set(DATA_DETONATING, detonating);
     }
 
+    public List<UUID> getPearlOwners() {
+        return this.pearlOwners;
+    }
+
+    public int getLife() {
+        return this.life;
+    }
+
     private void setLife(int life) {
         this.life = life;
     }
@@ -371,47 +360,9 @@ public class LargeFireworksRocketEntity extends Entity {
         this.entityData.set(DATA_FUSE, fuse);
     }
 
-    private void lerpClientStep() {
-        if (this.lerpSteps > 0) {
-            this.lerpPositionAndRotationStep(
-                this.lerpSteps, this.lerpX, this.lerpY, this.lerpZ, this.lerpYRot, this.lerpXRot);
-            this.lerpSteps--;
-        }
-    }
-
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
-        this.lerpX = x;
-        this.lerpY = y;
-        this.lerpZ = z;
-        this.lerpYRot = yRot;
-        this.lerpXRot = xRot;
-        this.lerpSteps = steps;
-    }
-
-    @Override
-    public double lerpTargetX() {
-        return this.lerpSteps > 0 ? this.lerpX : this.getX();
-    }
-
-    @Override
-    public double lerpTargetY() {
-        return this.lerpSteps > 0 ? this.lerpY : this.getY();
-    }
-
-    @Override
-    public double lerpTargetZ() {
-        return this.lerpSteps > 0 ? this.lerpZ : this.getZ();
-    }
-
-    @Override
-    public float lerpTargetXRot() {
-        return this.lerpSteps > 0 ? (float) this.lerpXRot : this.getXRot();
-    }
-
-    @Override
-    public float lerpTargetYRot() {
-        return this.lerpSteps > 0 ? (float) this.lerpYRot : this.getYRot();
+    protected InterpolationHandler createInterpolationHandler() {
+        return LinearInterpolationHandler.create(this);
     }
 
     @Override
@@ -423,15 +374,8 @@ public class LargeFireworksRocketEntity extends Entity {
             this.tickClientBurst();
             return;
         }
-        // 客户端不跑推力积分，只把服务端位置插值过来（见 lerpTo 的说明）。
-        //
-        // 两端各跑一份物理看似更跟手，实际正是抖动的根源：life 不参与网络同步，
-        // 客户端从 0 起算、服务端从点火那一刻起算，两者必然错开几 tick；
-        // 而推力随 life 递增，于是每 tick 的位移量都不同，客户端位置持续偏离服务端，
-        // 服务端每 tick 发来的位置包再把它硬拽回去一次——高帧率下就是「一卡一卡」。
+        // 客户端在 commonTick 中插值，只推进尾焰计时，避免重复计算随时间变化的推力。
         if (this.level().isClientSide()) {
-            this.lerpClientStep();
-            // 仍然推进 life：尾焰的疏密节奏用它取模，不推进会让烟羽每 tick 都喷。
             this.setLife(this.getLife() + 1);
             this.spawnClientTrail();
             return;
@@ -507,12 +451,12 @@ public class LargeFireworksRocketEntity extends Entity {
             || !overworld.dimension().equals(Level.OVERWORLD)) {
             return false;
         }
-        long time = Math.abs(Math.floorMod(overworld.getDayTime(), 24000L) - MIDNIGHT);
+        long time = Math.abs(Math.floorMod(overworld.getOverworldClockTime(), 24000L) - MIDNIGHT);
         if (time > MIDNIGHT_WINDOW) {
             return false;
         }
         MinecraftServer server = overworld.getServer();
-        ServerLevel mun = server.getLevel(MUN_LEVEL);
+        ServerLevel mun = server.getLevel(CelestialTravelManager.MUN_LEVEL);
         if (mun == null) {
             return false;
         }
@@ -568,7 +512,7 @@ public class LargeFireworksRocketEntity extends Entity {
         double angle = random.nextDouble() * (Math.PI * 2.0);
         double distance = ARRIVAL_MIN_DISTANCE
             + random.nextDouble() * (ARRIVAL_MAX_DISTANCE - ARRIVAL_MIN_DISTANCE);
-        BlockPos spawn = mun.getSharedSpawnPos();
+        BlockPos spawn = mun.getWorldBorderAdjustedRespawnData(mun.getRespawnData()).pos();
         BlockPos landing = CelestialTravelManager.findSafeSurfaceLandingPos(
             mun,
             new BlockPos(
@@ -580,14 +524,16 @@ public class LargeFireworksRocketEntity extends Entity {
         if (landing == null) {
             return;
         }
-        player.changeDimension(new DimensionTransition(
+        if (player.teleport(new TeleportTransition(
             mun,
             Vec3.atBottomCenterOf(landing),
             Vec3.ZERO,
             player.getYRot(),
             player.getXRot(),
-            DimensionTransition.DO_NOTHING
-        ));
+            TeleportTransition.DO_NOTHING
+        )) == null) {
+            return;
+        }
         dev.anvilcraft.pigeonplus.init.ModCriterionTriggers.ROCKET_MOON_ARRIVAL.get().trigger(player);
     }
 
@@ -635,7 +581,7 @@ public class LargeFireworksRocketEntity extends Entity {
             if (damage <= 0.0F) {
                 continue;
             }
-            target.hurt(source, damage);
+            target.hurtServer(serverLevel, source, damage);
             double push = (BLAST_RADIUS - distance) / BLAST_RADIUS * 2.0;
             Vec3 pushDir = target.position().subtract(x, y, z);
             if (pushDir.lengthSqr() > 1.0E-4) {
@@ -663,26 +609,7 @@ public class LargeFireworksRocketEntity extends Entity {
         return entity.getRootVehicle() == this;
     }
 
-    /**
-     * 让所有乘客必死，死因显示为「逃逸塔没有启动」。
-     *
-     * <p>用一次 {@code hurt} 打出致死伤害，而不是先 {@code kill()} 再补 {@code hurt}：
-     * {@code kill()} 本身就是 {@code hurt(genericKill, MAX_VALUE)}，调用后实体立即进入
-     * 死亡状态，后续 {@code hurt} 会被 {@code isDeadOrDying()} 挡掉，
-     * 死亡消息就会显示成原版的 {@code genericKill} 而非这里的自定义死因。
-     *
-     * <p>伤害取 {@code Float.MAX_VALUE}：这是剧情性的确定死亡，不该被护甲、抗性提升、
-     * 伤害吸收或无敌帧削减，也不该出现「掉一半血活下来」的中间态。
-     *
-     * <p>生物走 {@code hurt} 以便带上死因文案；非生物（如乘客再载着的盔甲架）
-     * 拿不到死亡消息，直接 {@code kill()} 掉，免得留在原地。
-     * 原版 {@code Entity#hurt} 只做标记、不会致死，所以这里必须分开处理。
-     *
-     * <p>取递归乘客（含间接）而非 {@link #getPassengers()}：范围伤害已按 {@link #isRider}
-     * 把间接乘客排除在外，这里要一并处理，否则它会既不吃爆炸也不被判死。
-     *
-     * <p>先拷贝再遍历：死亡会触发 {@code stopRiding} 改动乘客列表。
-     */
+    /** 用专用伤害源记录乘客死因，间接乘客也需要参与结算。 */
     private void killRiders(ServerLevel level) {
         // getIndirectPassengers() 是惰性视图，先实体化再遍历：死亡会改动乘客列表。
         List<Entity> riders = new ArrayList<>();
@@ -697,9 +624,9 @@ public class LargeFireworksRocketEntity extends Entity {
                     .trigger(serverPlayer);
             }
             if (rider instanceof LivingEntity) {
-                rider.hurt(source, Float.MAX_VALUE);
+                rider.hurtServer(level, source, Float.MAX_VALUE);
             } else {
-                rider.kill();
+                rider.kill(level);
             }
         }
     }
@@ -855,7 +782,7 @@ public class LargeFireworksRocketEntity extends Entity {
         List<FireworkExplosion> explosions = this.getExplosions();
         if (explosions.isEmpty()) {
             this.level().createFireworks(
-                this.getX(), this.blastY(), this.getZ(), 0.0, 0.0, 0.0, explosions
+                this.getX(), this.blastY(), this.getZ(), 0, 0, 0, explosions, !this.isSilent()
             );
             return;
         }
@@ -911,62 +838,30 @@ public class LargeFireworksRocketEntity extends Entity {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.putInt("Life", this.getLife());
-        tag.putInt("Fuse", this.getFuse());
-        tag.put("FireworksItem", this.entityData.get(DATA_FIREWORKS_ITEM).save(this.registryAccess()));
-        // 存起爆进度，避免起爆途中卸载区块后实体永不消失。
-        // 客户端序号不必存档：可由 DETONATING 与爆炸列表重新推导。
-        tag.putBoolean("Detonating", this.isDetonating());
-        tag.putInt("BurstTicks", this.burstTicks);
-        tag.putString("Facing", this.getFacing().getSerializedName());
-        tag.putInt("Pearls", this.getPearls());
-        if (!this.pearlOwners.isEmpty()) {
-            ListTag owners = new ListTag();
-            for (UUID owner : this.pearlOwners) {
-                owners.add(StringTag.valueOf(owner.toString()));
-            }
-            tag.put("PearlOwners", owners);
-        }
-        // 存下登月判定，否则区块重载会重掷骰子：一次已判失败的飞行可能因此又成功。
+    protected void addAdditionalSaveData(ValueOutput output) {
+        output.putInt("Life", this.life);
+        output.putInt("Fuse", this.getFuse());
+        output.store("FireworksItem", ItemStack.CODEC, this.entityData.get(DATA_FIREWORKS_ITEM));
+        output.putBoolean("Detonating", this.isDetonating());
+        output.putInt("BurstTicks", this.burstTicks);
+        output.store("Facing", Direction.CODEC, this.getFacing());
+        output.store("PearlOwners", UUIDUtil.STRING_CODEC.listOf(), this.pearlOwners);
+        // 区块重载后沿用本次飞行的判定，避免重复掷骰。
         if (this.moonTravelSucceeds != null) {
-            tag.putBoolean("MoonTravelSucceeds", this.moonTravelSucceeds);
+            output.putBoolean("MoonTravelSucceeds", this.moonTravelSucceeds);
         }
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
-        this.setLife(tag.getInt("Life"));
-        this.setFuse(tag.contains("Fuse") ? tag.getInt("Fuse") : DEFAULT_FUSE);
-        if (tag.contains("FireworksItem", Tag.TAG_COMPOUND)) {
-            this.entityData.set(
-                DATA_FIREWORKS_ITEM,
-                ItemStack.parse(this.registryAccess(), tag.getCompound("FireworksItem"))
-                    .orElseGet(() -> new ItemStack(Items.FIREWORK_ROCKET))
-            );
-        }
-        this.setDetonating(tag.getBoolean("Detonating"));
-        this.burstTicks = tag.getInt("BurstTicks");
-        List<UUID> owners = new ArrayList<>();
-        if (tag.contains("PearlOwners", Tag.TAG_LIST)) {
-            for (Tag element : tag.getList("PearlOwners", Tag.TAG_STRING)) {
-                try {
-                    owners.add(UUID.fromString(element.getAsString()));
-                } catch (IllegalArgumentException error) {
-                    AnvilCraftPigeonPlus.LOGGER.warn(
-                        "巨型烟花：无法解析珍珠归属的 UUID，已跳过：{}", element.getAsString());
-                }
-            }
-        }
-        this.setPearlOwners(owners);
-        // 只有存过才恢复，没存过就保持 null（= 尚未判定），让它照常在飞行中掷骰。
-        if (tag.contains("MoonTravelSucceeds")) {
-            this.moonTravelSucceeds = tag.getBoolean("MoonTravelSucceeds");
-        }
-        Direction.CODEC.parse(NbtOps.INSTANCE, tag.get("Facing"))
-            .resultOrPartial(error -> AnvilCraftPigeonPlus.LOGGER.warn(
-                "巨型烟花：无法读取朝向，按北处理：{}", error))
-            .ifPresent(this::setFacing);
+    protected void readAdditionalSaveData(ValueInput input) {
+        this.setLife(input.getIntOr("Life", 0));
+        this.setFuse(input.getIntOr("Fuse", DEFAULT_FUSE));
+        input.read("FireworksItem", ItemStack.CODEC).ifPresent(stack -> this.entityData.set(DATA_FIREWORKS_ITEM, stack));
+        this.setDetonating(input.getBooleanOr("Detonating", false));
+        this.burstTicks = input.getIntOr("BurstTicks", 0);
+        this.setPearlOwners(input.read("PearlOwners", UUIDUtil.STRING_CODEC.listOf()).orElse(List.of()));
+        this.moonTravelSucceeds = input.read("MoonTravelSucceeds", Codec.BOOL).orElse(null);
+        this.setFacing(input.read("Facing", Direction.CODEC).orElse(Direction.NORTH));
     }
 
     /**
@@ -982,19 +877,6 @@ public class LargeFireworksRocketEntity extends Entity {
         return new Vec3(0.0, BODY_HEIGHT, 0.0);
     }
 
-    /**
-     * 剔除用的包围箱要比实体本身高一些。
-     *
-     * <p>装了末影珍珠时，那颗珍珠悬在 {@link #PEARL_RENDER_HEIGHT}（约 9.6 格）处，
-     * 而实体自身只有 9 格高；{@code EntityRenderer#shouldRender} 用的是
-     * {@code getBoundingBoxForCulling().inflate(0.5)}，顶到 9.5 就没了，
-     * 珍珠会连同整支火箭一起被视锥剔除。这里把它抬到珍珠之上。
-     */
-    @Override
-    public @NonNull AABB getBoundingBoxForCulling() {
-        return super.getBoundingBoxForCulling().expandTowards(0.0, PEARL_RENDER_HEIGHT + 1.0 - BODY_HEIGHT, 0.0);
-    }
-
     @Override
     public boolean isPickable() {
         return false;
@@ -1006,7 +888,7 @@ public class LargeFireworksRocketEntity extends Entity {
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
         return false;
     }
 

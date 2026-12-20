@@ -76,7 +76,7 @@ public final class LargeTntExplosion {
             if (entity.position().distanceTo(center) > radius) {
                 continue;
             }
-            entity.hurt(level.damageSources().explosion(source, source), damage);
+            entity.hurtServer(level, level.damageSources().explosion(source, source), damage);
         }
     }
 
@@ -154,7 +154,7 @@ public final class LargeTntExplosion {
             if (distance <= LargeTntEntity.PROBABILITY_RADIUS) {
                 double chance = probability(distance, LargeTntEntity.BLAST_RADIUS,
                     LargeTntEntity.PROBABILITY_RADIUS);
-                if (this.level.random.nextDouble() < chance) {
+                if (this.level.getRandom().nextDouble() < chance) {
                     this.destroy(pos, state);
                 }
                 return;
@@ -162,7 +162,7 @@ public final class LargeTntExplosion {
             if (distance <= LargeTntEntity.MELTING_RADIUS) {
                 double chance = probability(distance, LargeTntEntity.PROBABILITY_RADIUS,
                     LargeTntEntity.MELTING_RADIUS);
-                if (this.level.random.nextDouble() < chance) {
+                if (this.level.getRandom().nextDouble() < chance) {
                     this.melt(pos, state);
                 }
             }
@@ -174,7 +174,7 @@ public final class LargeTntExplosion {
                 return;
             }
             // 只有 30% 的方块掉落战利品，避免一次爆炸在地面堆出上千个物品实体。
-            if (this.level.random.nextFloat() < DROP_CHANCE) {
+            if (this.level.getRandom().nextFloat() < DROP_CHANCE) {
                 BlockEntity blockEntity = state.hasBlockEntity() ? this.level.getBlockEntity(pos) : null;
                 Block.dropResources(state, this.level, pos, blockEntity, this.source, ItemStack.EMPTY);
             }

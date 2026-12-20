@@ -127,6 +127,6 @@ public final class SlamHandAnimation {
         // 注意这里**不**做枢轴补偿——本技能的角度是按旧枢轴（相机原点）调定的，
         // 换枢轴会让这些数值的观感全变。只有上勾拳使用枢轴版（见 HandViewCorrection）。
         HandViewCorrection.apply(poseStack, player, partialTick);
-        poseStack.mulPose(Axis.XP.rotationDegrees(rotationX));
+        poseStack.rotate(Axis.XP.rotationDegrees(rotationX));
     }
 }

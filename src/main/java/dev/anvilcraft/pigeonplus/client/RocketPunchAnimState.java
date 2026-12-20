@@ -1,7 +1,6 @@
 package dev.anvilcraft.pigeonplus.client;
 
 import dev.anvilcraft.pigeonplus.util.RocketPunchDashRegistry;
-import net.minecraft.util.Mth;
 
 /**
  * 火箭重拳手部动画的计时状态。
@@ -60,7 +59,7 @@ public final class RocketPunchAnimState {
             return 0.0f;
         }
         float elapsed = HIT_DURATION - (hitTicks - partialTick);
-        return Mth.clamp(elapsed / HIT_DURATION, 0.0f, 1.0f);
+        return Math.clamp(elapsed / HIT_DURATION, 0.0f, 1.0f);
     }
 
     /**

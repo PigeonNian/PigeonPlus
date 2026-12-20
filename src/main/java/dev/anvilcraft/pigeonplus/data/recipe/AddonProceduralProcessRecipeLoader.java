@@ -1,11 +1,12 @@
 package dev.anvilcraft.pigeonplus.data.recipe;
 
-import dev.anvilcraft.lib.v2.registrum.providers.RegistrumRecipeProvider;
+import dev.anvilcraft.lib.v2.registrum.providers.generators.RegistrumRecipeProvider;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import dev.dubhe.anvilcraft.recipe.anvil.procedural.ProceduralProcessRecipeBuilder;
 import dev.dubhe.anvilcraft.recipe.anvil.wrap.BlockCompressRecipe;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.block.Blocks;
 
 public class AddonProceduralProcessRecipeLoader {
@@ -25,9 +26,9 @@ public class AddonProceduralProcessRecipeLoader {
                     .result(ModBlocks.WIP_BLOCK.get())
                     .buildRecipe()
             )
-            .result(AddonBlocks.ELECTRIC_BLENDER)
-            .icon(AddonBlocks.ELECTRIC_BLENDER.asStack())
-            .displayedModels(AnvilCraftPigeonPlus.of("electric_blender"))
+            .result(AddonBlocks.ELECTRIC_BLENDER.get())
+            .icon(new ItemStackTemplate(AddonBlocks.ELECTRIC_BLENDER.asItem()))
+            .displayedModels(AnvilCraftPigeonPlus.of("block/wip_display/electric_blender"))
             .save(provider, AnvilCraftPigeonPlus.of("procedural_process/electric_blender"));
     }
 }

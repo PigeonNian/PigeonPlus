@@ -1,12 +1,14 @@
 package dev.anvilcraft.pigeonplus.data.recipe;
 
 import com.mojang.datafixers.util.Either;
-import dev.anvilcraft.lib.v2.registrum.providers.RegistrumRecipeProvider;
+import dev.anvilcraft.lib.v2.registrum.providers.generators.RegistrumRecipeProvider;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
 import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil.JetPropellant;
 import dev.dubhe.anvilcraft.init.block.ModFluidTags;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
 
@@ -16,7 +18,7 @@ public final class AddonNozzleJetRecipeLoader {
 
     public static void init(RegistrumRecipeProvider provider) {
         provider.accept(
-            AnvilCraftPigeonPlus.of("nozzle_jet/methane"),
+            ResourceKey.create(Registries.RECIPE, AnvilCraftPigeonPlus.of("nozzle_jet/methane")),
             new NozzleJetRecipe(
                 fluid(AddonFluids.LIQUEFIED_BIOGAS.get()),
                 fluid(AddonFluids.LIQUID_OXYGEN.get()),
@@ -30,7 +32,7 @@ public final class AddonNozzleJetRecipeLoader {
             null
         );
         provider.accept(
-            AnvilCraftPigeonPlus.of("nozzle_jet/hydrogen"),
+            ResourceKey.create(Registries.RECIPE, AnvilCraftPigeonPlus.of("nozzle_jet/hydrogen")),
             new NozzleJetRecipe(
                 fluid(AddonFluids.LIQUID_HYDROGEN.get()),
                 fluid(AddonFluids.LIQUID_OXYGEN.get()),
@@ -44,7 +46,7 @@ public final class AddonNozzleJetRecipeLoader {
             null
         );
         provider.accept(
-            AnvilCraftPigeonPlus.of("nozzle_jet/kerosene"),
+            ResourceKey.create(Registries.RECIPE, AnvilCraftPigeonPlus.of("nozzle_jet/kerosene")),
             new NozzleJetRecipe(
                 tag(ModFluidTags.OIL),
                 fluid(AddonFluids.LIQUID_OXYGEN.get()),

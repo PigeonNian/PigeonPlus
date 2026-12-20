@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.multiblock;
 import dev.anvilcraft.pigeonplus.block.state.LargeFireworksRocketPart;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.properties.StairsShape;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 大型烟花多方块的结构定义与楼梯形状推导，供转换特判与 JEI 展示配方共用。
@@ -39,7 +40,7 @@ public final class LargeFireworksRocketStructure {
     }
 
     /** 图案里 {@code (x, z)} 处楼梯的期望形状；非楼梯格返回 {@code null}。 */
-    public static StairsShape expectedShape(int x, int z) {
+    public static @Nullable StairsShape expectedShape(int x, int z) {
         return EXPECTED_SHAPES[x][z];
     }
 
@@ -103,7 +104,7 @@ public final class LargeFireworksRocketStructure {
     }
 
     /** 图案空间里 {@code (x, z)} 的楼梯朝向；越界或非楼梯返回 {@code null}。 */
-    private static Direction facingAt(int x, int z) {
+    private static @Nullable Direction facingAt(int x, int z) {
         if (x < 0 || x > 2 || z < 0 || z > 2) {
             return null;
         }

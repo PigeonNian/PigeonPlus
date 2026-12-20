@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:solid_liquid/liquid_chocolate_white"
+        "recipes": "anvilcraft_pigeon_plus:solid_liquid/liquid_chocolate_white"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

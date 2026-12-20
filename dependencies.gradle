@@ -1,15 +1,15 @@
 dependencies {
     // Anvil Lib
     implementation(libs.anvillib)
+    implementation(libs.ageratum)
 
     // AnvilCraft
     implementation(libs.anvilcraft) { transitive = false }
-
-    // Iris 由玩家自行安装，仅用其公开接口判断光影和阴影阶段。
-    compileOnly('maven.modrinth:iris:1.8.1+1.21.1-neoforge@jar')
+    interfaceInjectionData(libs.anvilcraft) { transitive = false }
 
     // JEI
     compileOnly(libs.jeiCommonApi)
     compileOnly(libs.jeiNeoForgeApi)
-    runtimeOnly(libs.jeiNeoForge)
+    runtimeOnly(libs.jeiNeoForge) { transitive = false }
+    runtimeOnly(libs.mezzConfig)
 }

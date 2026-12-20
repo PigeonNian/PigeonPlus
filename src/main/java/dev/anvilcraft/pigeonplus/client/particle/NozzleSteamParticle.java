@@ -1,21 +1,20 @@
 package dev.anvilcraft.pigeonplus.client.particle;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleProvider;
-import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
-import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.ParticleRenderPipelineVariant;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 
-public final class NozzleSteamParticle extends TextureSheetParticle {
-    // 喷焰在粒子之后按场景深度裁剪，蒸汽和扬尘只混合颜色，仍由实体墙遮挡。
-    static final ParticleRenderType TRANSLUCENT_MIST = (tesselator, textures) -> {
-        var buffer = ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT.begin(tesselator, textures);
-        RenderSystem.depthMask(false);
-        return buffer;
-    };
+public final class NozzleSteamParticle extends SingleQuadParticle {
+    // 透明天气粒子保留地形深度测试且不写深度，蒸汽和扬尘不会截断随后合成的喷焰。
+    static final Layer MIST = new Layer(true, TextureAtlas.LOCATION_PARTICLES, stage -> RenderPipelines.particle(
+        new RenderPipelines.ParticleParameters(ParticleRenderPipelineVariant.WEATHER, stage)));
 
     private final float spin;
     private final float density;
@@ -23,8 +22,7 @@ public final class NozzleSteamParticle extends TextureSheetParticle {
     private NozzleSteamParticle(
         ClientLevel level, double x, double y, double z, double dx, double dy, double dz, SpriteSet sprites
     ) {
-        super(level, x, y, z);
-        pickSprite(sprites);
+        super(level, x, y, z, sprites.get(level.getRandom()));
         setParticleSpeed(dx, dy, dz);
         this.lifetime = 30 + this.random.nextInt(16);
         this.quadSize = 1.25f + this.random.nextFloat() * 0.85f;
@@ -54,14 +52,15 @@ public final class NozzleSteamParticle extends TextureSheetParticle {
     }
 
     @Override
-    public ParticleRenderType getRenderType() {
-        return TRANSLUCENT_MIST;
+    protected Layer getLayer() {
+        return NozzleSteamParticle.MIST;
     }
 
     public record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {
         @Override
         public NozzleSteamParticle createParticle(
-            SimpleParticleType type, ClientLevel level, double x, double y, double z, double dx, double dy, double dz
+            SimpleParticleType type, ClientLevel level, double x, double y, double z, double dx, double dy, double dz,
+            RandomSource random
         ) {
             return new NozzleSteamParticle(level, x, y, z, dx, dy, dz, sprites);
         }

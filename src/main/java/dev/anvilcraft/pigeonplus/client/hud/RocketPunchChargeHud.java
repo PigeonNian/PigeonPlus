@@ -2,9 +2,8 @@ package dev.anvilcraft.pigeonplus.client.hud;
 
 import dev.anvilcraft.pigeonplus.util.DoomfistEnchantmentUtil;
 import dev.anvilcraft.pigeonplus.util.RocketPunchManager;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 
@@ -15,7 +14,7 @@ import net.minecraft.util.Mth;
  * 宽度是<strong>整组连续变化</strong>的，所以 4 段之间的斜边能连成一条直线；
  * 段与段之间的空隙保留，仍然看得出是 4 条。
  *
- * <p>{@code GuiGraphics} 只能画矩形，因此每个梯形按 1px 高的横条逐行栅格化——
+ * <p>{@code GuiGraphicsExtractor} 只能画矩形，因此每个梯形按 1px 高的横条逐行栅格化——
  * 这样任意高度/宽度下斜边都是精确的，不依赖纹理或着色器。
  *
  * <p>填充自下而上：底部那段的底边先亮起，满一段才轮到上一段，共 4 段对应
@@ -58,9 +57,9 @@ public final class RocketPunchChargeHud {
     private RocketPunchChargeHud() {
     }
 
-    public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+    public static void render(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.hideGui || minecraft.screen != null) {
+        if (minecraft.gui.hud.isHidden() || minecraft.gui.screen() != null) {
             return;
         }
         LocalPlayer player = minecraft.player;
@@ -71,10 +70,10 @@ public final class RocketPunchChargeHud {
             return;
         }
 
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(minecraft.isPaused());
+        float partialTick = graphics.deltaTracker().getGameTimeDeltaPartialTick(minecraft.isPaused());
         // 蓄力量 = 已用时长；满蓄力后维持期内钳到 1.0 不再增长
         float elapsed = RocketPunchManager.TOTAL_CHARGE_TICKS - player.getUseItemRemainingTicks() + partialTick;
-        float progress = Mth.clamp(elapsed / RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, 1.0f);
+        float progress = Math.clamp(elapsed / RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, 1.0f);
 
         int centerX = graphics.guiWidth() / CENTER_DIVISOR;
         int stackTop = graphics.guiHeight() / CENTER_DIVISOR + CROSSHAIR_OFFSET_Y;
@@ -87,7 +86,7 @@ public final class RocketPunchChargeHud {
         // 因为维持期内 progress 恒为 1.0，用“超出满蓄力的时长”来单独驱动动画计时。
         float pop = 0.0f;
         if (full) {
-            float overTicks = Mth.clamp(elapsed - RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, POP_TICKS);
+            float overTicks = Math.clamp(elapsed - RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, POP_TICKS);
             // 0→1 走完半个周期，sin 从 0 升到 1 再回到 0
             pop = POP_AMPLITUDE * Mth.sin(overTicks / POP_TICKS * (float) Math.PI);
         }
@@ -102,7 +101,7 @@ public final class RocketPunchChargeHud {
             // index 0 是最下面那段：由下往上点亮
             int barTop = stackTop + (BAR_COUNT - 1 - index) * (BAR_HEIGHT + BAR_GAP);
 
-            float filled = Mth.clamp((progress - index * segment) / segment, 0.0f, 1.0f);
+            float filled = Math.clamp((progress - index * segment) / segment, 0.0f, 1.0f);
             int filledHeight = Math.round(BAR_HEIGHT * filled);
             // 该段中「已填充」区域的顶边；此线以下为亮色，以上为暗色
             int fillTop = barTop + BAR_HEIGHT - filledHeight;
@@ -142,7 +141,7 @@ public final class RocketPunchChargeHud {
         int bottomY = stackTop + STACK_HEIGHT - 1;
         float span = STACK_HEIGHT - 1;
         // 0 = 最底部，1 = 最顶部
-        float fromBottom = Mth.clamp((bottomY - y) / span, 0.0f, 1.0f);
+        float fromBottom = Math.clamp((bottomY - y) / span, 0.0f, 1.0f);
         float width = MAX_WIDTH - (MAX_WIDTH - MIN_WIDTH) * fromBottom;
         // 先缩放再取半宽，最后四舍五入到整数像素
         return Math.max(1, Math.round(width * scale / 2.0f));

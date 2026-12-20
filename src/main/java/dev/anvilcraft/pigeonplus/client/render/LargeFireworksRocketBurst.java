@@ -4,13 +4,11 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.FireworkParticles;
-import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.level.Level;
 
@@ -104,7 +102,7 @@ public final class LargeFireworksRocketBurst {
         ParticleEngine engine = Minecraft.getInstance().particleEngine;
         IntList colors = explosion.colors();
         if (colors.isEmpty()) {
-            colors = IntList.of(DyeColor.BLACK.getFireworkColor());
+            colors = IntList.of(FireworkExplosion.DEFAULT_COLOR_TINTS.black());
         }
         IntList fadeColors = explosion.fadeColors();
         boolean trail = explosion.hasTrail();
@@ -117,7 +115,7 @@ public final class LargeFireworksRocketBurst {
         FireworkParticles.Starter factory = new FireworkParticles.Starter(
             clientLevel, x, y, z,
             Math.cos(angle) * speed, speed * 0.5, Math.sin(angle) * speed,
-            engine, List.of(explosion)
+            engine, List.of(explosion), false
         );
 
         switch (explosion.shape()) {
@@ -133,15 +131,7 @@ public final class LargeFireworksRocketBurst {
         }
 
         // 原版会在爆点叠一个带色闪光，这里保持一致
-        Particle flash = engine.createParticle(ParticleTypes.FLASH, x, y, z, 0.0, 0.0, 0.0);
-        if (flash != null) {
-            int color = colors.getInt(0);
-            flash.setColor(
-                FastColor.ARGB32.red(color) / 255.0F,
-                FastColor.ARGB32.green(color) / 255.0F,
-                FastColor.ARGB32.blue(color) / 255.0F
-            );
-        }
+        engine.createParticle(ColorParticleOption.create(ParticleTypes.FLASH, colors.getInt(0)), x, y, z, 0, 0, 0);
     }
 
     /** 该形状对应的球速（决定球的大小）。 */

@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -19,14 +20,16 @@ public class MixedBiomassBlock extends LiquidBlock {
     }
 
     @Override
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if (level.isClientSide || !(entity instanceof LivingEntity living)) {
+    protected void entityInside(
+        BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effects, boolean isPrecise
+    ) {
+        if (level.isClientSide() || !(entity instanceof LivingEntity living)) {
             return;
         }
 
-        MobEffectInstance current = living.getEffect(MobEffects.CONFUSION);
+        MobEffectInstance current = living.getEffect(MobEffects.NAUSEA);
         if (current == null || current.getDuration() < NAUSEA_DURATION_TICKS / 2) {
-            living.addEffect(new MobEffectInstance(MobEffects.CONFUSION, NAUSEA_DURATION_TICKS));
+            living.addEffect(new MobEffectInstance(MobEffects.NAUSEA, NAUSEA_DURATION_TICKS));
         }
     }
 }

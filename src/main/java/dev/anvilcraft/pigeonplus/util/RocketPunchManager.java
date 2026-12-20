@@ -21,6 +21,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -132,7 +133,7 @@ public final class RocketPunchManager {
         if (player.isSpectator()) {
             return;
         }
-        ServerLevel level = player.serverLevel();
+        ServerLevel level = player.level();
         // 已经在冲刺中：直接忽略。防止同一次蓄力被两条路径（finishUsingItem 与
         // LivingEntityUseItemEvent.Stop）各触发一次而打出两拳。
         if (ACTIVE_DASHES.containsKey(player.getUUID())) {
@@ -333,14 +334,14 @@ public final class RocketPunchManager {
      * 命中敌人：造成伤害、按视线方向击飞，并登记等待撞墙判定。
      */
     private static void launchTarget(ServerLevel level, ServerPlayer player, LivingEntity target, DashState dash) {
-        target.invulnerableTime = 0;
-        target.hurt(AddonDamageTypes.rocketPunch(level, player), dash.hitDamage);
+        target.setInvulnerableTime(0);
+        target.hurtServer(level, AddonDamageTypes.rocketPunch(level, player), dash.hitDamage);
 
         // 冲刺期间仍可转动视角，击飞方向取命中时的视线。
         Vec3 horizontal = PunchTargeting.horizontal(player.getLookAngle());
         Vec3 knockback = horizontal.scale(KNOCKBACK_SPEED).add(0, KNOCKBACK_LIFT, 0);
         target.setDeltaMovement(knockback);
-        target.hurtMarked = true;
+        target.syncVelocity = true;
         target.fallDistance = 0.0f;
 
         LAUNCHED.put(target.getUUID(), new LaunchedState(level, player.getUUID(), dash.wallDamage));
@@ -397,8 +398,8 @@ public final class RocketPunchManager {
             if (target.horizontalCollision) {
                 iterator.remove();
                 // 清除无敌帧，保证撞墙伤害必定结算
-                target.invulnerableTime = 0;
-                target.hurt(AddonDamageTypes.rocketPunchWallSlam(level, level.getEntity(state.attackerId)), state.wallDamage);
+                target.setInvulnerableTime(0);
+                target.hurtServer(level, AddonDamageTypes.rocketPunchWallSlam(level, level.getEntity(state.attackerId)), state.wallDamage);
                 applyStun(target);
                 level.playSound(
                     null, target.getX(), target.getY(), target.getZ(),
@@ -449,7 +450,7 @@ public final class RocketPunchManager {
         /** 起步时的水平冲刺方向；尾迹在拿不到真实位移时用它兜底。 */
         private final Vec3 direction;
         /** 上一 tick 的位置，用于把尾迹铺满整个位移段。 */
-        private Vec3 lastPos;
+        private @Nullable Vec3 lastPos;
         /** 已经推进的 tick 数，用于给压缩波打节奏。 */
         private int tick;
         private int remainingTicks;

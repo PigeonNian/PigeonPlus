@@ -11,7 +11,8 @@ import dev.anvilcraft.pigeonplus.util.SlamManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 客户端侧的裂地重拳状态：E 键触发 + 前跃 + 落地检测。
@@ -36,7 +37,7 @@ public final class SeismicSlamClientState {
     /**
      * 指向性飞行的目标落点，null 表示当前不是指向性。
      */
-    private static Vec3 flightTarget;
+    private static @Nullable Vec3 flightTarget;
 
     /**
      * 已滞空的 tick 数。
@@ -77,7 +78,7 @@ public final class SeismicSlamClientState {
 
     /** 进入指向性飞行时的 tick 计数与上次位置，用于兜底判定。 */
     private static int flightTicks;
-    private static Vec3 flightLastPos;
+    private static @Nullable Vec3 flightLastPos;
     private static int flightStuckTicks;
 
     /** 兜底触发时，剩余的下落阶段是否已开始（避免重复触发）。 */
@@ -123,7 +124,7 @@ public final class SeismicSlamClientState {
 
         // 悬空时请求指向性；服务端会再校验一次，不满足则回退为普通裂地
         boolean requested = AirborneUtil.isAirborne(player);
-        PacketDistributor.sendToServer(new SlamRequestPacket(requested));
+        ClientPacketDistributor.sendToServer(new SlamRequestPacket(requested));
     }
 
     /**
@@ -193,18 +194,19 @@ public final class SeismicSlamClientState {
         }
 
         // 指向性飞行：由 travel mixin 施加位移，这里只判断是否抵达
-        if (flightTarget != null) {
-            double distanceSqr = player.position().distanceToSqr(flightTarget);
+        Vec3 target = flightTarget;
+        if (target != null) {
+            double distanceSqr = player.position().distanceToSqr(target);
             // 足够近，或已经落到地面高度附近 → 视为抵达
-            if (distanceSqr <= 0.35 * 0.35 || player.getY() <= flightTarget.y + 0.1) {
+            if (distanceSqr <= 0.35 * 0.35 || player.getY() <= target.y + 0.1) {
                 triggerImpact();
                 return;
             }
 
-            // 兜底判定：超时 或 连续多 tick 没有实际位移（被卡住）
+            // 只有连续两个位置样本都存在时才判断飞行是否受阻。
             flightTicks++;
-            double movedSqr = player.position().distanceToSqr(flightLastPos);
-            if (movedSqr < FLIGHT_STUCK_EPSILON_SQR) {
+            Vec3 previous = flightLastPos;
+            if (previous != null && player.position().distanceToSqr(previous) < FLIGHT_STUCK_EPSILON_SQR) {
                 flightStuckTicks++;
             } else {
                 flightStuckTicks = 0;
@@ -237,7 +239,7 @@ public final class SeismicSlamClientState {
      * 保证「请求服务端结算」与「播下砸动画」两件事不会漏掉任何一条。
      */
     private static void triggerImpact() {
-        PacketDistributor.sendToServer(new SlamImpactPacket());
+        ClientPacketDistributor.sendToServer(new SlamImpactPacket());
         // 先记下此刻举到哪，下砸才能从这个姿态平滑抡下去（否则会瞬时跳变）
         slamStartRaise = raiseProgress(0.0f);
         // 再起手动画并 reset：reset 会清掉 airborne，但下砸计时是独立的，
@@ -249,7 +251,7 @@ public final class SeismicSlamClientState {
     /**
      * 指向性飞行的目标落点；null 表示当前不是指向性模式。
      */
-    public static Vec3 flightTarget() {
+    public static @Nullable Vec3 flightTarget() {
         return flightTarget;
     }
 

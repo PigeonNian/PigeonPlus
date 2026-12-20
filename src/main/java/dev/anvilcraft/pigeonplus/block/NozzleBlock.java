@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.dubhe.anvilcraft.api.hammer.IHammerRemovable;
 import dev.anvilcraft.lib.v2.util.ShapeUtil;
 import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
@@ -12,7 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
@@ -21,25 +19,25 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-public class NozzleBlock extends FlexibleMultiPartBlock<DirectionCube3x3PartHalf, DirectionProperty, Direction> implements EntityBlock, IHammerRemovable {
-    public static final MapCodec<NozzleBlock> CODEC = simpleCodec(NozzleBlock::new);
+public class NozzleBlock
+    extends FlexibleMultiPartBlock<DirectionCube3x3PartHalf, EnumProperty<Direction>, Direction>
+    implements EntityBlock, IHammerRemovable {
     public static final EnumProperty<DirectionCube3x3PartHalf> PART =
         EnumProperty.create("part", DirectionCube3x3PartHalf.class);
-    public static final DirectionProperty FACING = DirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = DirectionalBlock.FACING;
     private static final AABB[] UP_GLOBAL_SHAPE_PARTS = {
         new AABB(-9.0, -11.0, -9.0, 25.0, -6.0, 25.0),
         new AABB(-14.0, -16.0, -14.0, 30.0, -11.0, 30.0),
@@ -74,11 +72,6 @@ public class NozzleBlock extends FlexibleMultiPartBlock<DirectionCube3x3PartHalf
     }
 
     @Override
-    protected MapCodec<? extends Block> codec() {
-        return CODEC;
-    }
-
-    @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return getPartShape(state);
     }
@@ -99,7 +92,7 @@ public class NozzleBlock extends FlexibleMultiPartBlock<DirectionCube3x3PartHalf
     }
 
     @Override
-    public DirectionProperty getAdditionalProperty() {
+    public EnumProperty<Direction> getAdditionalProperty() {
         return FACING;
     }
 
@@ -132,7 +125,7 @@ public class NozzleBlock extends FlexibleMultiPartBlock<DirectionCube3x3PartHalf
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, net.minecraft.core.BlockPos pos) {
+    protected boolean propagatesSkylightDown(BlockState state) {
         return true;
     }
 

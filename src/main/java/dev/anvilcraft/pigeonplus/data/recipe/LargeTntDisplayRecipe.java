@@ -27,7 +27,7 @@ final class LargeTntDisplayRecipe {
     static final Map<Character, BlockStatePredicate.Builder> OUTPUT_MAPPING = new LinkedHashMap<>();
 
     static {
-        INPUT_MAPPING.put('0', BlockStatePredicate.builder().of(ModBlocks.GUNPOWDER_BLOCK.get()));
+        INPUT_MAPPING.put('0', BlockStatePredicate.builder().of(ModBlocks.GUNPOWER_BLOCK.get()));
         INPUT_MAPPING.put('A', BlockStatePredicate.builder().of(Blocks.SMOOTH_SANDSTONE));
 
         // 按结构层和行排列部件，避免依赖外部枚举的声明顺序。

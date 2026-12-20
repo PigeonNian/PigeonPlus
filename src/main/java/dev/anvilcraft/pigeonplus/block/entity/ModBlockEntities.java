@@ -19,35 +19,35 @@ public class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlenderBlockEntity>> BLENDER =
         BLOCK_ENTITIES.register("blender", () ->
-            BlockEntityType.Builder.of(BlenderBlockEntity::new, AddonBlocks.BLENDER.get()).build(null));
+            new BlockEntityType<>(BlenderBlockEntity::new, AddonBlocks.BLENDER.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ElectricBlenderBlockEntity>> ELECTRIC_BLENDER =
         BLOCK_ENTITIES.register("electric_blender", () ->
-            BlockEntityType.Builder.of(ElectricBlenderBlockEntity::new, AddonBlocks.ELECTRIC_BLENDER.get()).build(null));
+            new BlockEntityType<>(ElectricBlenderBlockEntity::new, AddonBlocks.ELECTRIC_BLENDER.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnvilPumpBlockEntity>> ANVIL_PUMP =
         BLOCK_ENTITIES.register("anvil_pump", () ->
-            BlockEntityType.Builder.of(AnvilPumpBlockEntity::new, AddonBlocks.ANVIL_PUMP.get()).build(null));
+            new BlockEntityType<>(AnvilPumpBlockEntity::new, AddonBlocks.ANVIL_PUMP.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AirIntakeBlockEntity>> AIR_INTAKE =
         BLOCK_ENTITIES.register("air_intake", () ->
-            BlockEntityType.Builder.of(AirIntakeBlockEntity::new, AddonBlocks.AIR_INTAKE.get()).build(null));
+            new BlockEntityType<>(AirIntakeBlockEntity::new, AddonBlocks.AIR_INTAKE.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FeedSpreaderBlockEntity>> FEED_SPREADER =
         BLOCK_ENTITIES.register("feed_spreader", () ->
-            BlockEntityType.Builder.of(FeedSpreaderBlockEntity::new, AddonBlocks.FEED_SPREADER.get()).build(null));
+            new BlockEntityType<>(FeedSpreaderBlockEntity::new, AddonBlocks.FEED_SPREADER.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StasisBeaconBlockEntity>> STASIS_BEACON =
         BLOCK_ENTITIES.register("stasis_beacon", () ->
-            BlockEntityType.Builder.of(StasisBeaconBlockEntity::new, AddonBlocks.STASIS_BEACON.get()).build(null));
+            new BlockEntityType<>(StasisBeaconBlockEntity::new, AddonBlocks.STASIS_BEACON.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NozzleExhaustBlockEntity>> NOZZLE_EXHAUST =
         BLOCK_ENTITIES.register("nozzle_exhaust", () ->
-            BlockEntityType.Builder.of(NozzleExhaustBlockEntity::new, AddonBlocks.NOZZLE.get()).build(null));
+            new BlockEntityType<>(NozzleExhaustBlockEntity::new, AddonBlocks.NOZZLE.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LargeFireworksRocketBlockEntity>> LARGE_FIREWORKS_ROCKET =
         BLOCK_ENTITIES.register("large_fireworks_rocket", () ->
-            BlockEntityType.Builder.of(LargeFireworksRocketBlockEntity::new, AddonBlocks.LARGE_FIREWORKS_ROCKET.get()).build(null));
+            new BlockEntityType<>(LargeFireworksRocketBlockEntity::new, AddonBlocks.LARGE_FIREWORKS_ROCKET.get()));
 
     public static void register(IEventBus bus) {
         BLOCK_ENTITIES.register(bus);
@@ -55,17 +55,17 @@ public class ModBlockEntities {
 
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(
-            Capabilities.FluidHandler.BLOCK,
+            Capabilities.Fluid.BLOCK,
             BLENDER.get(),
             BlenderBlockEntity::getFluidHandler
         );
         event.registerBlockEntity(
-            Capabilities.ItemHandler.BLOCK,
+            Capabilities.Item.BLOCK,
             FEED_SPREADER.get(),
             (blockEntity, side) -> blockEntity.getInventory()
         );
         event.registerBlockEntity(
-            Capabilities.FluidHandler.BLOCK,
+            Capabilities.Fluid.BLOCK,
             ANVIL_PUMP.get(),
             (blockEntity, side) -> AnvilPumpFluidHandler.INSTANCE
         );
@@ -76,15 +76,15 @@ public class ModBlockEntities {
         // 放行 null 不会造成错误的流体通路：端点登记走 findAll(level, pos, sideToPipe)，传的是具体朝向，
         // 非泵接口面依旧返回 null，因此不会从进气面抽气。
         event.registerBlockEntity(
-            Capabilities.FluidHandler.BLOCK,
+            Capabilities.Fluid.BLOCK,
             AIR_INTAKE.get(),
             (blockEntity, side) -> side == null || side == blockEntity.portDirection()
                 ? blockEntity.getFluidHandler()
                 : null
         );
         event.registerItem(
-            Capabilities.FluidHandler.ITEM,
-            (stack, context) -> new PotionBottleFluidHandler(stack),
+            Capabilities.Fluid.ITEM,
+            (stack, context) -> new PotionBottleFluidHandler(context),
             Items.POTION,
             Items.SPLASH_POTION,
             Items.LINGERING_POTION

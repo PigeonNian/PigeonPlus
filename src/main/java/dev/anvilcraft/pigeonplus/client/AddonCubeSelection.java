@@ -7,6 +7,7 @@ import dev.anvilcraft.pigeonplus.client.selection.AddonModelSelectionDenylist;
 import dev.dubhe.anvilcraft.client.selection.ModelBlockSelection;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,29 +16,19 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 
 public final class AddonCubeSelection {
+    public static final ContextKey<BlockPos> SUBMITTED_OUTLINE = new ContextKey<>(AnvilCraftPigeonPlus.of("submitted_outline"));
     private static final AABB DYNAMIC_BOUNDS = new AABB(-2, -2, -2, 3, 3, 3);
-    private static boolean enabled;
-    private static boolean excluded;
 
     private AddonCubeSelection() {
     }
 
     public static void enableOwnNamespace() {
-        if (enabled) {
-            return;
-        }
-        enabled = true;
         CubeSelection.enableNamespace(AnvilCraftPigeonPlus.MOD_ID);
+        CubeSelection.registerTargetExclusion(AnvilCraftPigeonPlus.of("picking"), state ->
+            AddonModelSelectionDenylist.excludesPicking(state.getBlock()));
     }
 
-    public static void excludeFromPrecisePicking() {
-        if (excluded) {
-            return;
-        }
-        excluded = true;
-        for (Block block : AddonModelSelectionDenylist.disabledPrecisePicking()) {
-            CubeSelection.exclude(block);
-        }
+    public static void registerDynamicModels() {
         for (Block block : AddonModelSelectionDenylist.dynamicSelectionBlocks()) {
             CubeSelection.registerDynamic(block, DYNAMIC_BOUNDS, true, AddonCubeSelection::rendererParts);
         }
@@ -49,6 +40,9 @@ public final class AddonCubeSelection {
         BlockState state,
         float partialTick
     ) {
+        if (!AddonModelSelectionDenylist.usesDynamicSelection(state.getBlock())) {
+            return List.of();
+        }
         BlockEntity entity = level.getBlockEntity(pos);
         return entity == null ? List.of() : ModelBlockSelection.rendererParts(entity, partialTick);
     }

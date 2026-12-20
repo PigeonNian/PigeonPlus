@@ -2,9 +2,8 @@ package dev.anvilcraft.pigeonplus.client.hud;
 
 import dev.anvilcraft.pigeonplus.client.SeismicSlamClientState;
 import dev.anvilcraft.pigeonplus.util.SlamManager;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -35,9 +34,9 @@ public final class SlamDamageHud {
     private SlamDamageHud() {
     }
 
-    public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+    public static void render(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.hideGui || minecraft.screen != null) {
+        if (minecraft.gui.hud.isHidden() || minecraft.gui.screen() != null) {
             return;
         }
         LocalPlayer player = minecraft.player;
@@ -49,7 +48,7 @@ public final class SlamDamageHud {
             return;
         }
 
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(minecraft.isPaused());
+        float partialTick = graphics.deltaTracker().getGameTimeDeltaPartialTick(minecraft.isPaused());
         float airtime = SeismicSlamClientState.airtimeTicks(partialTick);
         // 与服务端同一份公式：滞空越久伤害越高，超过上限即为满伤
         float damage = SlamManager.damageForAirtime(Mth.floor(airtime));
@@ -60,7 +59,7 @@ public final class SlamDamageHud {
         int textWidth = minecraft.font.width(text);
         int y = graphics.guiHeight() / CENTER_DIVISOR + CROSSHAIR_OFFSET_Y;
 
-        graphics.drawString(
+        graphics.text(
             minecraft.font,
             Component.literal(text),
             centerX - textWidth / CENTER_DIVISOR,

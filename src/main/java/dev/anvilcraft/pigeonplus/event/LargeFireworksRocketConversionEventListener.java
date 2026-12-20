@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.Tags;
@@ -57,7 +58,7 @@ public class LargeFireworksRocketConversionEventListener {
         BlockState center = level.getBlockState(centerPos);
         // 工作台 => 就地转换；空间超压机 => 多方块合成的掉落物形式。
         boolean craft = center.is(ModBlocks.SPACE_OVERCOMPRESSOR.get());
-        if (!craft && !center.is(Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES)) {
+        if (!craft && !center.is(Tags.BlockItems.PLAYER_WORKSTATIONS_CRAFTING_TABLES.block())) {
             return;
         }
         for (Direction facing : Direction.Plane.HORIZONTAL) {
@@ -131,7 +132,7 @@ public class LargeFireworksRocketConversionEventListener {
             case 'A' -> actual.is(Blocks.STRIPPED_OAK_LOG)
                 && actual.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y;
             case 'B' -> actual.is(AddonBlocks.PAPER_BLOCK.get());
-            case 'C' -> actual.is(ModBlocks.GUNPOWDER_BLOCK.get());
+            case 'C' -> actual.is(ModBlocks.GUNPOWER_BLOCK.get());
             default -> throw new IllegalStateException("未知符号: " + symbol);
         };
     }
@@ -175,7 +176,7 @@ public class LargeFireworksRocketConversionEventListener {
         AnvilUtil.dropItems(
             List.of(new ItemStack(AddonBlocks.LARGE_FIREWORKS_ROCKET)),
             level,
-            centerPos.relative(Direction.Axis.Y, -HEIGHT / 2).getCenter()
+            Vec3.atCenterOf(centerPos.below(HEIGHT / 2))
         );
         playSound(level, centerPos);
     }

@@ -1,13 +1,8 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
-    "F": {
-      "item": "minecraft:gunpowder"
-    },
-    "G": {
-      "item": "minecraft:glass_bottle"
-    }
+    "F": "minecraft:gunpowder",
+    "G": "minecraft:glass_bottle"
   },
   "pattern": [
     "GGG",
@@ -15,7 +10,6 @@
     "GGG"
   ],
   "result": {
-    "count": 1,
     "id": "anvilcraft_pigeon_plus:splash_bottle"
   }
 }

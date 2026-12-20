@@ -27,6 +27,7 @@ public final class NozzleOcclusion {
     private final Direction forward;
     private final int width;
     private float[] depths = CLEAR;
+    private float[] renderMask = CLEAR;
     private long tick = Long.MIN_VALUE;
     private float length;
     private boolean partial;
@@ -52,7 +53,7 @@ public final class NozzleOcclusion {
         }
         tick = level.getGameTime();
         scan(outlet, pos -> {
-            if (!level.isClientSide && !level.isLoaded(pos)) {
+            if (!level.isClientSide() && !level.isLoaded(pos)) {
                 return Shapes.block();
             }
             var state = level.getBlockState(pos);
@@ -217,6 +218,13 @@ public final class NozzleOcclusion {
 
     /** 返回当前截面供渲染批次读取，深度一致时仅需使用整体长度。 */
     public float[] mask() {
-        return partial ? depths : CLEAR;
+        if (!partial) {
+            return CLEAR;
+        }
+        // 提交阶段仍可能读取上一帧的截面，不能将扫描用的数组交给渲染器。
+        if (!Arrays.equals(renderMask, depths)) {
+            renderMask = depths.clone();
+        }
+        return renderMask;
     }
 }

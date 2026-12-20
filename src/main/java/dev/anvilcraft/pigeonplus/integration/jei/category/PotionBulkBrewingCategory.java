@@ -12,11 +12,11 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -40,7 +40,7 @@ public class PotionBulkBrewingCategory extends LargeCauldronCategory<PotionBrewi
     }
 
     @Override
-    public RecipeType<PotionBrewingJeiRecipe> getRecipeType() {
+    public IRecipeType<PotionBrewingJeiRecipe> getRecipeType() {
         return AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING;
     }
 
@@ -67,15 +67,15 @@ public class PotionBulkBrewingCategory extends LargeCauldronCategory<PotionBrewi
             recipe.inputs()
         );
         builder.addSlot(RecipeIngredientRole.INPUT, inputX(1) + 1, inputY(1) + 1)
-            .addItemStack(recipe.reagent())
+            .add(recipe.reagent())
             .addRichTooltipCallback((slotView, tooltip) -> tooltip.add(BULK));
-        builder.addSlot(RecipeIngredientRole.CATALYST, CATALYST_X + 1, BLENDER_Y + 1)
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, CATALYST_X + 1, BLENDER_Y + 1)
             .addItemStacks(List.of(
                 new ItemStack(AddonBlocks.ELECTRIC_BLENDER),
                 new ItemStack(AddonBlocks.BLENDER)
             ))
             .addRichTooltipCallback((slotView, tooltip) -> tooltip.add(BLENDER_ACTIVE));
-        builder.addSlot(RecipeIngredientRole.CATALYST, CATALYST_X + 1, REQUIREMENT_Y + 1)
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, CATALYST_X + 1, REQUIREMENT_Y + 1)
             .addItemStacks(List.of(
                 new ItemStack(ModBlocks.HEATER),
                 new ItemStack(ModBlocks.BURNING_HEATER)
@@ -111,7 +111,7 @@ public class PotionBulkBrewingCategory extends LargeCauldronCategory<PotionBrewi
     public void draw(
         PotionBrewingJeiRecipe recipe,
         IRecipeSlotsView recipeSlotsView,
-        GuiGraphics guiGraphics,
+        GuiGraphicsExtractor guiGraphics,
         double mouseX,
         double mouseY
     ) {
@@ -126,21 +126,10 @@ public class PotionBulkBrewingCategory extends LargeCauldronCategory<PotionBrewi
     }
 
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        // 大锅配方只能由巨型铁砧执行：普通铁砧那套通用催化剂在这里是错的，
-        // 会让玩家以为把普通铁砧砸在锅上也能触发。
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.GIANT_ANVIL), AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING);
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.LARGE_CAULDRON), AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING);
-        registration.addRecipeCatalyst(
-            new ItemStack(AddonBlocks.ELECTRIC_BLENDER), AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING);
-        // 气动搅拌机装上烈焰搅拌头一样能酿，两种搅拌机并列列出。
-        registration.addRecipeCatalyst(
-            new ItemStack(AddonBlocks.BLENDER), AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING);
-        // 搅拌之外还要热源。
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.HEATER), AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING);
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.BURNING_HEATER), AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING);
+        registration.addCraftingStation(
+            AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING,
+            ModBlocks.GIANT_ANVIL, ModBlocks.LARGE_CAULDRON, AddonBlocks.ELECTRIC_BLENDER,
+            AddonBlocks.BLENDER, ModBlocks.HEATER, ModBlocks.BURNING_HEATER
+        );
     }
 }

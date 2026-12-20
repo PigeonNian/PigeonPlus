@@ -1,14 +1,14 @@
 package dev.anvilcraft.pigeonplus.mixin;
 
-import dev.dubhe.anvilcraft.recipe.FluidMixingRecipe;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-@Mixin(FluidMixingRecipe.Serializer.class)
+@Mixin(targets = "dev.dubhe.anvilcraft.recipe.FluidMixingRecipe$Serializer")
 public class FluidMixingRecipeSerializerMixin {
-    @ModifyConstant(method = "lambda$static$0", constant = @Constant(intValue = 2), require = 1)
-    private static int pigeonplus$allowSingleFluidIngredient(int minIngredients) {
-        return 1;
+    // 配料下限为 2，物品和流体产物共用此校验方法但下限为 0。
+    @ModifyVariable(method = "validateSize", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 1)
+    private static int pigeonplus$allowSingleFluidIngredient(int minimum) {
+        return minimum == 2 ? 1 : minimum;
     }
 }

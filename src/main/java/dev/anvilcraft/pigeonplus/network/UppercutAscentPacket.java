@@ -9,8 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 服务端告知客户端“上勾拳已生效，开始上升”。
@@ -38,7 +36,6 @@ public record UppercutAscentPacket(double upSpeed, int ticks) implements IClient
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public void handleOnClient(Player player) {
         UppercutClientState.startAscent(this.upSpeed, this.ticks);
     }

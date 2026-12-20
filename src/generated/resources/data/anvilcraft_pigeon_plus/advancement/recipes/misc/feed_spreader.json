@@ -33,7 +33,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:feed_spreader"
+        "recipes": "anvilcraft_pigeon_plus:feed_spreader"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

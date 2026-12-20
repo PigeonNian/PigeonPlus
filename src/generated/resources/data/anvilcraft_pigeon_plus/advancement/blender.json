@@ -3,12 +3,10 @@
   "criteria": {
     "blender": {
       "conditions": {
-        "location": [
-          {
-            "block": "anvilcraft_pigeon_plus:blender",
-            "condition": "minecraft:block_state_property"
-          }
-        ]
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "anvilcraft_pigeon_plus:blender"
+        }
       },
       "trigger": "minecraft:placed_block"
     }
@@ -18,7 +16,6 @@
       "translate": "advancements.anvilcraft_pigeon_plus.blender.description"
     },
     "icon": {
-      "count": 1,
       "id": "anvilcraft_pigeon_plus:blender"
     },
     "title": {

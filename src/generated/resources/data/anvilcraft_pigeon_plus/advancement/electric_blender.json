@@ -3,12 +3,10 @@
   "criteria": {
     "electric_blender": {
       "conditions": {
-        "location": [
-          {
-            "block": "anvilcraft_pigeon_plus:electric_blender",
-            "condition": "minecraft:block_state_property"
-          }
-        ]
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "anvilcraft_pigeon_plus:electric_blender"
+        }
       },
       "trigger": "minecraft:placed_block"
     }
@@ -18,7 +16,6 @@
       "translate": "advancements.anvilcraft_pigeon_plus.electric_blender.description"
     },
     "icon": {
-      "count": 1,
       "id": "anvilcraft_pigeon_plus:electric_blender"
     },
     "title": {

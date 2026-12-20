@@ -43,7 +43,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:blender"
+        "recipes": "anvilcraft_pigeon_plus:blender"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

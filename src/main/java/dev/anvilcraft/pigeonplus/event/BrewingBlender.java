@@ -3,11 +3,10 @@ package dev.anvilcraft.pigeonplus.event;
 import dev.anvilcraft.pigeonplus.block.BlenderBlock;
 import dev.anvilcraft.pigeonplus.block.ElectricBlenderBlock;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
-import dev.dubhe.anvilcraft.block.BurningHeaterBlock;
-import dev.dubhe.anvilcraft.block.HeaterBlock;
 import dev.dubhe.anvilcraft.block.entity.BurningHeaterBlockEntity;
+import dev.dubhe.anvilcraft.block.power.consumer.HeaterBlock;
+import dev.dubhe.anvilcraft.block.workstation.BurningHeaterBlock;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
-import dev.dubhe.anvilcraft.recipe.anvil.wrap.SuperHeatingRecipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * 不能顶替热源。
  */
 public final class BrewingBlender {
+    static final int FUEL_COST_TICKS = 240 * 20;
     private static final int MAX_STRUCTURE_HEIGHT = 16;
 
     private BrewingBlender() {
@@ -56,25 +56,25 @@ public final class BrewingBlender {
     /**
      * 一次批量酿造之后扣掉燃烧加热器的燃烧时间。
      *
-     * <p>只有热量确实来自燃烧加热器时才扣：3×3 里如果有正在加热的电搅拌机，说明热是电来的，不烧燃料。
+     * <p>只有热量确实来自燃烧加热器时才扣：电加热器和电搅拌机供热时不消耗燃料。
      */
     public static void consumeBulkBrewingFuel(Level level, BlockPos mainPos, BlockState structureBlock) {
         BlockPos center = findBrewingBase(level, mainPos, structureBlock);
         BlockPos burningHeaterPos = null;
-        boolean electricHeat = false;
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-1, 0, -1), center.offset(1, 0, 1))) {
             BlockState state = level.getBlockState(pos);
-            if (isHeatingElectricBlender(state)) {
-                electricHeat = true;
-            } else if (burningHeaterPos == null && isLitBurningHeater(state)) {
-                burningHeaterPos = pos;
+            if (isElectricHeatSource(state)) {
+                return;
+            }
+            if (burningHeaterPos == null && isLitBurningHeater(state)) {
+                burningHeaterPos = pos.immutable();
             }
         }
-        if (electricHeat || burningHeaterPos == null) {
+        if (burningHeaterPos == null) {
             return;
         }
         if (level.getBlockEntity(burningHeaterPos) instanceof BurningHeaterBlockEntity heater) {
-            heater.consumeBurnTime(SuperHeatingRecipe.ConsumeFuel.FUEL_COST_TICKS);
+            heater.consumeBurnTime(BrewingBlender.FUEL_COST_TICKS);
         }
     }
 
@@ -99,9 +99,11 @@ public final class BrewingBlender {
     }
 
     private static boolean isHeatSource(BlockState state) {
-        return isHeatingElectricBlender(state)
-               || (state.is(ModBlocks.HEATER) && !state.getValue(HeaterBlock.OVERLOAD))
-               || isLitBurningHeater(state);
+        return isElectricHeatSource(state) || isLitBurningHeater(state);
+    }
+
+    private static boolean isElectricHeatSource(BlockState state) {
+        return isHeatingElectricBlender(state) || (state.getBlock() instanceof HeaterBlock heater && heater.isActive(state));
     }
 
     private static boolean isHeatingElectricBlender(BlockState state) {

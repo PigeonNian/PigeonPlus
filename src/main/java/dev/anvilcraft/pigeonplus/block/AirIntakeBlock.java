@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.lib.v2.piston.IMoveableEntityBlock;
 import dev.anvilcraft.pigeonplus.block.entity.AirIntakeBlockEntity;
 import dev.dubhe.anvilcraft.api.fluid.network.FluidNetworkManager;
@@ -10,13 +9,13 @@ import dev.dubhe.anvilcraft.block.better.BetterBaseEntityBlock;
 import dev.dubhe.anvilcraft.block.state.Orientation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -30,11 +29,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public class AirIntakeBlock extends BetterBaseEntityBlock
     implements IHammerRemovable, IHammerChangeable, IMoveableEntityBlock {
-    public static final MapCodec<AirIntakeBlock> CODEC = simpleCodec(AirIntakeBlock::new);
     public static final EnumProperty<Orientation> ORIENTATION =
         EnumProperty.create("orientation", Orientation.class);
 
@@ -60,11 +58,6 @@ public class AirIntakeBlock extends BetterBaseEntityBlock
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
             .setValue(ORIENTATION, Orientation.UP_NORTH));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -152,7 +145,7 @@ public class AirIntakeBlock extends BetterBaseEntityBlock
         ItemStack stack
     ) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             FluidNetworkManager.INSTANCE.addAdjacentContainers(level, pos);
             FluidNetworkManager.INSTANCE.markDirty(level);
         }
@@ -179,18 +172,19 @@ public class AirIntakeBlock extends BetterBaseEntityBlock
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
+            if (oldState.is(this) && getPortDirection(oldState) != getPortDirection(state)) {
+                level.invalidateCapabilities(pos);
+            }
             FluidNetworkManager.INSTANCE.addAdjacentContainers(level, pos);
             FluidNetworkManager.INSTANCE.markDirty(level);
         }
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        super.onRemove(state, level, pos, newState, movedByPiston);
-        if (!level.isClientSide && !state.is(newState.getBlock())) {
-            FluidNetworkManager.INSTANCE.markDirty(level);
-        }
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        FluidNetworkManager.INSTANCE.markDirty(level);
     }
 
     @Override
@@ -199,10 +193,10 @@ public class AirIntakeBlock extends BetterBaseEntityBlock
         Level level,
         BlockPos pos,
         Block block,
-        BlockPos fromPos,
+        net.minecraft.world.level.redstone.@Nullable Orientation orientation,
         boolean isMoving
     ) {
-        super.neighborChanged(state, level, pos, block, fromPos, isMoving);
+        super.neighborChanged(state, level, pos, block, orientation, isMoving);
         if (level.isClientSide()) {
             return;
         }

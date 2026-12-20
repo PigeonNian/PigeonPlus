@@ -3,12 +3,10 @@
   "criteria": {
     "anvil_pump": {
       "conditions": {
-        "location": [
-          {
-            "block": "anvilcraft_pigeon_plus:anvil_pump",
-            "condition": "minecraft:block_state_property"
-          }
-        ]
+        "location": {
+          "type": "minecraft:match_block",
+          "blocks": "anvilcraft_pigeon_plus:anvil_pump"
+        }
       },
       "trigger": "minecraft:placed_block"
     }
@@ -18,7 +16,6 @@
       "translate": "advancements.anvilcraft_pigeon_plus.anvil_pump.description"
     },
     "icon": {
-      "count": 1,
       "id": "anvilcraft_pigeon_plus:anvil_pump"
     },
     "title": {

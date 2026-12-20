@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:procedural_process/electric_blender"
+        "recipes": "anvilcraft_pigeon_plus:procedural_process/electric_blender"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

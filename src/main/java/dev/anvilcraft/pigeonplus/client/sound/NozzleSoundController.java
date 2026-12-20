@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -38,7 +38,7 @@ public final class NozzleSoundController {
     private static final int STARTUP_FLAME_BURST_TICKS = FLAME_DELAY_TICKS;
     private static final int LAST_STARTUP_GAS_TICK = NozzleStartupParticleUtil.STARTUP_RING_TICKS - 1;
     private static final int STARTUP_FLAME_BURST_PARTICLES = 3;
-    private static ClientLevel observedLevel;
+    private static @Nullable ClientLevel observedLevel;
 
     private static final class SoundState {
         private static final int CROSSFADE_TICKS = 12;
@@ -339,6 +339,7 @@ public final class NozzleSoundController {
             level.addParticle(
                 ModParticles.PLASMA_JETS.get(),
                 true,
+                false,
                 pos.x,
                 pos.y,
                 pos.z,

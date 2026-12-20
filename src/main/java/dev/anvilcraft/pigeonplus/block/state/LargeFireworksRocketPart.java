@@ -4,7 +4,7 @@ import dev.dubhe.anvilcraft.block.state.ISimpleMultiPartBlockState;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -64,11 +64,11 @@ public enum LargeFireworksRocketPart implements ISimpleMultiPartBlockState<Large
     private final int offsetX;
     private final int offsetY;
     private final int offsetZ;
-    private LargeFireworksRocketPart clockwise90;
-    private LargeFireworksRocketPart clockwise180;
-    private LargeFireworksRocketPart clockwise270;
-    private LargeFireworksRocketPart mirrorX;
-    private LargeFireworksRocketPart mirrorZ;
+    private @Nullable LargeFireworksRocketPart clockwise90;
+    private @Nullable LargeFireworksRocketPart clockwise180;
+    private @Nullable LargeFireworksRocketPart clockwise270;
+    private @Nullable LargeFireworksRocketPart mirrorX;
+    private @Nullable LargeFireworksRocketPart mirrorZ;
 
     static {
         for (LargeFireworksRocketPart part : LargeFireworksRocketPart.values()) {

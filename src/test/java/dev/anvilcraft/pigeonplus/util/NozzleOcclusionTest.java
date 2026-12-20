@@ -51,8 +51,11 @@ final class NozzleOcclusionTest {
         AABB corner = AABB.ofSize(center.relative(side, 2).relative(across, 2), 0.2, 0.2, 0.2);
         assert bounds.intersects(corner) && !jet.reaches(outlet, corner) : facing;
 
+        float[] previous = jet.mask();
+        float[] snapshot = previous.clone();
         jet.scan(outlet, pos -> pos.equals(second) || (!pos.equals(first) && pos.get(facing.getAxis()) == first.get(facing.getAxis()))
             ? Shapes.block() : Shapes.empty());
+        assert java.util.Arrays.equals(previous, snapshot) : "后续扫描修改了已提交的遮挡图";
         assert depth(jet, 0, 0) == 9 && depth(jet, 1, 0) == 4 : facing;
         assert jet.length() == 9 && jet.reaches(outlet, hidden) && !jet.reaches(outlet, exposed) : facing;
         assert !jet.reaches(outlet, new AABB(second.relative(facing))) : facing;

@@ -2,10 +2,12 @@ package dev.anvilcraft.pigeonplus.init;
 
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.dubhe.anvilcraft.init.item.ModItemGroups;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.EnchantedBookItem;
-import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -45,8 +47,12 @@ public class AddonItemGroups {
         ctx.holders()
             .lookup(Registries.ENCHANTMENT)
             .flatMap(lookup -> lookup.get(AddonEnchantments.DOOMFIST_KEY))
-            .ifPresent(holder -> entries.accept(
-                EnchantedBookItem.createForEnchantment(new EnchantmentInstance(holder, 1))
-            ));
+            .ifPresent(holder -> {
+                ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+                enchantments.set(holder, 1);
+                ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+                book.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
+                entries.accept(book);
+            });
     }
 }

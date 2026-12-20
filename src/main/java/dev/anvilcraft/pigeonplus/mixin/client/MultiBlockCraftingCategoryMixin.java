@@ -23,7 +23,7 @@ public class MultiBlockCraftingCategoryMixin {
         int original,
         @Local(argsOnly = true) RecipeHolder<MultiblockRecipe> recipe
     ) {
-        if (recipe.value().getResult().is(AddonBlocks.LARGE_FIREWORKS_ROCKET.asItem())) {
+        if (recipe.value().getResult().typeHolder().value() == AddonBlocks.LARGE_FIREWORKS_ROCKET.asItem()) {
             return 3;
         }
         return original;

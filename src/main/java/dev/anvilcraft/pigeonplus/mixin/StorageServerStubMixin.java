@@ -4,42 +4,46 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.anvilcraft.pigeonplus.fluid.PotionBottleTypes;
 import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
+import dev.dubhe.anvilcraft.rpc.StorageServerStub;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(targets = "dev.dubhe.anvilcraft.rpc.StorageServerStub")
+@Mixin(StorageServerStub.class)
 public class StorageServerStubMixin {
     @ModifyExpressionValue(
-        method = "fillBucketFromStorage(Lnet/minecraft/server/level/ServerPlayer;Ldev/dubhe/anvilcraft/rpc/StorageServerStub$StorageView;Lnet/neoforged/neoforge/fluids/FluidStack;Z)Ldev/dubhe/anvilcraft/rpc/StorageServerStub$FilledBucket;",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z"
-        )
+        method = "fillBucketFromStorage(Lnet/minecraft/server/level/ServerPlayer;"
+            + "Ldev/dubhe/anvilcraft/rpc/StorageServerStub$StorageView;Lnet/neoforged/neoforge/fluids/FluidStack;"
+            + "ZLnet/minecraft/world/inventory/AbstractContainerMenu;)"
+            + "Ldev/dubhe/anvilcraft/rpc/StorageServerStub$FilledBucket;",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/world/item/Items;GLASS_BOTTLE:Lnet/minecraft/world/item/Item;")
     )
-    private static boolean pigeonplus$bottleFromCarried(boolean original, @Local(argsOnly = true) ServerPlayer player) {
-        return original || PotionBottleTypes.isEmptyBottle(player.containerMenu.getCarried());
+    private static Item pigeonplus$bottleFromCarried(Item original, @Local(argsOnly = true) AbstractContainerMenu menu) {
+        ItemStack carried = menu.getCarried();
+        return PotionBottleTypes.isEmptyBottle(carried) ? carried.getItem() : original;
     }
 
     @ModifyExpressionValue(
         method = "takeFluidBucketsIntoInventory",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;is(Lnet/minecraft/world/item/Item;)Z"
-        )
+        at = @At(value = "FIELD", target = "Lnet/minecraft/world/item/Items;GLASS_BOTTLE:Lnet/minecraft/world/item/Item;")
     )
-    private static boolean pigeonplus$bottleFromCarriedBatch(boolean original, @Local(argsOnly = true) ServerPlayer player) {
-        return original || PotionBottleTypes.isEmptyBottle(player.containerMenu.getCarried());
+    private static Item pigeonplus$bottleFromCarriedBatch(Item original, @Local(argsOnly = true) ServerPlayer player) {
+        ItemStack carried = player.inventoryMenu.getCarried();
+        return PotionBottleTypes.isEmptyBottle(carried) ? carried.getItem() : original;
     }
 
     @ModifyExpressionValue(
-        method = "fillBucketFromStorage(Lnet/minecraft/server/level/ServerPlayer;Ldev/dubhe/anvilcraft/rpc/StorageServerStub$StorageView;Lnet/neoforged/neoforge/fluids/FluidStack;ZZ)Ldev/dubhe/anvilcraft/rpc/StorageServerStub$FilledBucket;",
+        method = "fillBucketFromStorage(Lnet/minecraft/server/level/ServerPlayer;"
+            + "Ldev/dubhe/anvilcraft/rpc/StorageServerStub$StorageView;Lnet/neoforged/neoforge/fluids/FluidStack;"
+            + "ZLnet/minecraft/world/inventory/AbstractContainerMenu;Z)"
+            + "Ldev/dubhe/anvilcraft/rpc/StorageServerStub$FilledBucket;",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/item/Item;getDefaultInstance()Lnet/minecraft/world/item/ItemStack;"
@@ -48,6 +52,7 @@ public class StorageServerStubMixin {
     private static ItemStack pigeonplus$preferPotionBottle(
         ItemStack original,
         @Local(argsOnly = true) ServerPlayer player,
+        @Local(argsOnly = true) AbstractContainerMenu menu,
         @Local(argsOnly = true) FluidStack fluid
     ) {
         if (original.isEmpty()) {
@@ -57,35 +62,21 @@ public class StorageServerStubMixin {
         if (!PotionFluidUtil.isPotion(fluid) && !fluid.is(Fluids.WATER)) {
             return original;
         }
-        ItemStack carried = player.containerMenu.getCarried();
+        ItemStack carried = menu.getCarried();
         if (PotionBottleTypes.isEmptyBottle(carried)) {
             return carried.copyWithCount(1);
         }
-        if (pigeonplus$hasGlassBottle(player)) {
-            return original;
-        }
-        return pigeonplus$potionBottleIn(player.getInventory());
-    }
-
-    @Unique
-    private static boolean pigeonplus$hasGlassBottle(ServerPlayer player) {
         Inventory inventory = player.getInventory();
-        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
-            if (inventory.getItem(slot).is(Items.GLASS_BOTTLE)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @Unique
-    private static ItemStack pigeonplus$potionBottleIn(Inventory inventory) {
+        ItemStack alternative = ItemStack.EMPTY;
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (PotionBottleTypes.isEmptyBottle(stack) && !stack.is(Items.GLASS_BOTTLE)) {
-                return stack.copyWithCount(1);
+            if (stack.is(Items.GLASS_BOTTLE)) {
+                return original;
+            }
+            if (alternative.isEmpty() && PotionBottleTypes.isEmptyBottle(stack)) {
+                alternative = stack.copyWithCount(1);
             }
         }
-        return null;
+        return alternative.isEmpty() ? original : alternative;
     }
 }

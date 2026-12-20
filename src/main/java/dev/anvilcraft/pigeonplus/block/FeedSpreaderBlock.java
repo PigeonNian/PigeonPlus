@@ -1,12 +1,10 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.dubhe.anvilcraft.api.hammer.IHammerRemovable;
 import dev.anvilcraft.pigeonplus.block.entity.FeedSpreaderBlockEntity;
 import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.Containers;
@@ -24,11 +22,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public class FeedSpreaderBlock extends BaseEntityBlock implements IHammerRemovable {
-    public static final MapCodec<FeedSpreaderBlock> CODEC = simpleCodec(FeedSpreaderBlock::new);
-
     public FeedSpreaderBlock(Properties properties) {
         super(properties);
     }
@@ -55,7 +51,7 @@ public class FeedSpreaderBlock extends BaseEntityBlock implements IHammerRemovab
     }
 
     @Override
-    public VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+    public VoxelShape getOcclusionShape(BlockState state) {
         return Shapes.empty();
     }
 
@@ -65,13 +61,8 @@ public class FeedSpreaderBlock extends BaseEntityBlock implements IHammerRemovab
     }
 
     @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    protected boolean propagatesSkylightDown(BlockState state) {
         return true;
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -112,7 +103,7 @@ public class FeedSpreaderBlock extends BaseEntityBlock implements IHammerRemovab
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(
+    protected InteractionResult useItemOn(
         ItemStack stack,
         BlockState state,
         Level level,
@@ -122,15 +113,15 @@ public class FeedSpreaderBlock extends BaseEntityBlock implements IHammerRemovab
         BlockHitResult hit
     ) {
         if (!FeedSpreaderBlockEntity.isFeedOrBoneMeal(stack)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (!(level.getBlockEntity(pos) instanceof FeedSpreaderBlockEntity feedSpreader)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
 
         ItemStack remainder = feedSpreader.insertFeed(stack.copy(), true);
         if (remainder.getCount() == stack.getCount()) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (!level.isClientSide()) {
             ItemStack insertedRemainder = feedSpreader.insertFeed(stack.copy(), false);
@@ -138,7 +129,7 @@ public class FeedSpreaderBlock extends BaseEntityBlock implements IHammerRemovab
             stack.shrink(inserted);
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     @Nullable
@@ -153,14 +144,5 @@ public class FeedSpreaderBlock extends BaseEntityBlock implements IHammerRemovab
             ModBlockEntities.FEED_SPREADER.get(),
             FeedSpreaderBlockEntity::tick
         );
-    }
-
-    @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!level.isClientSide() && !state.is(newState.getBlock())
-            && level.getBlockEntity(pos) instanceof FeedSpreaderBlockEntity feedSpreader) {
-            Containers.dropContents(level, pos, feedSpreader.getDrops());
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

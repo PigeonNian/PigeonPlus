@@ -20,13 +20,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import org.jetbrains.annotations.NotNull;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jspecify.annotations.Nullable;
 
-public final class AirIntakeFluidHandler implements IFluidHandler, InfiniteGasPressureSource, GasDisplayFillProvider {
+public final class AirIntakeFluidHandler extends SnapshotJournal<Integer>
+    implements ResourceHandler<FluidResource>, InfiniteGasPressureSource, GasDisplayFillProvider {
     public static final int CAPACITY = 4000;
 
     private final AirIntakeBlockEntity blockEntity;
+    private int pendingIntake;
     private long cachedGameTime = Long.MIN_VALUE;
     private boolean cachedPumped;
 
@@ -34,7 +39,7 @@ public final class AirIntakeFluidHandler implements IFluidHandler, InfiniteGasPr
         this.blockEntity = blockEntity;
     }
 
-    private Level level() {
+    private @Nullable Level level() {
         return this.blockEntity.getLevel();
     }
 
@@ -47,11 +52,10 @@ public final class AirIntakeFluidHandler implements IFluidHandler, InfiniteGasPr
         if (level == null) {
             return false;
         }
-        return this.faceOpen() && this.pumpRunning();
+        return this.faceOpen(level) && this.pumpRunning(level);
     }
 
-    private boolean faceOpen() {
-        Level level = this.level();
+    private boolean faceOpen(Level level) {
         BlockPos front = this.pos().relative(this.blockEntity.intakeDirection());
         if (!level.isLoaded(front)) {
             return false;
@@ -61,8 +65,7 @@ public final class AirIntakeFluidHandler implements IFluidHandler, InfiniteGasPr
     }
 
     // 同一 tick 内网络状态不会变，压缩空气源会被每个端点反复查询，故按游戏时间缓存。
-    private boolean pumpRunning() {
-        Level level = this.level();
+    private boolean pumpRunning(Level level) {
         long now = level.getGameTime();
         if (now == this.cachedGameTime) {
             return this.cachedPumped;
@@ -79,66 +82,73 @@ public final class AirIntakeFluidHandler implements IFluidHandler, InfiniteGasPr
 
     @Override
     public float gasDisplayFill(FluidStack gas) {
-        return this.canIntake() ? 1.0F : 0.0F;
+        return this.canIntake() ? 1f : 0f;
     }
 
     @Override
-    public int getTanks() {
+    public int size() {
         return 1;
     }
 
     @Override
-    public @NotNull FluidStack getFluidInTank(int tank) {
-        return this.canIntake()
-            ? new FluidStack(AddonFluids.COMPRESSED_AIR.get(), CAPACITY)
-            : FluidStack.EMPTY;
+    public FluidResource getResource(int index) {
+        return this.canIntake() ? FluidResource.of(AddonFluids.COMPRESSED_AIR.get()) : FluidResource.EMPTY;
     }
 
     @Override
-    public int getTankCapacity(int tank) {
+    public long getAmountAsLong(int index) {
+        return this.canIntake() ? CAPACITY : 0;
+    }
+
+    @Override
+    public long getCapacityAsLong(int index, FluidResource resource) {
         return CAPACITY;
     }
 
-    /** 进气口不接受任何流体：它只产出压缩空气。 */
     @Override
-    public boolean isFluidValid(int tank, @NotNull FluidStack stack) {
+    public boolean isValid(int index, FluidResource resource) {
         return false;
     }
 
     @Override
-    public int fill(FluidStack resource, FluidAction action) {
+    public int insert(int index, FluidResource resource, int amount, TransactionContext transaction) {
         return 0;
     }
 
     @Override
-    public @NotNull FluidStack drain(FluidStack resource, FluidAction action) {
-        if (!resource.getFluid().isSame(AddonFluids.COMPRESSED_AIR.get()) || !this.canIntake()) {
-            return FluidStack.EMPTY;
+    public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+        if (amount <= 0 || resource.isEmpty() || !resource.equals(this.getResource(index))) {
+            return 0;
         }
-        int amount = Math.min(resource.getAmount(), CAPACITY);
-        this.spawnIntakeParticles(amount, action);
-        return resource.copyWithAmount(amount);
+        int extracted = Math.min(amount, CAPACITY);
+        // 管网会在子事务里试抽，只有最终提交的流量才产生粒子。
+        this.updateSnapshots(transaction);
+        this.pendingIntake += extracted;
+        return extracted;
     }
 
     @Override
-    public @NotNull FluidStack drain(int maxDrain, FluidAction action) {
-        if (!this.canIntake()) {
-            return FluidStack.EMPTY;
-        }
-        int amount = Math.min(maxDrain, CAPACITY);
-        this.spawnIntakeParticles(amount, action);
-        return new FluidStack(AddonFluids.COMPRESSED_AIR.get(), amount);
+    protected Integer createSnapshot() {
+        return this.pendingIntake;
     }
 
-    private void spawnIntakeParticles(int amount, FluidAction action) {
-        if (action != FluidAction.EXECUTE || amount <= 0 || !(this.level() instanceof ServerLevel serverLevel)) {
+    @Override
+    protected void revertToSnapshot(Integer snapshot) {
+        this.pendingIntake = snapshot;
+    }
+
+    @Override
+    protected void onRootCommit(Integer originalState) {
+        int amount = this.pendingIntake;
+        this.pendingIntake = 0;
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
         }
         RandomSource random = serverLevel.getRandom();
         int count = Math.clamp(amount / 80, 2, 8);
         Vec3 center = Vec3.atCenterOf(this.pos());
         Direction intake = this.blockEntity.intakeDirection();
-        Vec3 front = center.add(Vec3.atLowerCornerOf(intake.getNormal()).scale(0.55));
+        Vec3 front = center.add(intake.getUnitVec3().scale(0.55));
         for (int i = 0; i < count; i++) {
             Vec3 offset = new Vec3(
                 (random.nextDouble() - 0.5) * 0.75,

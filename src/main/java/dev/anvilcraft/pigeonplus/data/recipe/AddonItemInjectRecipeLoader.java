@@ -1,6 +1,6 @@
 package dev.anvilcraft.pigeonplus.data.recipe;
 
-import dev.anvilcraft.lib.v2.registrum.providers.RegistrumRecipeProvider;
+import dev.anvilcraft.lib.v2.registrum.providers.generators.RegistrumRecipeProvider;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
@@ -19,7 +19,7 @@ public class AddonItemInjectRecipeLoader {
 
         // 展示：鸽子铁砧是正经铁砧，砸白羊毛会掉羽毛（若不需要专属配方，删掉这段即可）
         ItemInjectRecipe.builder()
-            .requires(Blocks.WHITE_WOOL)
+            .requires(Blocks.WOOL.white())
             .inputBlock(AddonBlocks.PIGEON_ANVIL)
             .result(Items.FEATHER, 3)
             .save(provider, AnvilCraftPigeonPlus.of("item_inject/pigeon_anvil_feather"));

@@ -21,14 +21,13 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -81,7 +80,7 @@ public class PotionBrewingCategory implements IRecipeCategory<PotionBrewingJeiRe
     }
 
     @Override
-    public RecipeType<PotionBrewingJeiRecipe> getRecipeType() {
+    public IRecipeType<PotionBrewingJeiRecipe> getRecipeType() {
         return AnvilCraftPigeonPlusJeiPlugin.POTION_BREWING;
     }
 
@@ -113,7 +112,7 @@ public class PotionBrewingCategory implements IRecipeCategory<PotionBrewingJeiRe
     ) {
         // 试剂只有一个（折叠的粒度就是试剂），所以物品槽始终是单格。
         builder.addSlot(RecipeIngredientRole.INPUT, JeiSlotUtil.INPUT_X, JeiSlotUtil.ITEM_Y)
-            .addItemStack(recipe.reagent());
+            .add(recipe.reagent());
         IRecipeSlotBuilder inputSlot = JeiFluidUtil.addFluidSlot(
             builder,
             RecipeIngredientRole.INPUT,
@@ -156,38 +155,14 @@ public class PotionBrewingCategory implements IRecipeCategory<PotionBrewingJeiRe
     public void draw(
         PotionBrewingJeiRecipe recipe,
         IRecipeSlotsView recipeSlotsView,
-        GuiGraphics guiGraphics,
+        GuiGraphicsExtractor guiGraphics,
         double mouseX,
         double mouseY
     ) {
         float anvilYOffset = JeiRenderHelper.getAnvilAnimationOffset(this.timer);
-        RenderSupport.renderBlock(
-            guiGraphics,
-            Blocks.ANVIL.defaultBlockState(),
-            81,
-            ANVIL_Y + anvilYOffset,
-            20,
-            MODEL_SCALE,
-            RenderSupport.SINGLE_BLOCK
-        );
-        RenderSupport.renderBlock(
-            guiGraphics,
-            this.cauldron,
-            81,
-            CAULDRON_Y,
-            10,
-            MODEL_SCALE,
-            RenderSupport.SINGLE_BLOCK
-        );
-        RenderSupport.renderBlock(
-            guiGraphics,
-            this.blender,
-            81,
-            BLENDER_Y,
-            0,
-            MODEL_SCALE,
-            RenderSupport.SINGLE_BLOCK
-        );
+        RenderSupport.renderBlockAt(guiGraphics, this.blender, 81, BLENDER_Y, MODEL_SCALE);
+        RenderSupport.renderBlockAt(guiGraphics, this.cauldron, 81, CAULDRON_Y, MODEL_SCALE);
+        RenderSupport.renderBlockAt(guiGraphics, Blocks.ANVIL.defaultBlockState(), 81, ANVIL_Y + anvilYOffset, MODEL_SCALE);
         this.arrowIn.draw(guiGraphics, ARROW_IN_X, ARROW_Y);
         this.arrowOut.draw(guiGraphics, ARROW_OUT_X, ARROW_Y);
 
@@ -221,14 +196,10 @@ public class PotionBrewingCategory implements IRecipeCategory<PotionBrewingJeiRe
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         AnvilCraftJeiPlugin.addAnvilProcessingCatalysts(
             registration, AnvilCraftPigeonPlusJeiPlugin.POTION_BREWING);
-        registration.addRecipeCatalyst(
-            new ItemStack(Items.CAULDRON), AnvilCraftPigeonPlusJeiPlugin.POTION_BREWING);
-        registration.addRecipeCatalyst(
-            new ItemStack(ModBlocks.FISH_TANK), AnvilCraftPigeonPlusJeiPlugin.POTION_BREWING);
-        registration.addRecipeCatalyst(
-            new ItemStack(AddonBlocks.BLENDER), AnvilCraftPigeonPlusJeiPlugin.POTION_BREWING);
-        registration.addRecipeCatalyst(
-            new ItemStack(AddonBlocks.ELECTRIC_BLENDER), AnvilCraftPigeonPlusJeiPlugin.POTION_BREWING);
+        registration.addCraftingStation(
+            AnvilCraftPigeonPlusJeiPlugin.POTION_BREWING,
+            Items.CAULDRON, ModBlocks.FISH_TANK, AddonBlocks.BLENDER,
+            AddonBlocks.ELECTRIC_BLENDER
+        );
     }
-
 }

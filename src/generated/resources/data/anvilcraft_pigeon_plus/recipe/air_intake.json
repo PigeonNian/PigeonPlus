@@ -1,19 +1,10 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "key": {
-    "B": {
-      "item": "anvilcraft:brass_pressure_plate"
-    },
-    "D": {
-      "item": "anvilcraft:drain"
-    },
-    "O": {
-      "item": "minecraft:clock"
-    },
-    "P": {
-      "item": "anvilcraft:pipe"
-    }
+    "B": "anvilcraft:brass_pressure_plate",
+    "D": "anvilcraft:drain",
+    "O": "minecraft:clock",
+    "P": "anvilcraft:pipe"
   },
   "pattern": [
     " O ",
@@ -21,7 +12,6 @@
     "BPB"
   ],
   "result": {
-    "count": 1,
     "id": "anvilcraft_pigeon_plus:air_intake"
   }
 }

@@ -4,7 +4,7 @@ import dev.dubhe.anvilcraft.block.state.IFlexibleMultiPartBlockState;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
@@ -16,11 +16,11 @@ public enum LargeCreamyBreadRollPart implements IFlexibleMultiPartBlockState<Lar
     private final String name;
     private final int gridX;
     private final int gridY;
-    private LargeCreamyBreadRollPart clockwise90;
-    private LargeCreamyBreadRollPart clockwise180;
-    private LargeCreamyBreadRollPart clockwise270;
-    private LargeCreamyBreadRollPart mirrorX;
-    private LargeCreamyBreadRollPart mirrorZ;
+    private @Nullable LargeCreamyBreadRollPart clockwise90;
+    private @Nullable LargeCreamyBreadRollPart clockwise180;
+    private @Nullable LargeCreamyBreadRollPart clockwise270;
+    private @Nullable LargeCreamyBreadRollPart mirrorX;
+    private @Nullable LargeCreamyBreadRollPart mirrorZ;
 
     static {
         for (LargeCreamyBreadRollPart part : values()) {

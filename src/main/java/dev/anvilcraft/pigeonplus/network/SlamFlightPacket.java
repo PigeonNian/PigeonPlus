@@ -10,8 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 服务端告知客户端「指向性裂地重拳已获准，飞向该落点」。
@@ -46,7 +44,6 @@ public record SlamFlightPacket(double x, double y, double z) implements IClientb
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public void handleOnClient(Player player) {
         SeismicSlamClientState.startTargetedFlight(new Vec3(this.x, this.y, this.z));
     }

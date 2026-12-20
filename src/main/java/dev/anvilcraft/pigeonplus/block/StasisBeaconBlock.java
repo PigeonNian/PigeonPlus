@@ -1,10 +1,11 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
 import dev.anvilcraft.pigeonplus.block.entity.StasisBeaconBlockEntity;
 import dev.dubhe.anvilcraft.api.hammer.IHammerRemovable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
@@ -23,10 +24,9 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public class StasisBeaconBlock extends BaseEntityBlock implements BeaconBeamBlock, IHammerRemovable {
-    public static final MapCodec<StasisBeaconBlock> CODEC = simpleCodec(StasisBeaconBlock::new);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
 
     public StasisBeaconBlock(BlockBehaviour.Properties properties) {
@@ -35,13 +35,8 @@ public class StasisBeaconBlock extends BaseEntityBlock implements BeaconBeamBloc
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
-    public DyeColor getColor() {
-        return DyeColor.LIGHT_BLUE;
+    public int getColor() {
+        return CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.LIGHT_BLUE);
     }
 
     @Nullable
@@ -86,7 +81,7 @@ public class StasisBeaconBlock extends BaseEntityBlock implements BeaconBeamBloc
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
         if (level.getBlockEntity(pos) instanceof StasisBeaconBlockEntity beacon) {
             return beacon.getComparatorOutput();
         }

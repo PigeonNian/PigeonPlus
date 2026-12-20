@@ -16,8 +16,7 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
@@ -89,61 +88,51 @@ public class BlendingRecipe extends AbstractProcessRecipe<BlendingRecipe> {
         return !hasCauldron.transforms().isEmpty() && hasCauldron.produce() > 0;
     }
 
-    public static class Serializer implements RecipeSerializer<BlendingRecipe> {
-        private static final MapCodec<BlendingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-            ItemIngredientPredicate.CODEC.listOf().optionalFieldOf("ingredients", List.of())
-                .forGetter(BlendingRecipe::getInputItems),
-            ChanceItemStack.CODEC.listOf().optionalFieldOf("results", List.of())
-                .forGetter(BlendingRecipe::getResultItems),
-            HasCauldronSimple.CODEC.forGetter(BlendingRecipe::getHasCauldron),
-            com.mojang.serialization.Codec.BOOL.optionalFieldOf("requires_heat", false)
-                .forGetter(BlendingRecipe::requiresHeat)
-        ).apply(instance, BlendingRecipe::new));
+    private static final MapCodec<BlendingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+        ItemIngredientPredicate.CODEC.listOf().optionalFieldOf("ingredients", List.of())
+            .forGetter(BlendingRecipe::getInputItems),
+        ChanceItemStack.CODEC.listOf().optionalFieldOf("results", List.of())
+            .forGetter(BlendingRecipe::getResultItems),
+        HasCauldronSimple.CODEC.forGetter(BlendingRecipe::getHasCauldron),
+        com.mojang.serialization.Codec.BOOL.optionalFieldOf("requires_heat", false)
+            .forGetter(BlendingRecipe::requiresHeat)
+    ).apply(instance, BlendingRecipe::new));
 
-        private static final StreamCodec<RegistryFriendlyByteBuf, BlendingRecipe> STREAM_CODEC =
-            StreamCodec.composite(
-                ItemIngredientPredicate.STREAM_CODEC.apply(ByteBufCodecs.list()),
-                BlendingRecipe::getInputItems,
-                ChanceItemStack.STREAM_CODEC.apply(ByteBufCodecs.list()),
-                BlendingRecipe::getResultItems,
-                HasCauldronSimple.STREAM_CODEC,
-                BlendingRecipe::getHasCauldron,
-                ByteBufCodecs.BOOL,
-                BlendingRecipe::requiresHeat,
-                BlendingRecipe::new
-            );
+    private static final StreamCodec<RegistryFriendlyByteBuf, BlendingRecipe> STREAM_CODEC =
+        StreamCodec.composite(
+            ItemIngredientPredicate.STREAM_CODEC.apply(ByteBufCodecs.list()),
+            BlendingRecipe::getInputItems,
+            ChanceItemStack.STREAM_CODEC.apply(ByteBufCodecs.list()),
+            BlendingRecipe::getResultItems,
+            HasCauldronSimple.STREAM_CODEC,
+            BlendingRecipe::getHasCauldron,
+            ByteBufCodecs.BOOL,
+            BlendingRecipe::requiresHeat,
+            BlendingRecipe::new
+        );
 
-        @Override
-        public MapCodec<BlendingRecipe> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public StreamCodec<RegistryFriendlyByteBuf, BlendingRecipe> streamCodec() {
-            return STREAM_CODEC;
-        }
-    }
+    public static final RecipeSerializer<BlendingRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
 
     public static class Builder extends SimpleAbstractBuilder<BlendingRecipe, Builder> {
         private final HasCauldronSimple.Builder hasCauldron = HasCauldronSimple.empty();
         private boolean requiresHeat = false;
 
-        public Builder fluid(ResourceLocation fluid) {
-            this.hasCauldron.fluid(BuiltInRegistries.FLUID.get(fluid));
+        public Builder fluid(Identifier fluid) {
+            this.hasCauldron.fluid(fluid);
             return this;
         }
 
         public Builder fluid(Block cauldron) {
-            this.hasCauldron.fluid(BuiltInRegistries.FLUID.get(WrapUtils.cauldron2Fluid(cauldron)));
+            this.hasCauldron.fluid(WrapUtils.cauldron2Fluid(cauldron));
             return this;
         }
 
-        public Builder transform(ResourceLocation transform) {
+        public Builder transform(Identifier transform) {
             return this.transform(transform, 1000);
         }
 
-        public Builder transform(ResourceLocation transform, int produce) {
-            this.hasCauldron.transform(BuiltInRegistries.FLUID.get(transform), produce);
+        public Builder transform(Identifier transform, int produce) {
+            this.hasCauldron.transform(transform).produce(produce);
             return this;
         }
 
@@ -186,7 +175,7 @@ public class BlendingRecipe extends AbstractProcessRecipe<BlendingRecipe> {
         }
 
         @Override
-        public void validate(ResourceLocation id) {
+        public void validate(Identifier id) {
             if (this.itemIngredients.isEmpty()) {
                 throw new IllegalArgumentException("Recipe ingredients must not be empty, RecipeId: " + id);
             }

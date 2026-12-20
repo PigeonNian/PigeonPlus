@@ -1,23 +1,31 @@
 package dev.anvilcraft.pigeonplus.client.render;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.anvilcraft.lib.v2.rendering.foundation.FeatureRendering;
+import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.client.SeismicSlamClientState;
 import dev.anvilcraft.pigeonplus.util.AirborneUtil;
 import dev.anvilcraft.pigeonplus.util.DoomfistEnchantmentUtil;
 import dev.anvilcraft.pigeonplus.util.SkillCooldowns;
 import dev.anvilcraft.pigeonplus.util.SlamManager;
+import dev.dubhe.anvilcraft.integration.iris.IrisState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
+import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 指向性裂地重拳的地面指示器。
@@ -43,23 +51,21 @@ public final class SlamIndicatorRenderer {
     /** 指示器抬离地面一点，避免与地面 z-fighting。 */
     private static final double Y_OFFSET = 0.03;
 
+    private static final ContextKey<Sector> SECTOR = new ContextKey<>(AnvilCraftPigeonPlus.of("slam_sector"));
+
     private SlamIndicatorRenderer() {
     }
 
-    /**
-     * 由 {@code RenderLevelStageEvent} 调用。
-     *
-     * @param poseStack     事件提供的位姿栈
-     * @param modelView     事件提供的 modelView 矩阵
-     * @param cameraPos     相机世界坐标
-     */
-    public static void render(PoseStack poseStack, Matrix4f modelView, Vec3 cameraPos) {
+    private record Sector(Vec3 landing, Vec3 forward) {
+    }
+
+    public static void extract(ExtractLevelRenderStateEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || minecraft.level == null) {
+        if (player == null || IrisState.isRenderingShadows()) {
             return;
         }
-        if (minecraft.options.hideGui) {
+        if (minecraft.gui.hud.isHidden()) {
             return;
         }
 
@@ -77,7 +83,7 @@ public final class SlamIndicatorRenderer {
             return;
         }
 
-        Vec3 landing = findLanding(minecraft, player);
+        Vec3 landing = findLanding(event.getLevel(), player);
         if (landing == null) {
             return;
         }
@@ -88,19 +94,31 @@ public final class SlamIndicatorRenderer {
         if (forward.lengthSqr() < 1.0E-6) {
             return;
         }
-        forward = forward.normalize();
 
-        poseStack.pushPose();
-        // 关键：把事件给的 modelView 矩阵并入栈。AFTER_LEVEL 阶段位姿栈还是
-        // 「世界空间」，不并入这个矩阵，我们算出的相机相对坐标就会落在错误的位置
-        // （表现为完全看不到，或飘在天上/地下）。
-        poseStack.last().pose().mul(modelView);
-        // 世界坐标 → 相机相对坐标（与项目里既有的世界渲染器一致）
-        poseStack.translate(landing.x - cameraPos.x, landing.y + Y_OFFSET - cameraPos.y, landing.z - cameraPos.z);
-        Matrix4f matrix = poseStack.last().pose();
+        event.getRenderState().setRenderData(SECTOR, new Sector(landing, forward.normalize()));
+    }
 
-        VertexConsumer consumer = minecraft.renderBuffers().bufferSource().getBuffer(RenderType.lines());
+    public static void render(RenderLevelStageEvent.AfterLevel event) {
+        var state = event.getLevelRenderState();
+        Sector sector = state.getRenderData(SECTOR);
+        if (sector == null || IrisState.isRenderingShadows()) {
+            return;
+        }
+        PoseStack pose = new PoseStack();
+        pose.translate(sector.landing().subtract(state.cameraRenderState.pos).add(0, Y_OFFSET, 0));
+        SubmitNodeStorage nodes = new SubmitNodeStorage();
+        nodes.submitCustomGeometry(pose, RenderTypes.lines(), (matrix, consumer) -> drawSector(consumer, matrix, sector.forward()));
+        var renderer = Minecraft.getInstance().gameRenderer;
+        var matrices = RenderSystem.getModelViewStack();
+        matrices.pushMatrix().set(event.getModelViewMatrix());
+        try {
+            FeatureRendering.draw(renderer.featureRenderDispatcher(), nodes, renderer.mainRenderTarget());
+        } finally {
+            matrices.popMatrix();
+        }
+    }
 
+    private static void drawSector(VertexConsumer consumer, PoseStack.Pose matrix, Vec3 forward) {
         // 扇形轮廓 = 两条半径 + 一段弧，围成闭合形状。
         // 不画中心那条线：它指的方向已经由扇形张角表达，多一条反而显得杂乱。
         Vec3 leftEdge = rotateY(forward, Math.toRadians(-HALF_ANGLE));
@@ -108,18 +126,13 @@ public final class SlamIndicatorRenderer {
         emitLine(consumer, matrix, 0.0, 0.0, leftEdge.x * RADIUS, leftEdge.z * RADIUS);
         emitLine(consumer, matrix, 0.0, 0.0, rightEdge.x * RADIUS, rightEdge.z * RADIUS);
 
-        Vec3 prev = null;
-        for (int i = 0; i <= ARC_SEGMENTS; i++) {
+        Vec3 prev = leftEdge.scale(RADIUS);
+        for (int i = 1; i <= ARC_SEGMENTS; i++) {
             double angle = Math.toRadians(-HALF_ANGLE + (2.0 * HALF_ANGLE) * i / ARC_SEGMENTS);
             Vec3 point = rotateY(forward, angle).scale(RADIUS);
-            if (prev != null) {
-                emitLine(consumer, matrix, prev.x, prev.z, point.x, point.z);
-            }
+            emitLine(consumer, matrix, prev.x, prev.z, point.x, point.z);
             prev = point;
         }
-
-        minecraft.renderBuffers().bufferSource().endBatch(RenderType.lines());
-        poseStack.popPose();
     }
 
     /**
@@ -128,13 +141,12 @@ public final class SlamIndicatorRenderer {
      * <p>射程直接引用 {@link SlamManager#TARGET_RANGE}，与服务端求落点用的是同一个值，
      * 避免出现「指示器能瞄到但服务端打不到」。
      */
-    private static Vec3 findLanding(Minecraft minecraft, LocalPlayer player) {
+    private static @Nullable Vec3 findLanding(Level level, LocalPlayer player) {
         BlockHitResult hit = (BlockHitResult) player.pick(SlamManager.TARGET_RANGE, 0.0f, false);
         if (hit.getType() != HitResult.Type.BLOCK) {
             return null;
         }
 
-        Level level = minecraft.level;
         BlockPos hitPos = hit.getBlockPos();
         BlockPos landingPos = hit.getDirection() == Direction.UP
             ? hitPos.above()
@@ -147,16 +159,21 @@ public final class SlamIndicatorRenderer {
             return null;
         }
 
-        return new Vec3(landingPos.getX() + 0.5, landingPos.getY(), landingPos.getZ() + 0.5);
+        BlockPos head = landingPos.above();
+        if (!level.getBlockState(head).getCollisionShape(level, head).isEmpty()) {
+            return null;
+        }
+        return Vec3.atBottomCenterOf(landingPos);
     }
 
-    private static void emitLine(VertexConsumer consumer, Matrix4f matrix, double x1, double z1, double x2, double z2) {
-        consumer.addVertex(matrix, (float) x1, 0.0f, (float) z1)
+    private static void emitLine(VertexConsumer consumer, PoseStack.Pose matrix, double x1, double z1, double x2, double z2) {
+        Vec3 tangent = new Vec3(x2 - x1, 0, z2 - z1).normalize();
+        consumer.addVertex(matrix, (float) x1, 0, (float) z1)
             .setColor(COLOR_READY[0], COLOR_READY[1], COLOR_READY[2], COLOR_READY[3])
-            .setNormal(0.0f, 1.0f, 0.0f);
+            .setNormal(matrix, (float) tangent.x, 0, (float) tangent.z).setLineWidth(1);
         consumer.addVertex(matrix, (float) x2, 0.0f, (float) z2)
             .setColor(COLOR_READY[0], COLOR_READY[1], COLOR_READY[2], COLOR_READY[3])
-            .setNormal(0.0f, 1.0f, 0.0f);
+            .setNormal(matrix, (float) tangent.x, 0, (float) tangent.z).setLineWidth(1);
     }
 
     /**

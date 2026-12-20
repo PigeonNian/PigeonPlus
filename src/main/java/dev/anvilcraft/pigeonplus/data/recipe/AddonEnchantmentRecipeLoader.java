@@ -1,14 +1,16 @@
 package dev.anvilcraft.pigeonplus.data.recipe;
 
-import dev.anvilcraft.lib.v2.registrum.providers.RegistrumRecipeProvider;
+import dev.anvilcraft.lib.v2.registrum.providers.generators.RegistrumRecipeProvider;
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.init.AddonEnchantments;
 import dev.dubhe.anvilcraft.init.block.ModFluids;
 import dev.dubhe.anvilcraft.init.item.ModComponents;
 import dev.dubhe.anvilcraft.recipe.anvil.wrap.SolidLiquidRecipe;
 import dev.dubhe.anvilcraft.util.FluidStackPredicate;
+import dev.dubhe.anvilcraft.util.dummy.DummyHolder;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidStackTemplate;
 
 /**
  * 铁拳液态魔咒的获取配方。
@@ -26,8 +28,12 @@ public final class AddonEnchantmentRecipeLoader {
     }
 
     public static void init(RegistrumRecipeProvider provider) {
-        FluidStack doomfist = new FluidStack(ModFluids.LIQUID_ENCHANTMENT.get(), 1);
-        doomfist.set(ModComponents.LIQUID_ENCHANTMENT, AddonEnchantments.DOOMFIST_KEY);
+        FluidStackTemplate doomfist = new FluidStackTemplate(
+            ModFluids.LIQUID_ENCHANTMENT.get(), 1,
+            DataComponentPatch.builder()
+                .set(ModComponents.LIQUID_ENCHANTMENT, new DummyHolder<>(AddonEnchantments.DOOMFIST_KEY))
+                .build()
+        );
 
         SolidLiquidRecipe.builder()
             .cauldron(

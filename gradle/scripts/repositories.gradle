@@ -1,26 +1,17 @@
 repositories {
     mavenLocal()
     mavenCentral()
-    maven {
-        name = 'Modrinth'
-        url = 'https://api.modrinth.com/maven'
-        content {
-            includeModule 'maven.modrinth', 'iris'
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Cjsah Maven"
+                url = "https://server.cjsah.net:1002/maven/releases/"
+            }
         }
-    }
-    maven { // Anvil Lib
-        name = "Cjsah Maven"
-        url = "https://server.cjsah.net:1002/maven/releases"
-        content {
+        filter {
             includeGroup "dev.anvilcraft.lib"
+            includeGroup "dev.anvilcraft.resource"
             includeGroup "dev.dubhe"
-        }
-    }
-    maven { // Registrate Fork
-        name = "Ithundxr Maven"
-        url = "https://maven.ithundxr.dev/snapshots"
-        content {
-            includeGroup "com.tterrag.registrate"
         }
     }
     maven { // JEI

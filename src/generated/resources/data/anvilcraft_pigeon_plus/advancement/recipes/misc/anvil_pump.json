@@ -33,7 +33,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:anvil_pump"
+        "recipes": "anvilcraft_pigeon_plus:anvil_pump"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

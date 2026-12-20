@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -11,16 +12,18 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.redstone.Orientation;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 public class EvaporatingLiquidBlock extends LiquidBlock {
     private static final int MIN_EVAPORATION_DELAY_TICKS = 20;
     private static final int RANDOM_EVAPORATION_DELAY_TICKS = 60;
-    private final Vector3f vaporColor;
+    private final int vaporColor;
 
     public EvaporatingLiquidBlock(FlowingFluid fluid, BlockBehaviour.Properties properties, Vector3f vaporColor) {
         super(fluid, properties);
-        this.vaporColor = vaporColor;
+        this.vaporColor = ARGB.colorFromFloat(1f, vaporColor.x, vaporColor.y, vaporColor.z);
     }
 
     @Override
@@ -45,21 +48,21 @@ public class EvaporatingLiquidBlock extends LiquidBlock {
         Level level,
         BlockPos pos,
         net.minecraft.world.level.block.Block neighborBlock,
-        BlockPos neighborPos,
+        @Nullable Orientation orientation,
         boolean movedByPiston
     ) {
-        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
+        super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
         scheduleEvaporation(level, pos);
     }
 
     private static void scheduleEvaporation(Level level, BlockPos pos) {
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return;
         }
         level.scheduleTick(
             pos,
             level.getBlockState(pos).getBlock(),
-            MIN_EVAPORATION_DELAY_TICKS + level.random.nextInt(RANDOM_EVAPORATION_DELAY_TICKS)
+            MIN_EVAPORATION_DELAY_TICKS + level.getRandom().nextInt(RANDOM_EVAPORATION_DELAY_TICKS)
         );
     }
 

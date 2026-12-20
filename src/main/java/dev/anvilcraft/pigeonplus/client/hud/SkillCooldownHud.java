@@ -2,10 +2,9 @@ package dev.anvilcraft.pigeonplus.client.hud;
 
 import dev.anvilcraft.pigeonplus.util.DoomfistEnchantmentUtil;
 import dev.anvilcraft.pigeonplus.util.SkillCooldowns;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -23,9 +22,9 @@ public final class SkillCooldownHud {
     private SkillCooldownHud() {
     }
 
-    public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+    public static void render(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.hideGui || minecraft.screen != null) {
+        if (minecraft.gui.hud.isHidden() || minecraft.gui.screen() != null) {
             return;
         }
         LocalPlayer player = minecraft.player;
@@ -33,7 +32,7 @@ public final class SkillCooldownHud {
             return;
         }
 
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(minecraft.isPaused());
+        float partialTick = graphics.deltaTracker().getGameTimeDeltaPartialTick(minecraft.isPaused());
         Row[] rows = new Row[SKILLS.length];
         int widest = 0;
         for (int i = 0; i < SKILLS.length; i++) {
@@ -72,15 +71,15 @@ public final class SkillCooldownHud {
     }
 
     private record Row(String key, Component label, String cooldown, int keyWidth, int labelWidth, int width) {
-        void draw(GuiGraphics graphics, Font font, int x, int y) {
+        void draw(GuiGraphicsExtractor graphics, Font font, int x, int y) {
             if (!key.isEmpty()) {
-                graphics.drawString(font, key, x, y, COLOR_KEY, true);
+                graphics.text(font, key, x, y, COLOR_KEY, true);
                 x += keyWidth + GAP;
             }
             int color = cooldown.isEmpty() ? COLOR_READY : COLOR_COOLDOWN;
-            graphics.drawString(font, label, x, y, color, true);
+            graphics.text(font, label, x, y, color, true);
             if (!cooldown.isEmpty()) {
-                graphics.drawString(font, cooldown, x + labelWidth + GAP, y, color, true);
+                graphics.text(font, cooldown, x + labelWidth + GAP, y, color, true);
             }
         }
     }

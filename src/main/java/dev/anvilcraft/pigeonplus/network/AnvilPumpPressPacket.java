@@ -11,8 +11,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 public record AnvilPumpPressPacket(BlockPos pos, boolean spreader) implements IClientboundPacket {
     public static final Type<AnvilPumpPressPacket> TYPE =
@@ -33,7 +31,6 @@ public record AnvilPumpPressPacket(BlockPos pos, boolean spreader) implements IC
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public void handleOnClient(Player player) {
         if (this.spreader) {
             if (player.level().getBlockEntity(this.pos) instanceof FeedSpreaderBlockEntity entity) {

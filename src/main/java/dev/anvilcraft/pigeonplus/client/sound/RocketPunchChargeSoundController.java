@@ -2,6 +2,7 @@ package dev.anvilcraft.pigeonplus.client.sound;
 
 import dev.anvilcraft.pigeonplus.util.DoomfistEnchantmentUtil;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 客户端持有的蓄力音效实例控制器。
@@ -10,7 +11,7 @@ import net.minecraft.client.Minecraft;
  */
 public final class RocketPunchChargeSoundController {
     /** 当前正在播放的实例，null 表示没有。 */
-    private static RocketPunchChargeSoundInstance current;
+    private static @Nullable RocketPunchChargeSoundInstance current;
 
     private RocketPunchChargeSoundController() {
     }

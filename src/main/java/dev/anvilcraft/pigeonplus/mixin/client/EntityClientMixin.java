@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Entity.class)
 public class EntityClientMixin {
     // 下落方块收到位置包时会直接改坐标，可能发生在客户端更新之后、渲染之前。
-    @Inject(method = "lerpTo", at = @At("HEAD"), cancellable = true)
-    private void pigeonplus$holdFallingBlock(double x, double y, double z, float yaw, float pitch, int steps, CallbackInfo ci) {
+    @Inject(method = "moveOrInterpolateTo(Lnet/minecraft/world/entity/PositionPath;FFZ)V", at = @At("HEAD"), cancellable = true)
+    private void pigeonplus$holdFallingBlock(CallbackInfo ci) {
         if ((Object) this instanceof FallingBlockEntity falling && falling.level().isClientSide()
             && StasisTimeFreezeManager.isFrozen(falling)) {
             ci.cancel();

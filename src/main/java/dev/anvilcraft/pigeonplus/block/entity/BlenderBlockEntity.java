@@ -2,34 +2,50 @@ package dev.anvilcraft.pigeonplus.block.entity;
 
 import dev.anvilcraft.pigeonplus.block.BlenderBlock;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
+import dev.anvilcraft.pigeonplus.util.FluidTransactions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.transfer.DelegatingResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jspecify.annotations.Nullable;
 
 public class BlenderBlockEntity extends BlockEntity {
     private static final int AIR_CAPACITY = 1000;
     private static final int AIR_CONSUME_PER_TICK = 20;
 
-    private final FluidTank compressedAirTank = new FluidTank(
-        AIR_CAPACITY,
-        stack -> stack.getFluid().isSame(AddonFluids.COMPRESSED_AIR.get())
-    ) {
+    private final FluidStacksResourceHandler compressedAirTank = new FluidStacksResourceHandler(1, AIR_CAPACITY) {
         @Override
-        protected void onContentsChanged() {
+        public boolean isValid(int index, FluidResource resource) {
+            return resource.getFluid() == AddonFluids.COMPRESSED_AIR.get();
+        }
+
+        @Override
+        protected void onContentsChanged(int index, FluidStack stack) {
             BlenderBlockEntity.this.onAirChanged();
         }
     };
-    private final IFluidHandler inputHandler = new InputOnlyFluidHandler();
+    private final ResourceHandler<FluidResource> inputHandler = new DelegatingResourceHandler<>(this.compressedAirTank) {
+        @Override
+        public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            return 0;
+        }
+
+        @Override
+        public int extract(FluidResource resource, int amount, TransactionContext transaction) {
+            return 0;
+        }
+    };
 
     public BlenderBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -40,10 +56,10 @@ public class BlenderBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BlenderBlockEntity blockEntity) {
-        if (blockEntity.hasHead()
-            && blockEntity.compressedAirTank.getFluidAmount() > 0) {
+        if (blockEntity.hasHead() && blockEntity.compressedAirTank.getAmountAsLong(0) > 0) {
             blockEntity.setWorking(true);
-            blockEntity.compressedAirTank.drain(AIR_CONSUME_PER_TICK, IFluidHandler.FluidAction.EXECUTE);
+            FluidResource air = blockEntity.compressedAirTank.getResource(0);
+            FluidTransactions.extract(blockEntity.compressedAirTank, 0, air, AIR_CONSUME_PER_TICK);
         } else {
             blockEntity.setWorking(false);
         }
@@ -55,7 +71,7 @@ public class BlenderBlockEntity extends BlockEntity {
     }
 
     @Nullable
-    public IFluidHandler getFluidHandler(@Nullable Direction side) {
+    public ResourceHandler<FluidResource> getFluidHandler(@Nullable Direction side) {
         if (side == null || side == this.getBlockState().getValue(BlenderBlock.FACING).getOpposite()) {
             return this.inputHandler;
         }
@@ -63,69 +79,30 @@ public class BlenderBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        CompoundTag tankTag = new CompoundTag();
-        this.compressedAirTank.writeToNBT(registries, tankTag);
-        tag.put("CompressedAir", tankTag);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        this.compressedAirTank.serialize(output.child("CompressedAir"));
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        this.compressedAirTank.readFromNBT(registries, tag.getCompound("CompressedAir"));
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.compressedAirTank.deserialize(input.childOrEmpty("CompressedAir"));
     }
 
     private void onAirChanged() {
         this.setChanged();
-        this.setWorking(this.compressedAirTank.getFluidAmount() > 0);
+        this.setWorking(this.hasHead() && this.compressedAirTank.getAmountAsLong(0) > 0);
     }
 
     private void setWorking(boolean working) {
-        if (this.level == null || this.level.isClientSide) {
+        if (this.level == null || this.level.isClientSide()) {
             return;
         }
 
         BlockState state = this.getBlockState();
         if (state.hasProperty(BlenderBlock.WORKING) && state.getValue(BlenderBlock.WORKING) != working) {
             this.level.setBlock(this.worldPosition, state.setValue(BlenderBlock.WORKING, working), Block.UPDATE_CLIENTS);
-        }
-    }
-
-    private class InputOnlyFluidHandler implements IFluidHandler {
-        @Override
-        public int getTanks() {
-            return compressedAirTank.getTanks();
-        }
-
-        @Override
-        public FluidStack getFluidInTank(int tank) {
-            return compressedAirTank.getFluidInTank(tank);
-        }
-
-        @Override
-        public int getTankCapacity(int tank) {
-            return compressedAirTank.getTankCapacity(tank);
-        }
-
-        @Override
-        public boolean isFluidValid(int tank, FluidStack stack) {
-            return compressedAirTank.isFluidValid(tank, stack);
-        }
-
-        @Override
-        public int fill(FluidStack resource, FluidAction action) {
-            return compressedAirTank.fill(resource, action);
-        }
-
-        @Override
-        public FluidStack drain(FluidStack resource, FluidAction action) {
-            return FluidStack.EMPTY;
-        }
-
-        @Override
-        public FluidStack drain(int maxDrain, FluidAction action) {
-            return FluidStack.EMPTY;
         }
     }
 }

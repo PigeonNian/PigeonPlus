@@ -7,7 +7,6 @@ import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.init.AddonEntities;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.anvilcraft.pigeonplus.init.AddonHeaterInfos;
-import dev.anvilcraft.pigeonplus.init.AddonInteractionMap;
 import dev.anvilcraft.pigeonplus.init.AddonItemGroups;
 import dev.anvilcraft.pigeonplus.init.AddonItems;
 import dev.anvilcraft.pigeonplus.init.AddonMobEffects;
@@ -18,11 +17,7 @@ import dev.anvilcraft.pigeonplus.init.AddonSounds;
 import dev.anvilcraft.pigeonplus.event.PotionBottleDispenseBehavior;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
 import dev.anvilcraft.lib.v2.registrum.Registrum;
-import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
-import net.minecraft.core.dispenser.DispenseItemBehavior;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -38,6 +33,7 @@ public class AnvilCraftPigeonPlus {
     public AnvilCraftPigeonPlus(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(ModBlockEntities::registerCapabilities);
         modEventBus.addListener(AnvilCraftPigeonPlus::loadComplete);
+        PotionBottleDispenseBehavior.register(modEventBus);
         StasisTimeFreezeManager.register(modEventBus);
         AddonItemGroups.register(modEventBus);
         AddonFluids.register(modEventBus);
@@ -54,8 +50,8 @@ public class AnvilCraftPigeonPlus {
         ModBlockEntities.register(modEventBus);
     }
 
-    public static ResourceLocation of(String path) {
-        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    public static Identifier of(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
     }
 
     /**
@@ -69,15 +65,6 @@ public class AnvilCraftPigeonPlus {
     }
 
     private static void loadComplete(FMLLoadCompleteEvent event) {
-        event.enqueueWork(AddonInteractionMap::init);
         event.enqueueWork(AddonHeaterInfos::init);
-        event.enqueueWork(() -> {
-            DispenseItemBehavior previous = DispenserBlock.DISPENSER_REGISTRY.get(Items.GLASS_BOTTLE);
-            DispenserBlock.registerBehavior(
-                Items.GLASS_BOTTLE,
-                new PotionBottleDispenseBehavior(
-                    previous != null ? previous : new DefaultDispenseItemBehavior())
-            );
-        });
     }
 }

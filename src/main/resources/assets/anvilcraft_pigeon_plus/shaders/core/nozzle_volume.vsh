@@ -1,32 +1,38 @@
-#version 150
-in vec3 Position;
-in vec4 Color;
-in vec2 UV0;
-in ivec2 UV1;
-in ivec2 UV2;
-in vec3 Normal;
-uniform mat4 ModelViewMat;
-uniform mat4 ProjMat;
-out vec3 cameraRelative;
-out vec3 localPos;
-flat out vec3 eye;
-flat out vec2 jet;
-flat out float progress;
-flat out float shutdown;
-flat out float bound;
-flat out int fuel;
-flat out ivec2 jetMask;
-flat out ivec2 maskSpan;
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+layout(std140) uniform NozzleFrame {
+    mat4 ViewProjection;
+    vec4 TerrainFog;
+    vec2 DepthToW;
+};
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec4 Color;
+layout(location = 2) in vec2 UV0;
+layout(location = 3) in ivec2 UV1;
+layout(location = 4) in ivec2 UV2;
+layout(location = 5) in vec3 Normal;
+layout(location = 0) out vec3 cameraRelative;
+layout(location = 1) out vec3 localPos;
+layout(location = 2) flat out vec3 eye;
+layout(location = 3) flat out vec2 jet;
+layout(location = 4) flat out float progress;
+layout(location = 5) flat out float shutdown;
+layout(location = 6) flat out float bound;
+layout(location = 7) flat out int fuel;
+layout(location = 8) flat out ivec2 jetMask;
+layout(location = 9) flat out ivec2 maskSpan;
 
 void main() {
     cameraRelative = Position;
-    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    gl_Position = ViewProjection * vec4(Position, 1.0);
     progress = float(UV2.y & 255) / 255.0;
     shutdown = float(UV2.y >> 8) / 127.0;
     bound = progress < 1.0 ? 3.6 : 1.5;
     // 负长度标记近处的出口面。出口可能在墙后，由片元按场景深度裁剪喷流。
     if (UV0.y < 0) {
-        gl_Position.z = -gl_Position.w;
+        gl_Position.z = gl_Position.w;
     }
     jet = vec2(UV0.x, abs(UV0.y));
     ivec4 data = ivec4(round(Color * 255));

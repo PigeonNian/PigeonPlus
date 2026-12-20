@@ -3,13 +3,13 @@ package dev.anvilcraft.pigeonplus.client.tooltip;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.init.AddonItems;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -94,10 +94,10 @@ public final class AddonItemTooltipManager {
     private AddonItemTooltipManager() {
     }
 
-    public static void addTooltip(ItemStack stack, List<Component> tooltip) {
+    public static void addTooltip(ItemStack stack, List<Component> tooltip, TooltipFlag flags) {
         Item item = stack.getItem();
         if (SHIFT.containsKey(item)) {
-            if (Screen.hasShiftDown()) {
+            if (flags.hasShiftDown()) {
                 addTranslatedTooltip(tooltip, getShiftTranslationKey(item));
             } else {
                 if (NORMAL.containsKey(item)) {
@@ -124,7 +124,7 @@ public final class AddonItemTooltipManager {
     }
 
     public static String getTranslationKey(Item item) {
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
+        Identifier key = BuiltInRegistries.ITEM.getKey(item);
         return "tooltip.%s.item.%s".formatted(key.getNamespace(), key.getPath());
     }
 

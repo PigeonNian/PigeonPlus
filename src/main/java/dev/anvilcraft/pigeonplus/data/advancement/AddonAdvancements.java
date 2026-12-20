@@ -15,12 +15,13 @@ import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementType;
-import net.minecraft.advancements.Criterion;
-import net.minecraft.advancements.critereon.InventoryChangeTrigger;
-import net.minecraft.advancements.critereon.ItemUsedOnLocationTrigger;
-import net.minecraft.advancements.critereon.PlayerTrigger;
+import net.minecraft.advancements.triggers.Criterion;
+import net.minecraft.advancements.triggers.InventoryChangeTrigger;
+import net.minecraft.advancements.triggers.ItemUsedOnLocationTrigger;
+import net.minecraft.advancements.triggers.PlayerTrigger;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 
@@ -52,11 +53,11 @@ public class AddonAdvancements {
 
     static {
         ROOT = Advancement.Builder.advancement()
-            .display(
-                AddonBlocks.PIGEON_ANVIL.get(),
+            .rootDisplay(
+                AddonBlocks.PIGEON_ANVIL.asItem(),
                 AddonAdvancements.text("root", "title"),
                 AddonAdvancements.text("root", "description"),
-                ResourceLocation.fromNamespaceAndPath("anvilcraft", "textures/gui/misc/background/advancement.png"),
+                Identifier.fromNamespaceAndPath("anvilcraft", "gui/misc/background/advancement"),
                 AdvancementType.TASK,
                 false,
                 true,
@@ -93,7 +94,7 @@ public class AddonAdvancements {
         );
         FEED_SPREADER = AddonAdvancements.build(
             EAT_BREAD_ROLL, "feed_spreader", AddonBlocks.FEED_SPREADER.get(), AdvancementType.TASK,
-            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(AddonBlocks.FEED_SPREADER.get())
+            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(BuiltInRegistries.BLOCK, AddonBlocks.FEED_SPREADER.get())
         );
 
         MIXED_BIOMASS = AddonAdvancements.build(
@@ -111,7 +112,7 @@ public class AddonAdvancements {
 
         ANVIL_PUMP = AddonAdvancements.build(
             ROOT, "anvil_pump", AddonBlocks.ANVIL_PUMP.get(), AdvancementType.TASK,
-            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(AddonBlocks.ANVIL_PUMP.get())
+            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(BuiltInRegistries.BLOCK, AddonBlocks.ANVIL_PUMP.get())
         );
 
         COMPRESSED_AIR = AddonAdvancements.build(
@@ -129,15 +130,15 @@ public class AddonAdvancements {
 
         BLENDER = AddonAdvancements.build(
             ANVIL_PUMP, "blender", AddonBlocks.BLENDER.get(), AdvancementType.TASK,
-            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(AddonBlocks.BLENDER.get())
+            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(BuiltInRegistries.BLOCK, AddonBlocks.BLENDER.get())
         );
         ELECTRIC_BLENDER = AddonAdvancements.build(
             BLENDER, "electric_blender", AddonBlocks.ELECTRIC_BLENDER.get(), AdvancementType.TASK,
-            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(AddonBlocks.ELECTRIC_BLENDER.get())
+            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(BuiltInRegistries.BLOCK, AddonBlocks.ELECTRIC_BLENDER.get())
         );
         STASIS_BEACON = AddonAdvancements.build(
             BLENDER, "stasis_beacon", AddonBlocks.STASIS_BEACON.get(), AdvancementType.TASK,
-            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(AddonBlocks.STASIS_BEACON.get())
+            ItemUsedOnLocationTrigger.TriggerInstance.placedBlock(BuiltInRegistries.BLOCK, AddonBlocks.STASIS_BEACON.get())
         );
 
         IGNITE_NOZZLE = AddonAdvancements.build(
@@ -180,10 +181,9 @@ public class AddonAdvancements {
         return Advancement.Builder.advancement()
             .parent(parent)
             .display(
-                icon,
+                icon.asItem(),
                 AddonAdvancements.text(id, "title"),
                 AddonAdvancements.text(id, "description"),
-                null,
                 frame,
                 true,
                 true,

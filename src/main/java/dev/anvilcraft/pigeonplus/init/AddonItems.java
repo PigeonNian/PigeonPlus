@@ -1,9 +1,9 @@
 package dev.anvilcraft.pigeonplus.init;
 
 import dev.anvilcraft.lib.v2.registrum.util.entry.ItemEntry;
-import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
+import dev.anvilcraft.pigeonplus.data.AddonItemModelUtil;
 import dev.dubhe.anvilcraft.util.registrater.ModelProviderUtil;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -13,7 +13,7 @@ import static dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus.REGISTRUM;
 
 public class AddonItems {
     static {
-        REGISTRUM.defaultCreativeTab(AddonItemGroups.ADDON_ITEMS.getKey());
+        REGISTRUM.defaultCreativeTab(AddonItemGroups.ADDON_ITEMS.key());
     }
 
     public static final ItemEntry<BucketItem> GASEOUS_BIOGAS_BUCKET = REGISTRUM.item(
@@ -33,7 +33,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("Liquefied Biogas Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model(ModelProviderUtil::bucket)
+        .model(() -> (ctx, gen) -> AddonItemModelUtil.opaqueBucket(gen, ctx.get()))
         .register();
 
     public static final ItemEntry<BucketItem> COMPRESSED_AIR_BUCKET = REGISTRUM.item(
@@ -63,7 +63,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("Liquid Oxygen Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model(ModelProviderUtil::bucket)
+        .model(() -> (ctx, gen) -> AddonItemModelUtil.opaqueBucket(gen, ctx.get()))
         .register();
 
     public static final ItemEntry<BucketItem> LIQUID_HYDROGEN_BUCKET = REGISTRUM.item(
@@ -83,13 +83,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("Liquid Chocolate Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model((ctx, prov) -> prov.generated(
-            ctx,
-            ResourceLocation.fromNamespaceAndPath(
-                AnvilCraftPigeonPlus.MOD_ID,
-                "block/liquid_chocolate_bucket"
-            )
-        ))
+        .model(() -> (ctx, gen) -> gen.generateFlatItem(ctx.get(), ctx.getId().withPrefix("block/"), ModelTemplates.FLAT_ITEM))
         .register();
 
     public static final ItemEntry<BucketItem> LIQUID_CHOCOLATE_WHITE_BUCKET = REGISTRUM.item(
@@ -99,13 +93,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("White Liquid Chocolate Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model((ctx, prov) -> prov.generated(
-            ctx,
-            ResourceLocation.fromNamespaceAndPath(
-                AnvilCraftPigeonPlus.MOD_ID,
-                "block/liquid_chocolate_white_bucket"
-            )
-        ))
+        .model(() -> (ctx, gen) -> gen.generateFlatItem(ctx.get(), ctx.getId().withPrefix("block/"), ModelTemplates.FLAT_ITEM))
         .register();
     
     public static final ItemEntry<BucketItem> LIQUID_CHOCOLATE_DARK_BUCKET = REGISTRUM.item(
@@ -115,13 +103,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("Dark Liquid Chocolate Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model((ctx, prov) -> prov.generated(
-            ctx,
-            ResourceLocation.fromNamespaceAndPath(
-                AnvilCraftPigeonPlus.MOD_ID,
-                "block/liquid_chocolate_dark_bucket"
-            )
-        ))
+        .model(() -> (ctx, gen) -> gen.generateFlatItem(ctx.get(), ctx.getId().withPrefix("block/"), ModelTemplates.FLAT_ITEM))
         .register();
 
     public static final ItemEntry<Item> SPLASH_BOTTLE = REGISTRUM.item(

@@ -1,8 +1,8 @@
 package dev.anvilcraft.pigeonplus.fluid;
 
 import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.alchemy.Potion;
 
 public final class PotionVariants {
@@ -14,8 +14,8 @@ public final class PotionVariants {
 
     public static String path(Holder<Potion> potion) {
         return potion.unwrapKey()
-            .map(ResourceKey::location)
-            .map(ResourceLocation::getPath)
+            .map(ResourceKey::identifier)
+            .map(Identifier::getPath)
             .orElse("");
     }
 

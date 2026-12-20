@@ -6,6 +6,7 @@ import dev.anvilcraft.pigeonplus.recipe.ReformingRecipe;
 import dev.dubhe.anvilcraft.api.event.AnvilEvent;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import dev.dubhe.anvilcraft.entity.FallingGiantAnvilEntity;
+import dev.dubhe.anvilcraft.recipe.sync.RecipesRecord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
@@ -31,7 +32,7 @@ public class ReformingEventListener {
             return;
         }
         for (RecipeHolder<ReformingRecipe> holder
-            : level.getRecipeManager().getAllRecipesFor(AddonRecipeTypes.REFORMING_TYPE.get())) {
+            : RecipesRecord.getRecipes(level).byType(AddonRecipeTypes.REFORMING_TYPE.get())) {
             ReformingRecipe recipe = holder.value();
             if (reaction.process(main.getFluids(), recipe.inputs(), recipe.output())) {
                 CauldronReaction.consumeFuel(level, main.getBlockPos());

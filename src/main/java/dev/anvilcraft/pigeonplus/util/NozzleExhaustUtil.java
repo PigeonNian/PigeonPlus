@@ -7,6 +7,7 @@ import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import dev.dubhe.anvilcraft.init.block.ModBlockTags;
+import dev.dubhe.anvilcraft.recipe.sync.RecipesRecord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,7 +22,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
@@ -72,11 +74,15 @@ public final class NozzleExhaustUtil {
         if (input.isEmpty()) {
             return null;
         }
+        var recipes = RecipesRecord.getRecipes(level);
+        if (recipes == null) {
+            return null;
+        }
         RecipeHolder<NozzleJetRecipe> best = null;
-        for (var holder : level.getRecipeManager().getAllRecipesFor(AddonRecipeTypes.NOZZLE_JET_TYPE.get())) {
+        for (var holder : recipes.byType(AddonRecipeTypes.NOZZLE_JET_TYPE.get())) {
             NozzleJetRecipe recipe = holder.value();
             if (best != null && (recipe.priority() < best.value().priority()
-                || (recipe.priority() == best.value().priority() && holder.id().compareTo(best.id()) >= 0))) {
+                || (recipe.priority() == best.value().priority() && holder.id().identifier().compareTo(best.id().identifier()) >= 0))) {
                 continue;
             }
             if (recipe.matches(input, level)) {
@@ -450,20 +456,26 @@ public final class NozzleExhaustUtil {
         LargeCauldronFluidHandler handler = cauldron.getFluids();
         int fuel = totalStored(handler, recipe::acceptsFuel);
         int oxidizer = totalStored(handler, recipe.oxidizer()::test);
-        // Allow a partial final batch. Round oxidizer up without floating point drift.
+        // 末批按比例消耗，氧化剂用整数运算向上取整。
         int burn = (int) Math.min(Math.min(fuel, recipe.fuelAmount()),
             (long) oxidizer * recipe.fuelAmount() / recipe.oxidizerAmount());
         if (burn <= 0) {
             return false;
         }
         int cost = (int) Math.ceilDiv((long) burn * recipe.oxidizerAmount(), recipe.fuelAmount());
-        if (drainStored(handler, recipe::acceptsFuel, burn) != burn) {
+        Level level = cauldron.getLevel();
+        if (level == null) {
             return false;
         }
-        if (drainStored(handler, recipe.oxidizer()::test, cost) != cost) {
-            return false;
+        // 两种原料必须同时扣除，避免抽取第二种原料失败时损失第一种。
+        try (Transaction transaction = Transaction.openRoot()) {
+            if (!drainStored(handler, recipe::acceptsFuel, burn, transaction)
+                || !drainStored(handler, recipe.oxidizer()::test, cost, transaction)) {
+                return false;
+            }
+            transaction.commit();
         }
-        if (!recipe.matches(new NozzleJetRecipe.Input(handler), cauldron.getLevel())) {
+        if (!recipe.matches(new NozzleJetRecipe.Input(handler), level)) {
             cauldron.setIgnited(false);
         }
         return true;
@@ -471,7 +483,7 @@ public final class NozzleExhaustUtil {
 
     private static int totalStored(LargeCauldronFluidHandler handler, Predicate<FluidStack> filter) {
         int total = 0;
-        for (int tank = 0; tank < handler.getTanks(); tank++) {
+        for (int tank = 0; tank < handler.size(); tank++) {
             FluidStack stack = handler.getFluidInTank(tank);
             if (!stack.isEmpty() && filter.test(stack)) {
                 total += stack.getAmount();
@@ -480,38 +492,27 @@ public final class NozzleExhaustUtil {
         return total;
     }
 
-    /**
-     * 跨储罐抽取指定流体，返回实际抽到的量。
-     *
-     * <p>同一流体通常只占一层，但存档加载或外部写入可能把它拆成多层；每轮重新找
-     * 第一层可抽的储罐，就不会被「第一层不够、后面还有」卡住。
-     */
-    private static int drainStored(
+    private static boolean drainStored(
         LargeCauldronFluidHandler handler,
         Predicate<FluidStack> filter,
-        int amount
+        int amount,
+        TransactionContext transaction
     ) {
-        int remaining = amount;
-        while (remaining > 0) {
-            FluidStack target = null;
-            for (int tank = 0; tank < handler.getTanks(); tank++) {
-                FluidStack stack = handler.getFluidInTank(tank);
-                if (!stack.isEmpty() && filter.test(stack)) {
-                    target = stack;
-                    break;
-                }
+        // 空液层会被移除，抽空后继续检查同一索引，保持自底向上的消耗顺序。
+        int layer = 0;
+        while (amount > 0 && layer < handler.getLayerCount()) {
+            FluidStack stack = handler.getFluidInTank(layer);
+            if (!filter.test(stack)) {
+                layer++;
+                continue;
             }
-            if (target == null) {
-                break;
+            int drained = handler.extract(layer, handler.getResource(layer), amount, transaction);
+            if (drained == 0) {
+                return false;
             }
-            FluidStack request = target.copyWithAmount(Math.min(remaining, target.getAmount()));
-            int drained = handler.drainStoredFluid(request, IFluidHandler.FluidAction.EXECUTE).getAmount();
-            if (drained <= 0) {
-                break;
-            }
-            remaining -= drained;
+            amount -= drained;
         }
-        return amount - remaining;
+        return amount == 0;
     }
 
     public static @Nullable Direction getNozzleFacing(Level level, BlockPos cauldronMainPos) {

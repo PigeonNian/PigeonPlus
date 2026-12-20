@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.util;
 
-import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
 import dev.anvilcraft.pigeonplus.block.entity.NozzleExhaustBlockEntity;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
@@ -9,23 +8,17 @@ import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** 在同一次伤害结算中对比处于方块阴影内和两侧的实体。 */
-@GameTestHolder(AnvilCraftPigeonPlus.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class NozzleDamageGameTest {
-    @GameTest(template = "stasis")
     public static void blockedCenter(GameTestHelper helper) {
         var level = helper.getLevel();
         // 在伤害结算刻放置设备并立即驱动喷管，避免生物在检查前自行走动。
@@ -55,9 +48,9 @@ public final class NozzleDamageGameTest {
                 return;
             }
             helper.setBlock(2, 7, 2, Blocks.STONE);
-            var center = helper.spawn(EntityType.VILLAGER, 2.5f, 8, 2.5f);
-            var side = helper.spawn(EntityType.VILLAGER, 1.5f, 8, 2.5f);
-            var edge = helper.spawn(EntityType.VILLAGER, 2.75f, 8, 2.5f);
+            var center = helper.spawn(EntityTypes.VILLAGER, 2.5f, 8, 2.5f);
+            var side = helper.spawn(EntityTypes.VILLAGER, 1.5f, 8, 2.5f);
+            var edge = helper.spawn(EntityTypes.VILLAGER, 2.75f, 8, 2.5f);
             NozzleExhaustBlockEntity.tick(level, nozzle, state, exhaust);
             helper.assertTrue(center.getHealth() == center.getMaxHealth() && !center.isOnFire(), "方块后方应免受喷流伤害");
             helper.assertTrue(side.getHealth() < side.getMaxHealth() && side.isOnFire(), "侧面通道内的实体应受到伤害并着火");

@@ -1,6 +1,5 @@
-artifacts {
-    archives tasks.jar
-    archives tasks.sourcesJar
+tasks.named('assemble') {
+    dependsOn tasks.jar, tasks.sourcesJar
 }
 
 publishing {

@@ -3,7 +3,7 @@
   "criteria": {
     "has_the_recipe": {
       "conditions": {
-        "recipe": "anvilcraft_pigeon_plus:item_compress/lingering_bottle"
+        "recipes": "anvilcraft_pigeon_plus:item_compress/lingering_bottle"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
