@@ -67,7 +67,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -98,7 +98,7 @@ public class AnvilCraftPigeonPlusClient {
         modBus.addListener(this::onRegisterFluidModels);
         modBus.addListener(this::onRegisterParticleProviders);
         modBus.addListener(NozzleParticleGroup::register);
-        modBus.addListener(EventPriority.LOWEST, this::onRegisterGuiLayers);
+        modBus.addListener(EventPriority.LOWEST, this::onRegisterHudLayers);
         NeoForge.EVENT_BUS.addListener(this::onItemTooltip);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(this::onClientTickPre);
@@ -290,7 +290,7 @@ public class AnvilCraftPigeonPlusClient {
             ParticleResources.instantiateSpriteParticleRegistration(type, factory));
     }
 
-    private void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+    private void onRegisterHudLayers(RegisterHudLayersEvent event) {
         event.registerAboveAll(AnvilCraftPigeonPlus.of("rocket_punch_charge"), RocketPunchChargeHud::render);
         event.registerAboveAll(AnvilCraftPigeonPlus.of("skill_cooldown"), SkillCooldownHud::render);
         event.registerAboveAll(AnvilCraftPigeonPlus.of("slam_damage"), SlamDamageHud::render);

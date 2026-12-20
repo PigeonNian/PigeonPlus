@@ -9,7 +9,7 @@ import net.neoforged.neoforge.common.data.SoundDefinitionsProvider;
 
 public class AddonSoundDefinitionsProvider extends SoundDefinitionsProvider {
     public AddonSoundDefinitionsProvider(PackOutput output) {
-        super(output, AnvilCraftPigeonPlus.MOD_ID);
+        super(output);
     }
 
     @Override

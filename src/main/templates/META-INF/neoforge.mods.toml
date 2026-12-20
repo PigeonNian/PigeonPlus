@@ -75,7 +75,7 @@ side = "BOTH"
 [[dependencies."${mod_id}"]]
 modId = "anvillib"
 type = "required"
-versionRange = "[2.0.1+snapshot.721,)"
+versionRange = "[2.0.1+snapshot.747,)"
 ordering = "NONE"
 side = "BOTH"
 

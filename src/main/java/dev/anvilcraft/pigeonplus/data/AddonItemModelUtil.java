@@ -28,7 +28,7 @@ public final class AddonItemModelUtil {
             Optional.empty()
         );
         generator.itemModelOutput.accept(bucket,
-            new DynamicFluidContainerModel.Unbaked(textures, bucket.content, false, true, true, true));
+            new DynamicFluidContainerModel.Unbaked(textures, bucket.getContent(), false, true, true, true));
     }
 
     private AddonItemModelUtil() {

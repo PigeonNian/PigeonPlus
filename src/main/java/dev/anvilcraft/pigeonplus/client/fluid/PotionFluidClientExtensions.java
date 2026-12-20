@@ -1,10 +1,12 @@
 package dev.anvilcraft.pigeonplus.client.fluid;
 
-import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
+import net.minecraft.core.TypedInstance;
+import net.minecraft.core.component.DataComponentGetter;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.neoforged.neoforge.client.fluid.FluidTintSource;
-import net.neoforged.neoforge.fluids.FluidStack;
 
 /** 药水的染色取决于当前流体栈携带的药水组件。 */
 public final class PotionFluidClientExtensions implements FluidTintSource {
@@ -16,8 +18,8 @@ public final class PotionFluidClientExtensions implements FluidTintSource {
     }
 
     @Override
-    public int colorAsStack(FluidStack stack) {
-        PotionContents contents = PotionFluidUtil.getContents(stack);
+    public <T extends TypedInstance<Fluid> & DataComponentGetter> int colorAsStack(T stack) {
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
         if (contents == null) {
             return FALLBACK_COLOR;
         }
