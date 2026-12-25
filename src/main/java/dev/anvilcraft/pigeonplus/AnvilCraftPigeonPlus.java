@@ -1,6 +1,7 @@
 package dev.anvilcraft.pigeonplus;
 
 import com.mojang.logging.LogUtils;
+import dev.anvilcraft.pigeonplus.block.entity.AirIntakeBlockEntity;
 import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
 import dev.anvilcraft.pigeonplus.data.AddonDatagen;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
@@ -66,5 +67,6 @@ public class AnvilCraftPigeonPlus {
 
     private static void loadComplete(FMLLoadCompleteEvent event) {
         event.enqueueWork(AddonHeaterInfos::init);
+        event.enqueueWork(AirIntakeBlockEntity::registerGravity);
     }
 }
