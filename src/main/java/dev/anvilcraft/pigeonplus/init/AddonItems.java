@@ -33,7 +33,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("Liquefied Biogas Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model(() -> (ctx, gen) -> AddonItemModelUtil.opaqueBucket(gen, ctx.get()))
+        .model(() -> (ctx, gen) -> AddonItemModelUtil.liquefiedGasBucket(gen, ctx.get(), AddonFluids.LIQUEFIED_BIOGAS_COLOR))
         .register();
 
     public static final ItemEntry<BucketItem> COMPRESSED_AIR_BUCKET = REGISTRUM.item(
@@ -63,7 +63,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("Liquid Oxygen Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model(() -> (ctx, gen) -> AddonItemModelUtil.opaqueBucket(gen, ctx.get()))
+        .model(() -> (ctx, gen) -> AddonItemModelUtil.liquefiedGasBucket(gen, ctx.get(), AddonFluids.LIQUID_OXYGEN_COLOR))
         .register();
 
     public static final ItemEntry<BucketItem> LIQUID_HYDROGEN_BUCKET = REGISTRUM.item(
@@ -73,7 +73,7 @@ public class AddonItems {
         .tag(Tags.Items.BUCKETS)
         .lang("Liquid Hydrogen Bucket")
         .properties(properties -> properties.stacksTo(1).craftRemainder(Items.BUCKET))
-        .model(ModelProviderUtil::bucket)
+        .model(() -> (ctx, gen) -> AddonItemModelUtil.liquefiedGasBucket(gen, ctx.get(), AddonFluids.LIQUID_HYDROGEN_COLOR))
         .register();
 
     public static final ItemEntry<BucketItem> LIQUID_CHOCOLATE_BUCKET = REGISTRUM.item(

@@ -1,17 +1,16 @@
 package dev.anvilcraft.pigeonplus.data;
 
 import dev.anvilcraft.lib.v2.registrum.providers.generators.RegistrumItemModelGenerator;
-import dev.dubhe.anvilcraft.AnvilCraft;
+import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
+import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.model.ItemModelUtils;
-import net.minecraft.client.data.models.model.ModelLocationUtils;
+import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.renderer.item.ClientItem;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
-import net.neoforged.neoforge.client.model.item.DynamicFluidContainerModel;
-
-import java.util.Optional;
+import net.minecraft.world.item.Items;
 
 public final class AddonItemModelUtil {
     public static void oversizedItem(RegistrumItemModelGenerator generator, Item item, Identifier model) {
@@ -19,16 +18,12 @@ public final class AddonItemModelUtil {
             item, ItemModelUtils.plainModel(model), new ClientItem.Properties(true, true, 1f));
     }
 
-    // 桶内液体使用实色，世界中的液面仍按流体模型的透明度绘制。
-    public static void opaqueBucket(RegistrumItemModelGenerator generator, BucketItem bucket) {
-        var textures = new DynamicFluidContainerModel.Textures(
-            Optional.empty(),
-            Optional.of(new Material(AnvilCraft.of("block/bucket"), true)),
-            Optional.of(new Material(ModelLocationUtils.decorateItemModelLocation("neoforge:mask/bucket_fluid_drip"))),
-            Optional.empty()
-        );
+    // 桶身和液面共用物品图集，避免世界流体的半透明材质影响桶身和手持时的图层顺序。
+    public static void liquefiedGasBucket(RegistrumItemModelGenerator generator, BucketItem bucket, int color) {
+        Identifier model = generator.generateLayeredItem(bucket, TextureMapping.getItemTexture(Items.BUCKET),
+            new Material(AnvilCraftPigeonPlus.of("item/liquefied_gas")));
         generator.itemModelOutput.accept(bucket,
-            new DynamicFluidContainerModel.Unbaked(textures, bucket.getContent(), false, true, true, true));
+            ItemModelUtils.tintedModel(model, ItemModelGenerators.BLANK_LAYER, ItemModelUtils.constantTint(color)));
     }
 
     private AddonItemModelUtil() {

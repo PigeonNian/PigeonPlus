@@ -53,6 +53,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -241,18 +242,21 @@ public class AnvilCraftPigeonPlusClient {
         event.registerFluid(new ModClientFluidTypeExtensionImpl(0x6B8E3D, 24), AddonFluids.GASEOUS_BIOGAS);
         event.registerFluid(new ModClientFluidTypeExtensionImpl(0xD9F2FF, 48), AddonFluids.COMPRESSED_AIR);
         event.registerFluid(new ModClientFluidTypeExtensionImpl(0x6E5F2C, 20), AddonFluids.MIXED_BIOMASS);
-        event.registerFluid(new ModClientFluidTypeExtensionImpl(0x8FD2B3, 28), AddonFluids.LIQUEFIED_BIOGAS);
-        event.registerFluid(new ModClientFluidTypeExtensionImpl(0x87CEEB, 8), AddonFluids.LIQUID_OXYGEN);
-        event.registerFluid(new ModClientFluidTypeExtensionImpl(0xB8E2F4, 8), AddonFluids.LIQUID_HYDROGEN);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(AddonFluids.LIQUEFIED_BIOGAS_COLOR, 28), AddonFluids.LIQUEFIED_BIOGAS);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(AddonFluids.LIQUID_OXYGEN_COLOR, 8), AddonFluids.LIQUID_OXYGEN);
+        event.registerFluid(new ModClientFluidTypeExtensionImpl(AddonFluids.LIQUID_HYDROGEN_COLOR, 8), AddonFluids.LIQUID_HYDROGEN);
     }
 
     private void onRegisterFluidModels(RegisterFluidModelsEvent event) {
         event.register(AddonFluids.GASEOUS_BIOGAS, waterModel(FluidTintSources.constant(0xFF6B8E3D)));
         event.register(AddonFluids.COMPRESSED_AIR, waterModel(FluidTintSources.constant(0x66D9F2FF)));
         event.register(AddonFluids.MIXED_BIOMASS, waterModel(FluidTintSources.constant(0xFF6E5F2C)));
-        event.register(AddonFluids.LIQUEFIED_BIOGAS, waterModel(FluidTintSources.constant(0xD08FD2B3)));
-        event.register(AddonFluids.LIQUID_OXYGEN, waterModel(FluidTintSources.constant(0x7087CEEB)));
-        event.register(AddonFluids.LIQUID_HYDROGEN, waterModel(FluidTintSources.constant(0x70B8E2F4)));
+        event.register(AddonFluids.LIQUEFIED_BIOGAS,
+            waterModel(FluidTintSources.constant(ARGB.color(0xD0, AddonFluids.LIQUEFIED_BIOGAS_COLOR))));
+        event.register(AddonFluids.LIQUID_OXYGEN,
+            waterModel(FluidTintSources.constant(ARGB.color(0x70, AddonFluids.LIQUID_OXYGEN_COLOR))));
+        event.register(AddonFluids.LIQUID_HYDROGEN,
+            waterModel(FluidTintSources.constant(ARGB.color(0x70, AddonFluids.LIQUID_HYDROGEN_COLOR))));
         event.register(AddonFluids.POTION, waterModel(new PotionFluidClientExtensions()));
         event.register(AddonFluids.LIQUID_CHOCOLATE, chocolateModel("liquid_chocolate"));
         event.register(AddonFluids.LIQUID_CHOCOLATE_DARK, chocolateModel("liquid_chocolate_dark"));

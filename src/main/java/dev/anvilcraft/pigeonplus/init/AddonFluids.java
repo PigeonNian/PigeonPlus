@@ -24,6 +24,10 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.joml.Vector3f;
 
 public class AddonFluids {
+    public static final int LIQUEFIED_BIOGAS_COLOR = 0x8FD2B3;
+    public static final int LIQUID_OXYGEN_COLOR = 0x87CEEB;
+    public static final int LIQUID_HYDROGEN_COLOR = 0xB8E2F4;
+
     public static final DeferredRegister<Fluid> FLUIDS = DeferredRegister.create(Registries.FLUID, AnvilCraftPigeonPlus.MOD_ID);
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(AnvilCraftPigeonPlus.MOD_ID);
 
