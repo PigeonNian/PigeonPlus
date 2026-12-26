@@ -135,7 +135,8 @@ public class StasisBeaconBlockEntityRenderer
     }
 
     public static boolean hasStasisEffect(Entity entity) {
-        return activeTargets.contains(entity.getId()) && StasisTimeFreezeManager.isFrozen(entity);
+        // 仅用于渲染的实体可能尚未分配 ID，直接读取会抛出异常。
+        return entity.isAddedToLevel() && activeTargets.contains(entity.getId()) && StasisTimeFreezeManager.isFrozen(entity);
     }
 
     // 实体轮廓在下一帧提取时读取，锁链则在当前帧的世界深度就绪后绘制。
