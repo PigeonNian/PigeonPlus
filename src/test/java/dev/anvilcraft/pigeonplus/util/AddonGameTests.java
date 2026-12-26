@@ -20,6 +20,10 @@ import java.util.function.Consumer;
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public final class AddonGameTests {
     private static final Map<Identifier, Consumer<GameTestHelper>> TESTS = Map.of(
+        AnvilCraftPigeonPlus.of("intake_sight"), AirIntakeGameTest::sight,
+        AnvilCraftPigeonPlus.of("intake_release"), AirIntakeGameTest::release,
+        AnvilCraftPigeonPlus.of("intake_side"), AirIntakeGameTest::side,
+        AnvilCraftPigeonPlus.of("intake_hoglins"), AirIntakeGameTest::hoglins,
         AnvilCraftPigeonPlus.of("cauldron_reactions"), CauldronReactionTest::verify,
         AnvilCraftPigeonPlus.of("bottle_layers"), CauldronReactionTest::bottleLayers,
         AnvilCraftPigeonPlus.of("liquefaction"), LiquefactionGameTest::lastGasLayer,
