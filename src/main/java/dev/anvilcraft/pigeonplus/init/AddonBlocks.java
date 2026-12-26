@@ -230,6 +230,7 @@ public class AddonBlocks {
             .noLootTable()
             .pushReaction(PushReaction.DESTROY)
             .lightLevel(state -> LightEngine.MAX_LEVEL))
+        .tag(BlockTags.REPLACEABLE)
         .blockstate((ctx, provider) -> provider.simpleBlock(ctx.getEntry(),
             provider.models().getExistingFile(ResourceLocation.withDefaultNamespace("block/air"))))
         .register();
