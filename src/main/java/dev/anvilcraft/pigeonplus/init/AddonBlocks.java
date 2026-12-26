@@ -195,6 +195,7 @@ public class AddonBlocks {
             .noLootTable()
             .pushReaction(PushReaction.POPPED)
             .lightLevel(state -> LightEngine.MAX_LEVEL))
+        .tag(BlockTags.REPLACEABLE)
         .blockstate(() -> (ctx, gen) -> gen.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
             ctx.getEntry(), BlockModelGenerators.plainVariant(Identifier.withDefaultNamespace("block/air")))))
         .register();

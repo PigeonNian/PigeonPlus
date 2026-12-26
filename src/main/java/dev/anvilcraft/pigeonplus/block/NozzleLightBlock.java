@@ -33,6 +33,11 @@ public final class NozzleLightBlock extends AirBlock {
     }
 
     @Override
+    public boolean isAir(BlockState state) {
+        return true;
+    }
+
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(CAVE);
     }
