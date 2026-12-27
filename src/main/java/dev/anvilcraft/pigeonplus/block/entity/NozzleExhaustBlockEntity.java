@@ -119,7 +119,9 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
 
         HeaterManager.addProducer(this.worldPosition, level, AddonHeaterInfos.NO_MAGNET_NOZZLE_EXHAUST);
         HeaterManager.addProducer(this.worldPosition, level, AddonHeaterInfos.MAGNET_NOZZLE_EXHAUST);
-        this.accelerateEntities(level, outletPos, facing, recipe.momentum());
+        if (this.duration >= VISUAL_PARTICLE_DELAY_TICKS + FLAME_GROWTH_TICKS) {
+            this.accelerateEntities(level, outletPos, facing, recipe.momentum());
+        }
         this.hurtEntities(level, outletPos, facing);
         this.igniteObstructingBlock(level, outletPos, facing);
         this.provideCharge(level);
