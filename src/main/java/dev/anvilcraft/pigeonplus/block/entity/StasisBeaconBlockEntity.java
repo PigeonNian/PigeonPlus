@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -36,6 +37,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     private int beamHeight;
     private int checkingBeamHeight;
     private int lastCheckY;
+    private boolean refreshOnEnable = true;
     private @Nullable UUID frozenEntityId;
     private int frozenEntityClientId = -1;
     private @Nullable UUID forceReleasedEntityId;
@@ -52,14 +54,25 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         int y = pos.getY();
         int z = pos.getZ();
         int maxY = level.getMaxY();
+        boolean lit = state.getValue(StasisBeaconBlock.LIT);
+        boolean disabled = level instanceof ServerLevel ? level.hasNeighborSignal(pos) : !lit;
+        boolean refresh = !disabled && blockEntity.refreshOnEnable;
+        blockEntity.refreshOnEnable = disabled;
+        boolean periodic = level.getGameTime() % 80L == 0L;
+        if (refresh || periodic) {
+            blockEntity.levels = updateBase(level, x, y, z);
+        }
 
-        if (blockEntity.lastCheckY < y) {
+        // 断电时丢弃停机前的扫描进度，避免沿用已经改变的遮挡位置。
+        if (refresh || blockEntity.lastCheckY < y) {
             blockEntity.lastCheckY = y;
             blockEntity.checkingBeamHeight = maxY;
         }
 
+        int top = Math.min(maxY, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
+        int limit = refresh ? top : Math.min(top, blockEntity.lastCheckY + BLOCKS_CHECK_PER_TICK);
         BlockPos checkPos = new BlockPos(x, blockEntity.lastCheckY + 1, z);
-        for (int i = 0; i < BLOCKS_CHECK_PER_TICK && checkPos.getY() <= maxY; i++) {
+        while (checkPos.getY() <= limit) {
             BlockState checkState = level.getBlockState(checkPos);
             if (checkState.getBeaconColorMultiplier(level, checkPos, pos) == null
                 && checkState.getLightDampening() >= 15
@@ -72,31 +85,20 @@ public class StasisBeaconBlockEntity extends BlockEntity {
             blockEntity.lastCheckY++;
         }
 
-        if (level.getGameTime() % 80L == 0L) {
-            int lastLevels = blockEntity.levels;
-            blockEntity.levels = updateBase(level, x, y, z);
-            if (!level.isClientSide()) {
-                boolean shouldLit = blockEntity.levels > 0 && !level.hasNeighborSignal(pos);
-                boolean isLit = state.hasProperty(StasisBeaconBlock.LIT) && state.getValue(StasisBeaconBlock.LIT);
-                if (shouldLit && !isLit) {
-                    setBeaconStatus(level, pos, state, blockEntity, true);
-                } else if (lastLevels > 0 && !shouldLit) {
-                    blockEntity.levels = 0;
-                    setBeaconStatus(level, pos, state, blockEntity, false);
-                }
-            }
-            if (blockEntity.levels > 0) {
-                playSound(level, pos, SoundEvents.BEACON_AMBIENT);
-            }
-        }
-
-        if (blockEntity.lastCheckY >= maxY) {
+        if (blockEntity.lastCheckY >= top) {
             blockEntity.lastCheckY = level.getMinY() - 1;
             blockEntity.beamHeight = blockEntity.checkingBeamHeight;
         }
 
-        if (!level.isClientSide()) {
-            blockEntity.tickStasis((ServerLevel) level, pos);
+        if (level instanceof ServerLevel server) {
+            boolean active = !disabled && blockEntity.levels > 0;
+            if (active != lit) {
+                setBeaconStatus(server, pos, state, blockEntity, active);
+            }
+            if (periodic && active) {
+                playSound(server, pos, SoundEvents.BEACON_AMBIENT);
+            }
+            blockEntity.tickStasis(server, pos, active);
         }
     }
 
@@ -146,17 +148,8 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         return beaconLevel;
     }
 
-    private void tickStasis(ServerLevel level, BlockPos pos) {
-        if (level.hasNeighborSignal(pos)) {
-            this.releaseFrozenEntity(level, true);
-            this.forceReleasedEntityId = null;
-            if (this.getBlockState().getValue(StasisBeaconBlock.LIT)) {
-                setBeaconStatus(level, pos, this.getBlockState(), this, false);
-            }
-            return;
-        }
-        boolean beamActive = this.levels > 0 && this.beamHeight > pos.getY() + 1;
-        if (!beamActive) {
+    private void tickStasis(ServerLevel level, BlockPos pos, boolean active) {
+        if (!active || this.beamHeight <= pos.getY() + 1) {
             this.releaseFrozenEntity(level, true);
             this.forceReleasedEntityId = null;
             return;

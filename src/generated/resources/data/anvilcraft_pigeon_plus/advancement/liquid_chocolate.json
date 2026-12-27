@@ -3,7 +3,19 @@
   "criteria": {
     "liquid_chocolate": {
       "conditions": {
-        "recipeType": "anvilcraft_pigeon_plus:blending"
+        "id": "anvilcraft_pigeon_plus:blending/liquid_chocolate"
+      },
+      "trigger": "anvilcraft:in_world_recipe"
+    },
+    "liquid_chocolate_dark": {
+      "conditions": {
+        "id": "anvilcraft_pigeon_plus:blending/liquid_chocolate_dark"
+      },
+      "trigger": "anvilcraft:in_world_recipe"
+    },
+    "liquid_chocolate_white": {
+      "conditions": {
+        "id": "anvilcraft_pigeon_plus:blending/liquid_chocolate_white"
       },
       "trigger": "anvilcraft:in_world_recipe"
     }
@@ -21,7 +33,9 @@
   },
   "requirements": [
     [
-      "liquid_chocolate"
+      "liquid_chocolate",
+      "liquid_chocolate_dark",
+      "liquid_chocolate_white"
     ]
   ],
   "sends_telemetry_event": true

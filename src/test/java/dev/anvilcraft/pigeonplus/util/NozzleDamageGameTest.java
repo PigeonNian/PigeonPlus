@@ -55,7 +55,29 @@ public final class NozzleDamageGameTest {
             helper.assertTrue(center.getHealth() == center.getMaxHealth() && !center.isOnFire(), "方块后方应免受喷流伤害");
             helper.assertTrue(side.getHealth() < side.getMaxHealth() && side.isOnFire(), "侧面通道内的实体应受到伤害并着火");
             helper.assertTrue(edge.getHealth() == side.getHealth() && edge.isOnFire(), "露出边缘的实体应同样受击");
-            helper.succeed();
+            // 在非伤害、非耗料刻连续驱动喷管，排除实体自身运动和受击的影响。
+            helper.runAfterDelay(1, () -> {
+                helper.setBlock(2, 7, 2, Blocks.AIR);
+                Runnable tick = () -> NozzleExhaustBlockEntity.tick(level, nozzle, state, exhaust);
+                int startup = NozzleExhaustBlockEntity.VISUAL_PARTICLE_DELAY_TICKS
+                    + NozzleExhaustBlockEntity.FLAME_GROWTH_TICKS;
+                for (int cycle = 0; cycle < 2; cycle++) {
+                    cauldron.setIgnited(false);
+                    tick.run();
+                    cauldron.setIgnited(true);
+                    double initial = center.getDeltaMovement().y;
+                    for (int i = 0; i < startup; i++) {
+                        tick.run();
+                        helper.assertTrue(center.getDeltaMovement().y == initial, "喷焰完全展开前产生了推力");
+                    }
+                    tick.run();
+                    double pushed = center.getDeltaMovement().y;
+                    helper.assertTrue(pushed > initial, "喷焰完全展开后未产生推力");
+                    tick.run();
+                    helper.assertTrue(center.getDeltaMovement().y > pushed, "持续喷射时推力中断");
+                }
+                helper.succeed();
+            });
         });
     }
 }

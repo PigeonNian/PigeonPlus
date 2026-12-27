@@ -19,17 +19,19 @@ import java.util.function.Consumer;
 /** 测试函数和实例分属两个注册表，使用相同的标识符关联两者。 */
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public final class AddonGameTests {
-    private static final Map<Identifier, Consumer<GameTestHelper>> TESTS = Map.of(
-        AnvilCraftPigeonPlus.of("intake_sight"), AirIntakeGameTest::sight,
-        AnvilCraftPigeonPlus.of("intake_release"), AirIntakeGameTest::release,
-        AnvilCraftPigeonPlus.of("intake_side"), AirIntakeGameTest::side,
-        AnvilCraftPigeonPlus.of("intake_hoglins"), AirIntakeGameTest::hoglins,
-        AnvilCraftPigeonPlus.of("cauldron_reactions"), CauldronReactionTest::verify,
-        AnvilCraftPigeonPlus.of("bottle_layers"), CauldronReactionTest::bottleLayers,
-        AnvilCraftPigeonPlus.of("liquefaction"), LiquefactionGameTest::lastGasLayer,
-        AnvilCraftPigeonPlus.of("falling_anvil"), StasisGameTest::fallingAnvil,
-        AnvilCraftPigeonPlus.of("blocked_center"), NozzleDamageGameTest::blockedCenter,
-        AnvilCraftPigeonPlus.of("change_filter"), NozzleSilencerGameTest::changeFilter
+    private static final Map<Identifier, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
+        Map.entry(AnvilCraftPigeonPlus.of("intake_sight"), AirIntakeGameTest::sight),
+        Map.entry(AnvilCraftPigeonPlus.of("intake_release"), AirIntakeGameTest::release),
+        Map.entry(AnvilCraftPigeonPlus.of("intake_side"), AirIntakeGameTest::side),
+        Map.entry(AnvilCraftPigeonPlus.of("intake_hoglins"), AirIntakeGameTest::hoglins),
+        Map.entry(AnvilCraftPigeonPlus.of("cauldron_reactions"), CauldronReactionTest::verify),
+        Map.entry(AnvilCraftPigeonPlus.of("bottle_layers"), CauldronReactionTest::bottleLayers),
+        Map.entry(AnvilCraftPigeonPlus.of("liquefaction"), LiquefactionGameTest::lastGasLayer),
+        Map.entry(AnvilCraftPigeonPlus.of("chocolate_advancement"), ChocolateAdvancementGameTest::verify),
+        Map.entry(AnvilCraftPigeonPlus.of("falling_anvil"), StasisGameTest::fallingAnvil),
+        Map.entry(AnvilCraftPigeonPlus.of("stasis_redstone"), StasisGameTest::redstone),
+        Map.entry(AnvilCraftPigeonPlus.of("blocked_center"), NozzleDamageGameTest::blockedCenter),
+        Map.entry(AnvilCraftPigeonPlus.of("change_filter"), NozzleSilencerGameTest::changeFilter)
     );
 
     private AddonGameTests() {
