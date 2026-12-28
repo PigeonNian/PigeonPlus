@@ -3,6 +3,7 @@ package dev.anvilcraft.pigeonplus.client.particle;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.ParticlesRenderState;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
@@ -20,13 +21,14 @@ final class NozzleParticleTest {
             groups.add(frame);
             assert NozzleParticleGroup.hasVisibleParticles(groups) : "没有喷焰的残留粒子也需要场景深度";
             groups.submit(scene, camera);
-            assert scene.order(0).oitTranslucent.isEmpty() : "喷管粒子参与了场景深度合成";
-            var deferred = frame.takeDeferred();
             if (improved) {
-                assert deferred != null && !deferred.order(0).afterTerrain.isEmpty() : "独立批次遗漏粒子";
-                assert deferred.order(0).oitTranslucent.isEmpty() : "独立批次仍在写入透明深度";
+                assert !scene.order(0).oitTranslucent.isEmpty() : "粒子应与喷焰在同一透明阶段合成";
+                for (var stage : OitStage.values()) {
+                    assert NozzleParticleGroup.LAYER.pipelineProvider().apply(stage) != null : stage;
+                }
             } else {
-                assert deferred == null && !scene.order(0).afterTerrain.isEmpty() : "普通模式应沿用原版粒子阶段";
+                assert scene.order(0).oitTranslucent.isEmpty() && !scene.order(0).afterTerrain.isEmpty()
+                    : "普通模式应沿用原版粒子阶段";
             }
             assert frame.takeDeferred() == null : "同一批粒子不能重复绘制";
             groups.reset();

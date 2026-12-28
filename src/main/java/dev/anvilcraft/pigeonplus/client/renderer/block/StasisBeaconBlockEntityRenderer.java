@@ -125,8 +125,11 @@ public class StasisBeaconBlockEntityRenderer
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         float height = state.beamHeight;
         if (height > 0.5f) {
+            collector.submitCustomGeometry(pose, ModRenderTypes.CORRUPTED_BEACON_BEAM_CORE,
+                (last, vertices) -> emitBeamPyramid(vertices, last, 0.5f, BEAM_BASE_Y, 0.5f,
+                    BEAM_INNER_HALF, BEAM_BASE_Y + height, 1f, 1f));
             collector.submitCustomGeometry(pose, ModRenderTypes.CORRUPTED_BEACON_BEAM,
-                (last, vertices) -> renderBeam(vertices, last, 0.5f, BEAM_BASE_Y, 0.5f, height));
+                (last, vertices) -> renderBeamGlow(vertices, last, 0.5f, BEAM_BASE_Y, 0.5f, height));
         }
         // 月球阴影也会提交方块实体，但其坐标原点不同，不能混入主画面。
         if (RenderSystem.isRenderingLevel && state.chains != null) {
@@ -192,7 +195,7 @@ public class StasisBeaconBlockEntityRenderer
         return (int) (CHAIN_ALPHA + (CHAIN_END_ALPHA - CHAIN_ALPHA) * Math.min(fade, 1.0f));
     }
 
-    private static void renderBeam(
+    private static void renderBeamGlow(
         VertexConsumer vertexConsumer,
         PoseStack.Pose pose,
         float centerX,

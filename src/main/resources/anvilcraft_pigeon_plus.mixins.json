@@ -30,6 +30,7 @@
     "client.KeyboardInputMixin",
     "client.LargeCauldronBlockEntityRendererMixin",
     "client.LargeFluidTankBlockEntityRendererMixin",
+    "client.LevelRendererMixin",
     "client.MinecraftClientMixin",
     "client.ModelBlockSelectionMixin",
     "client.ModelSelectionBakeryMixin",

@@ -10,7 +10,6 @@ import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.QuadParticleGroup;
 import net.minecraft.client.particle.SingleQuadParticle;
-import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -25,12 +24,11 @@ import net.neoforged.neoforge.client.event.RegisterParticleGroupsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jspecify.annotations.Nullable;
 
-/** 喷管粒子只混合颜色，喷焰仍按地形和实体的深度裁剪。 */
+/** 喷管粒子随场景透明物体排序，开启光影时单独绘制以避开降水着色。 */
 public final class NozzleParticleGroup extends QuadParticleGroup {
     static final ParticleRenderType TYPE = new ParticleRenderType(AnvilCraftPigeonPlus.MOD_ID + ":nozzle", "NP");
     static final SingleQuadParticle.Layer LAYER = new SingleQuadParticle.Layer(true, TextureAtlas.LOCATION_PARTICLES,
-        stage -> stage == null ? RenderPipelines.particle(new RenderPipelines.ParticleParameters(
-            ParticleRenderPipelineVariant.WEATHER, null)) : null);
+        stage -> RenderPipelines.particle(new RenderPipelines.ParticleParameters(ParticleRenderPipelineVariant.WEATHER, stage)));
 
     private NozzleParticleGroup(ParticleEngine engine) {
         super(engine, TYPE);
@@ -68,9 +66,11 @@ public final class NozzleParticleGroup extends QuadParticleGroup {
 
         @Override
         public void submit(SubmitNodeCollector collector, CameraRenderState camera) {
-            // 改进透明度会把地形后的粒子并入透明合成，并将最近的透明表面写回主深度。
-            // 按当前帧的实际提交队列判断，避免切换画质时沿用上一帧的设置。
-            if (collector.order(0) instanceof SubmitNodeCollection order && order.afterTerrain == order.oitTranslucent) {
+            if (IrisState.isRenderingShadows()) {
+                return;
+            }
+            // 光影包会把天气管线当作降水，只有这条路径需要单独合成粒子。
+            if (IrisState.isShaderEnabled()) {
                 deferred = new SubmitNodeStorage();
                 particles.submit(deferred, camera);
             } else {

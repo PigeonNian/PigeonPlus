@@ -7,16 +7,18 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.CompactVectorArray;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -27,8 +29,10 @@ import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.anvilcraft.pigeonplus.util.NozzleOcclusion;
 import dev.dubhe.anvilcraft.integration.iris.IrisState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,8 +55,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
-/** 世界合成结束后按场景深度裁剪体积喷焰，所有喷管共用同一份背景颜色。 */
+/** 改进透明度下按喷焰深度参与分层合成，其余模式在世界渲染结束后绘制。 */
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID, value = Dist.CLIENT)
 public final class NozzleExhaustRenderer {
     private static final float SCALE = NozzleExhaustUtil.JET_SCALE;
@@ -64,11 +69,20 @@ public final class NozzleExhaustRenderer {
     private static final int[][] FACES = {
         {0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}
     };
+    // Iris 按布局识别并扩展实体顶点。将 UV0 放在颜色前，保留喷焰自定义的索引与视点编码。
+    private static final VertexFormat VOLUME_FORMAT = VertexFormat.builder(0)
+        .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+        .addAttribute("UV0", GpuFormat.RG32_FLOAT)
+        .addAttribute("Color", GpuFormat.RGBA8_UNORM)
+        .addAttribute("UV1", GpuFormat.RG16_SINT)
+        .addAttribute("UV2", GpuFormat.RG16_SINT)
+        .addAttribute("Normal", GpuFormat.RGBA8_SNORM)
+        .build();
     private static final RenderPipeline PIPELINE = RenderPipeline.builder()
         .withLocation(AnvilCraftPigeonPlus.of("pipeline/nozzle_volume"))
         .withVertexShader(AnvilCraftPigeonPlus.of("core/nozzle_volume"))
         .withFragmentShader(AnvilCraftPigeonPlus.of("core/nozzle_volume"))
-        .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+        .withVertexBinding(0, VOLUME_FORMAT)
         .withPrimitiveTopology(PrimitiveTopology.QUADS)
         .withBindGroupLayout(BindGroupLayout.builder()
             .withUniform("NozzleFrame", UniformType.UNIFORM_BUFFER)
@@ -80,6 +94,11 @@ public final class NozzleExhaustRenderer {
         .withDepthStencilState(Optional.empty())
         .withCull(false)
         .build();
+    private static final RenderPipeline VOLUME_LAYER = PIPELINE.toBuilder()
+        .withLocation(AnvilCraftPigeonPlus.of("pipeline/nozzle_volume_layer"))
+        .withShaderDefine("VOLUME_DEPTH")
+        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
+        .build();
     private static final NozzleExhaustRenderer FRAME = new NozzleExhaustRenderer();
     private final List<VolumeBatch> batches = new ArrayList<>();
     private final Vector3f eyeOffset = new Vector3f();
@@ -88,6 +107,7 @@ public final class NozzleExhaustRenderer {
     private final Matrix4f inverse = new Matrix4f();
     private final NozzleSceneRegion region = new NozzleSceneRegion();
     private @Nullable TextureTarget scene;
+    private NozzleSceneRegion.@Nullable Rect layerArea;
     private int batchIndex;
     private float depthScale;
     private float depthOffset;
@@ -103,6 +123,7 @@ public final class NozzleExhaustRenderer {
     @SubscribeEvent
     public static void register(RegisterRenderPipelinesEvent event) {
         event.registerStaticPipeline(PIPELINE, RenderPassLayouts.COLOR_ONLY);
+        event.registerStaticPipeline(VOLUME_LAYER, RenderPassLayouts.COLOR_DEPTH);
     }
 
     @SubscribeEvent
@@ -118,6 +139,7 @@ public final class NozzleExhaustRenderer {
     private void release() {
         batches.forEach(VolumeBatch::close);
         batches.clear();
+        layerArea = null;
         if (scene != null) {
             scene.destroyBuffers();
             scene = null;
@@ -128,39 +150,77 @@ public final class NozzleExhaustRenderer {
 
     public static void beginFrame(Matrix4f projection) {
         FRAME.viewProjection.set(projection);
+        FRAME.layerArea = null;
+    }
+
+    public static void prepareTransparency() {
+        if (FRAME.pending && !IrisState.isRenderingShadows()) {
+            var renderer = Minecraft.getInstance().gameRenderer;
+            FRAME.draw(renderer.gameRenderState().levelRenderState.cameraRenderState.fogData, true);
+        }
+    }
+
+    // 原版云层合成使用预乘颜色和逐像素深度，三个透明阶段可以共用一次体积采样结果。
+    @SubscribeEvent
+    public static void compositeVolume(RenderLevelStageEvent.OitTranslucent event) {
+        var layer = FRAME.scene;
+        var area = FRAME.layerArea;
+        if (area == null || layer == null || IrisState.isRenderingShadows()) {
+            return;
+        }
+        var pass = event.getRenderPass();
+        var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        var pipeline = RenderPipelines.blitClouds(event.getOitStage());
+        pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
+        pass.setUniform("InSampler", Objects.requireNonNull(layer.getColorTextureView()), nearest);
+        pass.setUniform("InDepthSampler", Objects.requireNonNull(layer.getDepthTextureView()), nearest);
+        pass.enableScissor(area.x(), area.y(), area.width(), area.height());
+        try {
+            pass.draw(3, 1, 0, 0);
+        } finally {
+            pass.disableScissor();
+        }
     }
 
     public static void finishFrame(RenderLevelStageEvent.AfterLevel event) {
-        if (!FRAME.pending || IrisState.isRenderingShadows()) {
-            return;
-        }
-        try {
-            FRAME.draw(event.getLevelRenderState().cameraRenderState.fogData);
-        } finally {
-            for (int i = 0; i <= FRAME.batchIndex; i++) {
-                FRAME.batches.get(i).reset();
-            }
-            FRAME.pending = false;
-            FRAME.batchIndex = 0;
+        if (FRAME.pending && !IrisState.isRenderingShadows()) {
+            FRAME.draw(event.getLevelRenderState().cameraRenderState.fogData, false);
         }
     }
 
-    private void draw(FogData fog) {
+    private void draw(FogData fog, boolean improved) {
+        try {
+            drawBatches(fog, improved);
+        } finally {
+            for (int i = 0; i <= batchIndex; i++) {
+                batches.get(i).reset();
+            }
+            pending = false;
+            batchIndex = 0;
+        }
+    }
+
+    private void drawBatches(FogData fog, boolean improved) {
         RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         var area = region.pixels(target.width, target.height);
         if (area.width() <= 0 || area.height() <= 0) {
             return;
         }
-        if (scene == null || scene.width != target.width || scene.height != target.height) {
+        if (scene == null || scene.width != target.width || scene.height != target.height
+            || improved != (scene.getDepthTexture() != null)) {
             if (scene != null) {
                 scene.destroyBuffers();
             }
-            scene = new TextureTarget("Nozzle refraction", target.width, target.height, GpuFormat.RGBA8_UNORM, null);
+            scene = new TextureTarget("Nozzle scene", target.width, target.height, GpuFormat.RGBA8_UNORM,
+                improved ? GpuFormat.D32_FLOAT : null);
         }
+        var depth = Objects.requireNonNull(target.getDepthTextureView());
         var device = RenderSystem.getDevice();
-        // 仅写颜色附件，深度纹理可以直接采样，不会与正在写入的附件冲突。
-        device.createCommandEncoder().copyTextureToTexture(Objects.requireNonNull(target.getColorTexture()),
-            Objects.requireNonNull(scene.getColorTexture()), 0, area.x(), area.y(), area.x(), area.y(), area.width(), area.height());
+        if (!improved) {
+            device.createCommandEncoder().copyTextureToTexture(Objects.requireNonNull(target.getColorTexture()),
+                Objects.requireNonNull(scene.getColorTexture()), 0, area.x(), area.y(), area.x(), area.y(), area.width(), area.height());
+        }
+        var background = Objects.requireNonNull((improved ? target : scene).getColorTextureView());
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer data = stack.calloc(96);
             viewProjection.get(0, data);
@@ -169,8 +229,9 @@ public final class NozzleExhaustRenderer {
             data.putFloat(80, depthScale).putFloat(84, depthOffset);
             try (GpuBuffer frame = device.createBuffer(() -> "Nozzle frame", GpuBuffer.USAGE_UNIFORM, data)) {
                 for (int i = 0; i <= batchIndex; i++) {
-                    batches.get(i).draw(target, Objects.requireNonNull(scene.getColorTextureView()), frame);
+                    batches.get(i).draw(improved ? scene : target, background, depth, frame, improved, i == 0);
                 }
+                layerArea = improved ? area : null;
             }
         }
     }
@@ -282,7 +343,7 @@ public final class NozzleExhaustRenderer {
 
         private VertexConsumer vertices() {
             if (builder == null) {
-                builder = new BufferBuilder(storage, PrimitiveTopology.QUADS, DefaultVertexFormat.ENTITY);
+                builder = new BufferBuilder(storage, PrimitiveTopology.QUADS, VOLUME_FORMAT);
             }
             return builder;
         }
@@ -331,7 +392,8 @@ public final class NozzleExhaustRenderer {
             return maskView;
         }
 
-        private void draw(RenderTarget target, GpuTextureView background, GpuBuffer frame) {
+        private void draw(RenderTarget target, GpuTextureView background, GpuTextureView depth, GpuBuffer frame,
+                          boolean improved, boolean first) {
             var device = RenderSystem.getDevice();
             var masks = uploadMasks();
             var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
@@ -339,16 +401,20 @@ public final class NozzleExhaustRenderer {
             try (MeshData mesh = Objects.requireNonNull(builder).buildOrThrow()) {
                 var draw = mesh.drawState();
                 var centers = new CompactVectorArray(draw.vertexCount() / 4);
-                MeshData.decodeQuadCentroids(mesh.vertexBuffer(), draw.vertexCount(), DefaultVertexFormat.ENTITY, centers, 0);
+                MeshData.decodeQuadCentroids(mesh.vertexBuffer(), draw.vertexCount(), VOLUME_FORMAT, centers, 0);
                 var sort = new MeshData.SortState(centers, draw.indexType());
                 try (var sorted = Objects.requireNonNull(sort.buildSortedIndexBuffer(indices, VertexSorting.DISTANCE_TO_ORIGIN));
                      var vertices = device.createBuffer(() -> "Nozzle vertices", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
                      var order = device.createBuffer(() -> "Nozzle indices", GpuBuffer.USAGE_INDEX, sorted.byteBuffer());
-                     var pass = device.createCommandEncoder().createRenderPass(() -> "Nozzle volume", RenderPassLayouts.COLOR_ONLY,
-                         Objects.requireNonNull(target.getColorTextureView()), Optional.empty())) {
-                    pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass()));
+                     var pass = improved
+                         ? device.createCommandEncoder().createRenderPass(() -> "Nozzle layer", RenderPassLayouts.COLOR_DEPTH,
+                             Objects.requireNonNull(target.getColorTextureView()), first ? Optional.of(LevelRenderer.ZERO_CLEAR_COLOR) : Optional.empty(),
+                             Objects.requireNonNull(target.getDepthTextureView()), first ? OptionalDouble.of(0) : OptionalDouble.empty())
+                         : device.createCommandEncoder().createRenderPass(() -> "Nozzle volume", RenderPassLayouts.COLOR_ONLY,
+                             Objects.requireNonNull(target.getColorTextureView()), Optional.empty())) {
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(improved ? VOLUME_LAYER : PIPELINE, pass.activeSubpass()));
                     pass.setUniform("NozzleFrame", frame);
-                    pass.setUniform("SceneDepth", Objects.requireNonNull(target.getDepthTextureView()), nearest);
+                    pass.setUniform("SceneDepth", depth, nearest);
                     pass.setUniform("SceneColor", background, linear);
                     pass.setUniform("JetDepth", masks, nearest);
                     pass.setVertexBuffer(0, vertices.slice());

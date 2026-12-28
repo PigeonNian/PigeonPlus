@@ -238,11 +238,18 @@ void main() {
     vec4 sum = vec4(0.0);
     vec2 distortion = vec2(0.0);
     float visibleMass = 0;
+#ifdef VOLUME_DEPTH
+    float depthMoment = 0.0;
+#endif
     if (jetMask.y == 0 && end <= fogRange.x) {
         // 整段可见时，所有密度都参与合成，折射也可以直接累加。
         for (int i = 0; i < steps; ++i) {
             float distanceAlongRay = min(end - ds * 0.001, start + (float(i) + 0.5) * ds);
-            sum += sampleJet(eye + ray * distanceAlongRay, distortion);
+            vec4 gas = sampleJet(eye + ray * distanceAlongRay, distortion);
+            sum += gas;
+#ifdef VOLUME_DEPTH
+            depthMoment += distanceAlongRay * gas.a;
+#endif
         }
         visibleMass = sum.a;
     } else {
@@ -295,7 +302,11 @@ void main() {
             vec4 gas = sampleJet(p, refraction) * passage;
             distortion += refraction * passage;
             sum += gas;
-            visibleMass += gas.a * (1 - smoothstep(fogRange.x, fogRange.y, distanceAlongRay));
+            float mass = gas.a * (1 - smoothstep(fogRange.x, fogRange.y, distanceAlongRay));
+            visibleMass += mass;
+#ifdef VOLUME_DEPTH
+            depthMoment += distanceAlongRay * mass;
+#endif
         }
     }
     // 按燃气密度加权，在亮度映射后应用雾效，避免浓焰在雾中仍然饱和。
@@ -335,5 +346,10 @@ void main() {
         light += (1.0 - alpha) * (metal * coverageGlow + (1.0 - metal) * glow);
         alpha += (1.0 - alpha) * coverageGlow;
     }
+#ifdef VOLUME_DEPTH
+    // 代理盒的入口面在燃气前方，不能用它决定喷焰与光柱的前后顺序。
+    float distanceToFlame = visibleMass > 0.0 ? depthMoment / visibleMass : end;
+    gl_FragDepth = clamp((rayScale / max(distanceToFlame, 0.00001) - DepthToW.y) / DepthToW.x, depth, 1.0);
+#endif
     fragColor = vec4(light / alpha, alpha);
 }
