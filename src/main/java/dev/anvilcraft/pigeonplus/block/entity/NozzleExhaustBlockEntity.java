@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.block.entity;
 
-import com.mojang.datafixers.util.Pair;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
 import dev.anvilcraft.pigeonplus.block.NozzleLightBlock;
 import dev.anvilcraft.pigeonplus.client.particle.NozzleImpactParticle;
@@ -15,12 +14,7 @@ import dev.anvilcraft.pigeonplus.util.NozzleExhaustUtil;
 import dev.anvilcraft.pigeonplus.util.NozzleOcclusion;
 import dev.anvilcraft.pigeonplus.util.NozzleSoundField;
 import dev.anvilcraft.pigeonplus.util.StasisTimeFreezeManager;
-import dev.dubhe.anvilcraft.api.chargecollector.ChargeCollectorManager;
-import dev.dubhe.anvilcraft.api.heat.HeatRecorder;
-import dev.dubhe.anvilcraft.api.heat.HeatTier;
 import dev.dubhe.anvilcraft.api.heat.HeaterManager;
-import dev.dubhe.anvilcraft.block.entity.heatable.HeatableBlockEntity;
-import dev.dubhe.anvilcraft.AnvilCraft;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import dev.dubhe.anvilcraft.init.ModParticles;
 import dev.dubhe.anvilcraft.init.block.ModBlockTags;
@@ -39,7 +33,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
@@ -47,7 +40,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.Optional;
 import java.util.Set;
 
 public class NozzleExhaustBlockEntity extends BlockEntity {
@@ -55,10 +47,8 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     public static final int VISUAL_PARTICLE_DELAY_TICKS = 10;
     public static final int FLAME_GROWTH_TICKS = 6;
     public static final double NOZZLE_ACTIVATION_RADIUS = 8.0;
-    private static final int CENTER_HEAT_INTERVAL_TICKS = 10;
-    private static final int CENTER_HEAT_DURATION_TICKS = 20 * 20;
+    private static final int IGNITION_INTERVAL_TICKS = 10;
     private static final int STEAM_SAMPLE_STRIDE = 3;
-    private static final int CHARGE_PER_HEATABLE = 512;
     public static final int BLOCKED_EXPLODE_TICKS = 200;
     private static final float NOZZLE_EXPLOSION_RADIUS = 2.5F;
     private static final String EXHAUST_TICKS_TAG = "ExhaustTicks";
@@ -86,7 +76,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     private void serverTick(ServerLevel level) {
         var jet = NozzleExhaustUtil.findStructuralJet(level, this.worldPosition);
         if (jet == null) {
-            this.stopExhaust();
+            this.stopExhaust(level);
             return;
         }
         LargeCauldronBlockEntity cauldron = jet.cauldron();
@@ -94,7 +84,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         BlockPos outletPos = jet.outletPos();
         NozzleJetRecipe recipe = NozzleExhaustUtil.findRecipe(cauldron);
         if (recipe == null || !cauldron.isIgnited() || jet.isPowered(level, this.worldPosition)) {
-            this.stopExhaust();
+            this.stopExhaust(level);
             return;
         }
         boolean styleChanged = this.activePropellant != recipe.renderType();
@@ -102,7 +92,7 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
 
         if (level.getGameTime() % recipe.intervalTicks() == 0
             && !NozzleExhaustUtil.consumePropellantOnce(cauldron, recipe)) {
-            this.stopExhaust();
+            this.stopExhaust(level);
             return;
         }
 
@@ -117,14 +107,12 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             this.setChanged();
         }
 
-        HeaterManager.addProducer(this.worldPosition, level, AddonHeaterInfos.NO_MAGNET_NOZZLE_EXHAUST);
-        HeaterManager.addProducer(this.worldPosition, level, AddonHeaterInfos.MAGNET_NOZZLE_EXHAUST);
+        HeaterManager.addProducer(this.worldPosition, level, AddonHeaterInfos.NOZZLE_EXHAUST);
         if (this.duration >= VISUAL_PARTICLE_DELAY_TICKS + FLAME_GROWTH_TICKS) {
             this.accelerateEntities(level, outletPos, facing, recipe.momentum());
         }
         this.hurtEntities(level, outletPos, facing);
         this.igniteObstructingBlock(level, outletPos, facing);
-        this.provideCharge(level);
         boolean activating = this.duration == 0;
         this.tickExhaust(styleChanged);
         if (this.duration > VISUAL_PARTICLE_DELAY_TICKS && cauldron.isIgnited() && !this.isRemoved()) {
@@ -190,10 +178,11 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         }
     }
 
-    private void stopExhaust() {
+    private void stopExhaust(ServerLevel level) {
         if (this.duration == 0 && this.blockedTicks == 0) {
             return;
         }
+        HeaterManager.removeProducer(this.worldPosition, level, AddonHeaterInfos.NOZZLE_EXHAUST);
         this.duration = 0;
         this.blockedTicks = 0;
         this.damageOcclusion = null;
@@ -244,11 +233,25 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
         }
     }
 
-    public Pair<Set<BlockPos>, Set<BlockPos>> getHeatingPoses() {
-        if (this.level == null) {
-            return Pair.of(Set.of(), Set.of());
-        }
-        return NozzleExhaustUtil.collectRingTargets(this.level, this.worldPosition).toHeatingPoses();
+    public Set<BlockPos> getHeatingPositions() {
+        return this.level == null ? Set.of() : NozzleExhaustUtil.collectHeatingPositions(this.level, this.worldPosition);
+    }
+
+    /** 从白炽开始，内壁和撞击面沿轴向降温，外壁比同截面内壁低一级。 */
+    public int heatTierOffset(BlockPos pos) {
+        Direction.Axis axis = this.getBlockState().getValue(NozzleBlock.FACING).getAxis();
+        int dx = Math.abs(pos.getX() - this.worldPosition.getX());
+        int dy = Math.abs(pos.getY() - this.worldPosition.getY());
+        int dz = Math.abs(pos.getZ() - this.worldPosition.getZ());
+        int radius = switch (axis) {
+            case X -> Math.max(dy, dz);
+            case Y -> Math.max(dx, dz);
+            case Z -> Math.max(dx, dy);
+        };
+        int outletOffset = NozzleExhaustUtil.JET_OUTLET_OFFSET_Y - NozzleExhaustUtil.NOZZLE_MAIN_OFFSET_Y;
+        int distance = axis.choose(dx, dy, dz) - outletOffset;
+        int offset = distance < 7 ? 0 : distance < 17 ? 1 : 2;
+        return radius == NozzleExhaustUtil.HEAT_OUTER_RADIUS ? offset + 1 : offset;
     }
 
     private void hurtEntities(Level level, BlockPos startPos, Direction facing) {
@@ -281,23 +284,21 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
     }
 
     private void igniteObstructingBlock(ServerLevel level, BlockPos startPos, Direction facing) {
-        if (level.getGameTime() % CENTER_HEAT_INTERVAL_TICKS != 0) {
+        if (level.getGameTime() % IGNITION_INTERVAL_TICKS != 0) {
             return;
         }
         BlockPos obstructionPos = NozzleExhaustUtil.getJetRenderObstructionPos(
             level,
             startPos,
             facing,
-            NozzleExhaustUtil.JET_RENDER_LENGTH
+            NozzleExhaustUtil.HEAT_LENGTH - 1
         );
         if (obstructionPos == null) {
             return;
         }
         BlockState obstructionState = level.getBlockState(obstructionPos);
-        if (this.heatObstructingBlockToIncandescent(level, obstructionPos, obstructionState)) {
-            return;
-        }
-        if (!obstructionState.isFlammable(level, obstructionPos, facing.getOpposite())) {
+        if (obstructionState.is(ModBlockTags.HEATABLE_BLOCKS)
+            || !obstructionState.isFlammable(level, obstructionPos, facing.getOpposite())) {
             return;
         }
         BlockPos firePos = obstructionPos.relative(facing.getOpposite());
@@ -307,35 +308,6 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
             return;
         }
         level.setBlockAndUpdate(firePos, BaseFireBlock.getState(level, firePos));
-    }
-
-    private boolean heatObstructingBlockToIncandescent(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!state.is(ModBlockTags.HEATABLE_BLOCKS)) {
-            return false;
-        }
-        Optional<HeatTier> currentTier = HeatRecorder.getTier(level, pos, state);
-        if (currentTier.isPresent() && currentTier.get().compareTo(HeatTier.INCANDESCENT) >= 0) {
-            if (level.getBlockEntity(pos) instanceof HeatableBlockEntity heatable) {
-                heatable.addDurationInTick(CENTER_HEAT_DURATION_TICKS);
-            }
-            return true;
-        }
-        Optional<Block> incandescentBlock = HeatRecorder.getId(level, pos, state)
-            .flatMap(id -> HeatRecorder.getHeatableBlock(id, HeatTier.INCANDESCENT));
-        if (incandescentBlock.isEmpty()) {
-            return false;
-        }
-        Block block = incandescentBlock.get();
-        BlockState incandescentState = block.defaultBlockState();
-        level.setBlock(pos, incandescentState, Block.UPDATE_CLIENTS);
-        if (block instanceof EntityBlock entityBlock) {
-            BlockEntity blockEntity = entityBlock.newBlockEntity(pos, incandescentState);
-            if (blockEntity instanceof HeatableBlockEntity heatable) {
-                level.setBlockEntity(heatable);
-                heatable.addDurationInTick(CENTER_HEAT_DURATION_TICKS);
-            }
-        }
-        return true;
     }
 
     private void accelerateEntities(
@@ -364,21 +336,6 @@ public class NozzleExhaustBlockEntity extends BlockEntity {
                 entity.setDeltaMovement(entity.getDeltaMovement().add(acceleration));
                 entity.hurtMarked = true;
             }
-        }
-    }
-
-    private void provideCharge(Level level) {
-        if (level.getGameTime() % (AnvilCraft.CONFIG.machines.chargeCollectorInputCooldown * 20) != 0) {
-            return;
-        }
-        ChargeCollectorManager instance = ChargeCollectorManager.getInstance(level);
-        NozzleExhaustUtil.NozzleRingTargets targets =
-            NozzleExhaustUtil.collectRingTargets(level, this.worldPosition);
-        for (BlockPos pos : targets.magnetHeatablePoses()) {
-            instance.charge(CHARGE_PER_HEATABLE, pos);
-        }
-        for (BlockPos pos : targets.noMagnetHeatablePoses()) {
-            instance.charge(CHARGE_PER_HEATABLE, pos);
         }
     }
 
