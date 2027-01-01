@@ -1,6 +1,5 @@
 package dev.anvilcraft.pigeonplus.util;
 
-import com.mojang.datafixers.util.Pair;
 import dev.anvilcraft.pigeonplus.block.NozzleBlock;
 import dev.anvilcraft.pigeonplus.init.AddonRecipeTypes;
 import dev.anvilcraft.pigeonplus.recipe.NozzleJetRecipe;
@@ -33,6 +32,8 @@ import java.util.Set;
 public final class NozzleExhaustUtil {
     public static final int JET_RANGE_RADIUS = 1;
     public static final int JET_RANGE_HEIGHT = 12;
+    public static final int HEAT_LENGTH = 22;
+    public static final int HEAT_OUTER_RADIUS = JET_RANGE_RADIUS + 2;
     public static final int JET_VISUAL_HEIGHT = 16;
     public static final float JET_SCALE = 1.5F;
     public static final int JET_RENDER_LENGTH = (int) Math.ceil(JET_VISUAL_HEIGHT * JET_SCALE);
@@ -259,53 +260,38 @@ public final class NozzleExhaustUtil {
         return jet == null ? level.hasNeighborSignal(nozzlePos) : jet.isPowered(level, nozzlePos);
     }
 
-    public static NozzleRingTargets collectRingTargets(Level level, BlockPos nozzlePos) {
+    /** 两圈管壁逐块受热，缺少相邻方块不影响其余位置。 */
+    public static Set<BlockPos> collectHeatingPositions(Level level, BlockPos nozzlePos) {
         StructuralJet jet = findStructuralJet(level, nozzlePos);
         if (jet == null || !jet.isActive(level, nozzlePos)) {
-            return new NozzleRingTargets(Set.of(), Set.of(), Set.of());
+            return Set.of();
         }
-        Direction facing = jet.facing();
-        Set<BlockPos> noMagnetHeatablePoses = new HashSet<>();
-        Set<BlockPos> magnetHeatablePoses = new HashSet<>();
-        Set<BlockPos> magnetPoses = new HashSet<>();
-        Direction[] plane = getPlaneDirections(facing);
-        Direction firstAxis = plane[0];
-        Direction secondAxis = plane[1];
-        int effectiveHeight = getEffectiveJetLength(level, jet.outletPos(), facing, JET_RANGE_HEIGHT);
-        for (int i = 0; i < effectiveHeight; i++) {
-            BlockPos layerCenter = jet.outletPos().relative(facing, i);
-            BlockPos[] firstFace = createFace(layerCenter, firstAxis, secondAxis);
-            BlockPos[] oppositeFirstFace = createFace(layerCenter, firstAxis.getOpposite(), secondAxis);
-            BlockPos[] secondFace = createFace(layerCenter, secondAxis, firstAxis);
-            BlockPos[] oppositeSecondFace = createFace(layerCenter, secondAxis.getOpposite(), firstAxis);
-
-            if (matchesHeatablePair(level, firstFace, oppositeFirstFace)
-                && matchesMagnetPair(level, secondFace, oppositeSecondFace)) {
-                addFace(magnetHeatablePoses, firstFace);
-                addFace(magnetHeatablePoses, oppositeFirstFace);
-                addFace(magnetPoses, secondFace);
-                addFace(magnetPoses, oppositeSecondFace);
-                continue;
+        Set<BlockPos> positions = new HashSet<>();
+        Direction[] plane = getPlaneDirections(jet.facing());
+        var center = jet.outletPos().mutable();
+        var pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < HEAT_LENGTH && level.isLoaded(center); i++, center.move(jet.facing())) {
+            for (int x = -HEAT_OUTER_RADIUS; x <= HEAT_OUTER_RADIUS; x++) {
+                for (int z = -HEAT_OUTER_RADIUS; z <= HEAT_OUTER_RADIUS; z++) {
+                    if (Math.max(Math.abs(x), Math.abs(z)) <= JET_RANGE_RADIUS) {
+                        continue;
+                    }
+                    pos.set(center).move(plane[0], x).move(plane[1], z);
+                    if (level.isLoaded(pos) && level.getBlockState(pos).is(ModBlockTags.HEATABLE_BLOCKS)) {
+                        positions.add(pos.immutable());
+                    }
+                }
             }
-
-            if (matchesHeatablePair(level, secondFace, oppositeSecondFace)
-                && matchesMagnetPair(level, firstFace, oppositeFirstFace)) {
-                addFace(magnetHeatablePoses, secondFace);
-                addFace(magnetHeatablePoses, oppositeSecondFace);
-                addFace(magnetPoses, firstFace);
-                addFace(magnetPoses, oppositeFirstFace);
-                continue;
-            }
-
-            if (matchesHeatablePair(level, firstFace, oppositeFirstFace)
-                && matchesHeatablePair(level, secondFace, oppositeSecondFace)) {
-                addFace(noMagnetHeatablePoses, firstFace);
-                addFace(noMagnetHeatablePoses, oppositeFirstFace);
-                addFace(noMagnetHeatablePoses, secondFace);
-                addFace(noMagnetHeatablePoses, oppositeSecondFace);
+            // 尾焰能加热撞击面及同一截面的管壁，遮挡后的管壁不再受热。
+            BlockState state = level.getBlockState(center);
+            if (blocksJet(level, center, state)) {
+                if (state.is(ModBlockTags.HEATABLE_BLOCKS)) {
+                    positions.add(center.immutable());
+                }
+                break;
             }
         }
-        return new NozzleRingTargets(noMagnetHeatablePoses, magnetHeatablePoses, magnetPoses);
+        return positions;
     }
 
     public static AABB getJetEffectBounds(BlockPos jetPos, Direction facing, int length) {
@@ -419,39 +405,6 @@ public final class NozzleExhaustUtil {
         };
     }
 
-    private static boolean matchesHeatablePair(Level level, BlockPos[] firstFace, BlockPos[] secondFace) {
-        return matchesFacePair(level, firstFace, secondFace, ModBlockTags.HEATABLE_BLOCKS);
-    }
-
-    private static boolean matchesMagnetPair(Level level, BlockPos[] firstFace, BlockPos[] secondFace) {
-        return matchesFacePair(level, firstFace, secondFace, ModBlockTags.MAGNET);
-    }
-
-    private static boolean matchesFacePair(Level level, BlockPos[] firstFace, BlockPos[] secondFace, net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> tag) {
-        if (firstFace.length != secondFace.length || firstFace.length == 0) {
-            return false;
-        }
-        BlockState firstState = level.getBlockState(firstFace[0]);
-        BlockState secondState = level.getBlockState(secondFace[0]);
-        if (!firstState.is(tag) || !secondState.is(tag) || firstState.getBlock() != secondState.getBlock()) {
-            return false;
-        }
-        for (int i = 0; i < firstFace.length; i++) {
-            BlockState leftState = level.getBlockState(firstFace[i]);
-            BlockState rightState = level.getBlockState(secondFace[i]);
-            if (!leftState.is(tag) || !rightState.is(tag) || leftState.getBlock() != firstState.getBlock() || rightState.getBlock() != secondState.getBlock()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static void addFace(Set<BlockPos> poses, BlockPos[] face) {
-        for (BlockPos pos : face) {
-            poses.add(pos);
-        }
-    }
-
     public static boolean consumePropellantOnce(LargeCauldronBlockEntity cauldron, NozzleJetRecipe recipe) {
         LargeCauldronFluidHandler handler = cauldron.getFluids();
         int fuel = totalStored(handler, recipe::acceptsFuel);
@@ -551,24 +504,6 @@ public final class NozzleExhaustUtil {
             case X -> new Direction[] {Direction.UP, Direction.NORTH};
             case Z -> new Direction[] {Direction.UP, Direction.EAST};
         };
-    }
-
-    private static BlockPos[] createFace(BlockPos center, Direction faceDirection, Direction spanDirection) {
-        return new BlockPos[] {
-            center.relative(faceDirection, 2).relative(spanDirection.getOpposite()),
-            center.relative(faceDirection, 2),
-            center.relative(faceDirection, 2).relative(spanDirection)
-        };
-    }
-
-    public record NozzleRingTargets(
-        Set<BlockPos> noMagnetHeatablePoses,
-        Set<BlockPos> magnetHeatablePoses,
-        Set<BlockPos> magnetPoses
-    ) {
-        public Pair<Set<BlockPos>, Set<BlockPos>> toHeatingPoses() {
-            return Pair.of(this.noMagnetHeatablePoses, this.magnetHeatablePoses);
-        }
     }
 
     /** 结构只在当前查询期间有效，扣除燃料或修改方块后须重新判定。 */

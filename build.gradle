@@ -81,6 +81,12 @@ check.dependsOn regressionTest
 
 // 流体组件在服务端加载数据包后才可用，容器和世界测试共用测试服务器。
 if (providers.gradleProperty('verifyStasis').isPresent() || providers.gradleProperty('verifyCauldron').isPresent()) {
+    // 直接加载手册中的摆放示例，验证集热器覆盖和实际输出。
+    tasks.named('processTestResources') {
+        from('src/main/resources/assets/anvilcraft/ageratum/zh_cn/structures/nozzle_heating.nbt') {
+            into "data/${mod_id}/structure"
+        }
+    }
     neoForge.mods.named(mod_id) {
         sourceSet(sourceSets.test)
     }
