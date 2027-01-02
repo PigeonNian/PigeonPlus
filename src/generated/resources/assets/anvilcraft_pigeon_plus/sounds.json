@@ -1,4 +1,30 @@
 {
+  "engine_distant": {
+    "sounds": [
+      {
+        "attenuation_distance": 384,
+        "name": "anvilcraft_pigeon_plus:engine_distant_1"
+      },
+      {
+        "attenuation_distance": 384,
+        "name": "anvilcraft_pigeon_plus:engine_distant_2"
+      },
+      {
+        "attenuation_distance": 384,
+        "name": "anvilcraft_pigeon_plus:engine_distant_3"
+      }
+    ],
+    "subtitle": "subtitles.anvilcraft_pigeon_plus.engine_distant"
+  },
+  "engine_distant_launch": {
+    "sounds": [
+      {
+        "attenuation_distance": 384,
+        "name": "anvilcraft_pigeon_plus:engine_distant_launch"
+      }
+    ],
+    "subtitle": "subtitles.anvilcraft_pigeon_plus.engine_distant_launch"
+  },
   "engine_fire": {
     "sounds": [
       {

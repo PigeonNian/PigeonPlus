@@ -9,8 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 控制火箭重拳的蓄力音效：开始播放 / 立即停止。
@@ -37,7 +35,6 @@ public record RocketPunchChargeSoundPacket(boolean playing) implements IClientbo
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public void handleOnClient(Player player) {
         if (this.playing) {
             RocketPunchChargeSoundController.start();

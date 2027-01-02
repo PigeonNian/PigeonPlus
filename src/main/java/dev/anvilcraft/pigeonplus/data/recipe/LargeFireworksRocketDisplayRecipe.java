@@ -96,6 +96,7 @@ final class LargeFireworksRocketDisplayRecipe {
         }
     }
 
+    /** 一种楼梯展示状态：朝向与形状的组合。 */
     private record StairVariant(Direction facing, StairsShape shape) {
         BlockStatePredicate.Builder builder() {
             return BlockStatePredicate.builder()

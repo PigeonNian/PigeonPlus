@@ -32,12 +32,18 @@ public final class SlamKeyHandler {
     public static void handleInventoryKey() {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         // 复刻原版的调用条件：有界面/覆盖层时 handleKeybinds 根本不会执行，
         // 此时若把点击消费掉，玩家在 GUI 里按 E 就会被静默吞掉
-        if (minecraft.screen != null || minecraft.getOverlay() != null) return;
+        if (minecraft.screen != null || minecraft.getOverlay() != null) {
+            return;
+        }
 
-        if (!canCast(player)) return;
+        if (!canCast(player)) {
+            return;
+        }
 
         // 只有确实要释放技能时才消费这次点击
         if (minecraft.options.keyInventory.consumeClick()) {
@@ -49,9 +55,13 @@ public final class SlamKeyHandler {
      * 技能当前是否可用。不可用时返回 false，E 保持原版行为。
      */
     private static boolean canCast(LocalPlayer player) {
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return false;
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return false;
+        }
         // 冷却中不抢 E
-        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.SEISMIC_SLAM)) return false;
+        if (SkillCooldowns.isOnCooldownClient(SkillCooldowns.Skill.SEISMIC_SLAM)) {
+            return false;
+        }
         // 技能互斥：蓄力 / 冲刺 / 上升 / 裂地位移期间不抢 E。
         // 注意上勾拳的「滞空」不算占用，所以悬空时 E 仍可触发指向性裂地（连招）。
         // 不可用时返回 false → E 保持原版「打开物品栏」行为。

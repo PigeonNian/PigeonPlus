@@ -2,19 +2,19 @@ package dev.anvilcraft.pigeonplus.block.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Containers;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.level.Level;
@@ -25,8 +25,8 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 import java.util.List;
 
@@ -44,19 +44,10 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
     private static final int PISTON_RELEASE_DELAY_TICKS = 20;
     private static final int SPREAD_PARTICLE_DELAY_TICKS = 5;
 
-    /**
-     * 喂食器的两个槽位（饲料 + 骨粉）。
-     *
-     * <p>26.1 起用 {@link ItemStacksResourceHandler}（新物品能力的基类）
-     * 取代旧的 {@code ItemStackHandler}。
-     */
     private final ItemStacksResourceHandler inventory = new ItemStacksResourceHandler(2) {
         @Override
         public boolean isValid(int slot, ItemResource resource) {
-            if (slot != FEED_SLOT) {
-                return false;
-            }
-            return FeedSpreaderBlockEntity.isFeedOrBoneMeal(resource.toStack(1));
+            return slot == FEED_SLOT && FeedSpreaderBlockEntity.isFeedOrBoneMeal(resource.toStack());
         }
 
         @Override
@@ -121,7 +112,7 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
             if (resource.isEmpty()) {
                 continue;
             }
-            int amount = (int) this.inventory.getAmountAsLong(slot);
+            int amount = this.inventory.getAmountAsInt(slot);
             if (amount <= 0) {
                 continue;
             }
@@ -136,18 +127,17 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
         return ItemStack.EMPTY;
     }
 
-    /** 读取某个槽位的物品（新接口按「资源 + 数量」表达，这里还原成 ItemStack）。 */
-    public ItemStack getStackInSlot(int slot) {
-        ItemResource resource = this.inventory.getResource(slot);
-        if (resource.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        int amount = (int) this.inventory.getAmountAsLong(slot);
-        return amount <= 0 ? ItemStack.EMPTY : resource.toStack(amount);
+    private ItemStack getStackInSlot(int slot) {
+        return this.inventory.getResource(slot).toStack(this.inventory.getAmountAsInt(slot));
+    }
+
+    private void consumeFeed(ItemStack feed) {
+        feed.shrink(1);
+        this.inventory.set(FEED_SLOT, ItemResource.of(feed), feed.getCount());
     }
 
     public void activate(float fallDistance) {
-        if (this.level == null || this.level.isClientSide()) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
             return;
         }
         ItemStack feed = this.getStackInSlot(FEED_SLOT);
@@ -157,47 +147,45 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
 
         int radius = getEffectRadius(fallDistance);
         if (feed.is(Items.BONE_MEAL)) {
-            this.sendSpreadParticleEvent(radius, SPREAD_MATERIAL_BONE_MEAL);
-            this.applyBoneMeal(radius);
+            this.sendSpreadParticleEvent(serverLevel, radius, SPREAD_MATERIAL_BONE_MEAL);
+            this.applyBoneMeal(serverLevel, radius);
         } else {
-            this.sendSpreadParticleEvent(radius, SPREAD_MATERIAL_FEED);
-            this.feedAnimals(radius);
+            this.sendSpreadParticleEvent(serverLevel, radius, SPREAD_MATERIAL_FEED);
+            this.feedAnimals(serverLevel, radius);
         }
     }
 
-    public NonNullList<ItemStack> getDrops() {
-        NonNullList<ItemStack> drops = NonNullList.create();
-        for (int slot = 0; slot < this.inventory.size(); slot++) {
-            ItemStack stack = this.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                drops.add(stack.copy());
-            }
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (this.level instanceof ServerLevel serverLevel) {
+            Containers.dropContents(serverLevel, pos, this.inventory.copyToList());
         }
-        return drops;
     }
 
     private static int getEffectRadius(float fallDistance) {
-        return Mth.clamp(Mth.ceil(fallDistance), 1, 4);
+        return Math.clamp(Mth.ceil(fallDistance), 1, 4);
     }
 
-    private void sendSpreadParticleEvent(int radius, int material) {
-        this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
-        this.level.blockEvent(this.worldPosition, this.getBlockState().getBlock(), SPREAD_PARTICLE_EVENT, packSpreadEvent(radius, material));
+    private void sendSpreadParticleEvent(ServerLevel level, int radius, int material) {
+        level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+        level.blockEvent(this.worldPosition, this.getBlockState().getBlock(), SPREAD_PARTICLE_EVENT, packSpreadEvent(radius, material));
         this.spreadParticleRadius = radius;
         this.spreadParticleMaterial = material;
         this.spreadParticleDelayTicks = SPREAD_PARTICLE_DELAY_TICKS;
     }
 
+    // 方块事件的数据字段只有一个字节，材料和半径各占四位。
     private static int packSpreadEvent(int radius, int material) {
-        return (Mth.clamp(material, SPREAD_MATERIAL_NONE, SPREAD_MATERIAL_FEED) << 8) | Mth.clamp(radius, 1, 4);
+        return (Math.clamp(material, SPREAD_MATERIAL_NONE, SPREAD_MATERIAL_FEED) << 4) | Math.clamp(radius, 1, 4);
     }
 
     private static int unpackSpreadRadius(int data) {
-        return Mth.clamp(data & 0xFF, 1, 4);
+        return Math.clamp(data & 0xF, 1, 4);
     }
 
     private static int unpackSpreadMaterial(int data) {
-        return Mth.clamp((data >> 8) & 0xFF, SPREAD_MATERIAL_NONE, SPREAD_MATERIAL_FEED);
+        return Math.clamp((data >> 4) & 0xF, SPREAD_MATERIAL_NONE, SPREAD_MATERIAL_FEED);
     }
 
     private void sendServerSpreadParticles(ServerLevel serverLevel, int radius, int material) {
@@ -232,7 +220,7 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
         }
     }
 
-    private void applyBoneMeal(int radius) {
+    private void applyBoneMeal(ServerLevel level, int radius) {
         for (BlockPos targetPos : BlockPos.betweenClosed(
             this.worldPosition.offset(-radius, 0, -radius),
             this.worldPosition.offset(radius, 0, radius)
@@ -242,17 +230,16 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
                 return;
             }
             ItemStack temporaryBoneMeal = new ItemStack(Items.BONE_MEAL);
-            if (BoneMealItem.applyBonemeal(temporaryBoneMeal, this.level, targetPos, null)) {
-                this.level.levelEvent(1505, targetPos, 0);
-                if (this.level.getRandom().nextFloat() < 0.3F) {
-                    feed.shrink(1);
-                    this.setChanged();
+            if (BoneMealItem.applyBonemeal(temporaryBoneMeal, level, targetPos, null)) {
+                level.levelEvent(1505, targetPos, 0);
+                if (level.getRandom().nextFloat() < 0.3F) {
+                    this.consumeFeed(feed);
                 }
             }
         }
     }
 
-    private void feedAnimals(int radius) {
+    private void feedAnimals(ServerLevel level, int radius) {
         ItemStack feed = this.getStackInSlot(FEED_SLOT);
         if (feed.isEmpty()) {
             return;
@@ -266,15 +253,14 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
             this.worldPosition.getZ() + radius + 1
         );
         ItemStack initialFeed = feed.copy();
-        List<Animal> animals = this.level.getEntitiesOfClass(Animal.class, bounds, animal -> animal.isFood(initialFeed));
+        List<Animal> animals = level.getEntitiesOfClass(Animal.class, bounds, animal -> animal.isFood(initialFeed));
         for (Animal animal : animals) {
             feed = this.getStackInSlot(FEED_SLOT);
             if (feed.isEmpty()) {
                 return;
             }
             if (feedAnimal(animal, feed)) {
-                feed.shrink(1);
-                this.setChanged();
+                this.consumeFeed(feed);
             }
         }
     }
@@ -423,24 +409,28 @@ public class FeedSpreaderBlockEntity extends BlockEntity {
     }
 
     private void spawnSpreadParticles(int count, double speedMultiplier) {
+        if (this.level == null) {
+            return;
+        }
+        var random = this.level.getRandom();
         double easedProgress = easeInOut(this.bucketRotation);
         double baseAngle = easedProgress * Math.PI * 4.0;
         double speed = (0.11 + this.spreadParticleRadius * 0.045) * speedMultiplier;
         for (int i = 0; i < count; i++) {
-            double angle = baseAngle + this.level.getRandom().nextDouble() * 0.9 - 0.45;
+            double angle = baseAngle + random.nextDouble() * 0.9 - 0.45;
             double directionX = Math.cos(angle);
             double directionZ = Math.sin(angle);
-            double side = (this.level.getRandom().nextDouble() - 0.5) * 0.24 * this.spreadParticleRadius;
+            double side = (random.nextDouble() - 0.5) * 0.24 * this.spreadParticleRadius;
             double x = this.worldPosition.getX() + 0.5 + directionX * 0.46 - directionZ * side;
-            double y = this.worldPosition.getY() + 0.78 + this.level.getRandom().nextDouble() * 0.16;
+            double y = this.worldPosition.getY() + 0.78 + random.nextDouble() * 0.16;
             double z = this.worldPosition.getZ() + 0.5 + directionZ * 0.46 + directionX * side;
-            double distanceScale = 0.65 + this.level.getRandom().nextDouble() * 0.95;
-            double xSpeed = directionX * speed * distanceScale + (this.level.getRandom().nextDouble() - 0.5) * 0.025;
-            double ySpeed = 0.045 + this.level.getRandom().nextDouble() * 0.07;
-            double zSpeed = directionZ * speed * distanceScale + (this.level.getRandom().nextDouble() - 0.5) * 0.025;
+            double distanceScale = 0.65 + random.nextDouble() * 0.95;
+            double xSpeed = directionX * speed * distanceScale + (random.nextDouble() - 0.5) * 0.025;
+            double ySpeed = 0.045 + random.nextDouble() * 0.07;
+            double zSpeed = directionZ * speed * distanceScale + (random.nextDouble() - 0.5) * 0.025;
 
             this.level.addParticle(this.getSpreadParticle(), x, y, z, xSpeed, ySpeed, zSpeed);
-            if (this.spreadParticleMaterial == SPREAD_MATERIAL_BONE_MEAL && this.level.getRandom().nextFloat() < 0.35F) {
+            if (this.spreadParticleMaterial == SPREAD_MATERIAL_BONE_MEAL && random.nextFloat() < 0.35F) {
                 this.level.addParticle(ParticleTypes.WHITE_ASH, x, y, z, xSpeed * 0.65, ySpeed * 0.6, zSpeed * 0.65);
                 this.level.addParticle(ParticleTypes.HAPPY_VILLAGER, x, y, z, xSpeed * 0.45, ySpeed * 0.5, zSpeed * 0.45);
             }

@@ -2,11 +2,10 @@ package dev.anvilcraft.pigeonplus.event;
 
 import dev.anvilcraft.pigeonplus.AnvilCraftPigeonPlus;
 import dev.anvilcraft.pigeonplus.fluid.PotionBrewingHelper;
-import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
-import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import dev.dubhe.anvilcraft.api.event.AnvilEvent;
 import dev.dubhe.anvilcraft.block.entity.FishTankBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -14,15 +13,12 @@ import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(modid = AnvilCraftPigeonPlus.MOD_ID)
 public class FishTankBrewingEventListener {
-    private static Level lastLevel;
-    private static BlockPos lastPos;
+    private static @Nullable Level lastLevel;
+    private static @Nullable BlockPos lastPos;
     private static long lastTick = Long.MIN_VALUE;
 
     @SubscribeEvent
@@ -35,63 +31,31 @@ public class FishTankBrewingEventListener {
         tryBrew(event.getLevel(), event.getPos());
     }
 
-    private static void tryBrew(Level level, BlockPos anvilPos) {
-        if (level.isClientSide()) {
-            return;
-        }
+    private static void tryBrew(ServerLevel level, BlockPos anvilPos) {
         FishTankBlockEntity tank = findTank(level, anvilPos);
         if (tank == null) {
             return;
         }
         BlockPos tankPos = tank.getBlockPos();
+        // 按鱼缸位置去重：巨型铁砧会对下方每个方块各触发一次，按事件位置去重拦不住。
         if (isDuplicate(level, tankPos)) {
             return;
         }
-        ResourceHandler<FluidResource> fluids = tank.getFluidHandler();
-        FluidStack stored = fluids.getResource(0).toStack(fluids.getAmountAsInt(0));
-        ResourceHandler<ItemResource> input = tank.getInput();
+        var fluids = tank.getFluidHandler();
+        FluidStack stored = fluids.getStack();
+        var input = tank.getInput();
         PotionContents contents = PotionBrewingHelper.resolveContents(stored);
-        if (contents != null && AmbientHeater.hasActiveHeaterBelow(level, tankPos)) {
+        if (contents != null && BrewingBlender.hasBrewingBlenderBelow(level, tankPos)) {
             PotionBrewingHelper.Selection selection =
-                PotionBrewingHelper.select(level.potionBrewing(), contents, input);
-            if (selection != null && brew(level, tankPos, fluids, input, stored, selection)) {
+                PotionBrewingHelper.select(level, contents, input);
+            if (selection != null && PotionBrewingHelper.brew(fluids, input, stored, selection, stored.getAmount())) {
+                level.playSound(null, tankPos, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1, 1);
                 return;
             }
         }
         if (PotionBrewingHelper.tryMakeSoaked(fluids, input, tank.getOutputHandler())) {
             level.playSound(null, tankPos, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
-    }
-
-    private static boolean brew(
-        Level level,
-        BlockPos tankPos,
-        ResourceHandler<FluidResource> fluids,
-        ResourceHandler<ItemResource> input,
-        FluidStack stored,
-        PotionBrewingHelper.Selection selection
-    ) {
-        int amount = stored.getAmount();
-        FluidResource storedResource = FluidResource.of(stored);
-        FluidResource productResource = FluidResource.of(
-            PotionFluidUtil.withContents(new FluidStack(AddonFluids.POTION.get(), amount), selection.result()));
-        try (Transaction transaction = Transaction.openRoot()) {
-            int drained = fluids.extract(storedResource, amount, transaction);
-            if (drained <= 0) {
-                return false;
-            }
-            int filled = fluids.insert(productResource, drained, transaction);
-            if (filled < drained) {
-                return false;
-            }
-            int extracted = input.extract(selection.slot(), input.getResource(selection.slot()), 1, transaction);
-            if (extracted < 1) {
-                return false;
-            }
-            transaction.commit();
-        }
-        level.playSound(null, tankPos, SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1.0F, 1.0F);
-        return true;
     }
 
     private static boolean isDuplicate(Level level, BlockPos pos) {
@@ -105,10 +69,11 @@ public class FishTankBrewingEventListener {
         return false;
     }
 
-    private static FishTankBlockEntity findTank(Level level, BlockPos anvilPos) {
+    private static @Nullable FishTankBlockEntity findTank(Level level, BlockPos anvilPos) {
         if (level.getBlockEntity(anvilPos.below()) instanceof FishTankBlockEntity direct) {
             return direct;
         }
+        // 巨型铁砧是 3x3，getPos 未必落在鱼缸正上方，退化为扫下方一层 3x3。
         for (BlockPos pos : BlockPos.betweenClosed(
             anvilPos.offset(-1, -1, -1), anvilPos.offset(1, -1, 1))) {
             if (level.getBlockEntity(pos) instanceof FishTankBlockEntity tank) {

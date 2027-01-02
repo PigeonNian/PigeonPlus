@@ -8,10 +8,6 @@ import net.neoforged.neoforge.common.data.SoundDefinition;
 import net.neoforged.neoforge.common.data.SoundDefinitionsProvider;
 
 public class AddonSoundDefinitionsProvider extends SoundDefinitionsProvider {
-    /**
-     * 26.1 起 {@code ExistingFileHelper} 已被移除，
-     * 父类构造器只收 {@code PackOutput} 与 mod id。
-     */
     public AddonSoundDefinitionsProvider(PackOutput output) {
         super(output, AnvilCraftPigeonPlus.MOD_ID);
     }
@@ -27,6 +23,16 @@ public class AddonSoundDefinitionsProvider extends SoundDefinitionsProvider {
             .subtitle("subtitles.anvilcraft_pigeon_plus.engine_fire")
             .with(sound(AnvilCraftPigeonPlus.of("engine_fire"))
                 .attenuationDistance((int) AddonSounds.ENGINE_FIRE_RANGE)));
+
+        add(AddonSounds.ENGINE_DISTANT_LAUNCH.get(), definition()
+            .subtitle("subtitles.anvilcraft_pigeon_plus.engine_distant_launch")
+            .with(sound(AnvilCraftPigeonPlus.of("engine_distant_launch")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE)));
+
+        add(AddonSounds.ENGINE_DISTANT.get(), definition()
+            .subtitle("subtitles.anvilcraft_pigeon_plus.engine_distant")
+            .with(sound(AnvilCraftPigeonPlus.of("engine_distant_1")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE),
+                sound(AnvilCraftPigeonPlus.of("engine_distant_2")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE),
+                sound(AnvilCraftPigeonPlus.of("engine_distant_3")).attenuationDistance(AddonSounds.ENGINE_DISTANT_RANGE)));
 
         // 铁拳技能音效：用 type:"event" 转发回原版事件。
         // 这样不需要额外的 .ogg 文件，听感与直接播放原版音效一致，

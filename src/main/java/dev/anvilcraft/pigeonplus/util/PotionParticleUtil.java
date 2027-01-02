@@ -1,6 +1,7 @@
 package dev.anvilcraft.pigeonplus.util;
 
 import dev.anvilcraft.pigeonplus.fluid.PotionFluidUtil;
+import dev.dubhe.anvilcraft.api.fluid.FluidStackResourceHandler;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -10,10 +11,12 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.fluids.FluidStack;
-import dev.dubhe.anvilcraft.api.fluid.FluidStackResourceHandler;
 
 import java.util.List;
 
+/**
+ * 装有药水的容器会散发对应药水颜色的粒子。
+ */
 public final class PotionParticleUtil {
     private static final int INTERVAL_TICKS = 4;
     private static final int PARTICLES_PER_EMIT = 3;
@@ -53,6 +56,7 @@ public final class PotionParticleUtil {
         );
     }
 
+    // 多种药水共存时每种都放，所以液面上会同时出现各色粒子。
     private static void emitAll(
         ServerLevel level,
         List<FluidStack> potions,

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "GCG",
+    "RBR"
+  ],
+  "key": {
+    "I": "minecraft:lightning_rod",
+    "G": "minecraft:tinted_glass",
+    "C": "minecraft:compass",
+    "R": "minecraft:repeater",
+    "B": "anvilcraft:heavy_iron_block"
+  },
+  "result": {
+    "id": "anvilcraft_pigeon_plus:rocket_controller",
+    "count": 1
+  }
+}

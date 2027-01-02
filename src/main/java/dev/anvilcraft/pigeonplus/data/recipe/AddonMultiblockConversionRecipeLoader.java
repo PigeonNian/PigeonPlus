@@ -12,22 +12,34 @@ public class AddonMultiblockConversionRecipeLoader {
     }
 
     public static void init(RegistrumRecipeProvider provider) {
+        save(provider, "large_fireworks_rocket",
+            LargeFireworksRocketDisplayRecipe.INPUT_GRID, LargeFireworksRocketDisplayRecipe.OUTPUT_GRID,
+            LargeFireworksRocketDisplayRecipe.INPUT_MAPPING, LargeFireworksRocketDisplayRecipe.OUTPUT_MAPPING);
+        save(provider, "large_creamy_bread_roll",
+            LargeCreamyBreadRollDisplayRecipe.INPUT_GRID, LargeCreamyBreadRollDisplayRecipe.OUTPUT_GRID,
+            LargeCreamyBreadRollDisplayRecipe.INPUT_MAPPING, LargeCreamyBreadRollDisplayRecipe.OUTPUT_MAPPING);
+        save(provider, "large_tnt",
+            LargeTntDisplayRecipe.INPUT_GRID, LargeTntDisplayRecipe.OUTPUT_GRID,
+            LargeTntDisplayRecipe.INPUT_MAPPING, LargeTntDisplayRecipe.OUTPUT_MAPPING);
+    }
+
+    private static void save(
+        RegistrumRecipeProvider provider,
+        String name,
+        String[][] inputs,
+        String[][] outputs,
+        Map<Character, BlockStatePredicate.Builder> inputSymbols,
+        Map<Character, BlockStatePredicate.Builder> outputSymbols
+    ) {
         MultiblockConversionRecipe.Builder builder = MultiblockConversionRecipe.builder();
-        for (String[] layer : LargeFireworksRocketDisplayRecipe.INPUT_GRID) {
+        for (String[] layer : inputs) {
             builder.inputLayer(layer);
         }
-        for (String[] layer : LargeFireworksRocketDisplayRecipe.OUTPUT_GRID) {
+        for (String[] layer : outputs) {
             builder.outputLayer(layer);
         }
-
-        for (Map.Entry<Character, BlockStatePredicate.Builder> entry
-            : LargeFireworksRocketDisplayRecipe.INPUT_MAPPING.entrySet()) {
-            builder.inputSymbol(entry.getKey(), entry.getValue());
-        }
-        for (Map.Entry<Character, BlockStatePredicate.Builder> entry
-            : LargeFireworksRocketDisplayRecipe.OUTPUT_MAPPING.entrySet()) {
-            builder.outputSymbol(entry.getKey(), entry.getValue());
-        }
-        builder.save(provider, AnvilCraftPigeonPlus.of("multiblock_conversion/large_fireworks_rocket"));
+        inputSymbols.forEach(builder::inputSymbol);
+        outputSymbols.forEach(builder::outputSymbol);
+        builder.save(provider, AnvilCraftPigeonPlus.of("multiblock_conversion/" + name));
     }
 }

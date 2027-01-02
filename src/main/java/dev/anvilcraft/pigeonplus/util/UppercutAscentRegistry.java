@@ -1,20 +1,12 @@
 package dev.anvilcraft.pigeonplus.util;
 
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * 上勾拳「上升阶段」的真值表。
- *
- * <p>与 {@link RocketPunchDashRegistry} 同源：玩家位置由客户端权威决定，
- * 位移必须在客户端执行，服务端负责伤害与击飞判定。
- *
- * <p>与冲刺的区别：上升是**垂直**位移，且上升期间玩家不能操作移动
- * （由 {@code KeyboardInputMixin} 清零输入实现）。
- */
 public final class UppercutAscentRegistry {
     private static final Map<UUID, Ascent> ASCENTS = new HashMap<>();
 
@@ -34,7 +26,7 @@ public final class UppercutAscentRegistry {
         ASCENTS.put(uuid, new Ascent(upSpeed, ticks));
     }
 
-    public static Ascent get(UUID uuid) {
+    public static @Nullable Ascent get(UUID uuid) {
         return ASCENTS.get(uuid);
     }
 
@@ -51,7 +43,9 @@ public final class UppercutAscentRegistry {
      */
     public static void tick(UUID uuid) {
         Ascent ascent = ASCENTS.get(uuid);
-        if (ascent == null) return;
+        if (ascent == null) {
+            return;
+        }
         if (ascent.remainingTicks() <= 1) {
             ASCENTS.remove(uuid);
         } else {
@@ -63,6 +57,6 @@ public final class UppercutAscentRegistry {
      * 上升阶段的垂直位移向量。
      */
     public static Vec3 ascentVelocity(Ascent ascent) {
-        return new Vec3(0.0, ascent.upSpeed(), 0.0);
+        return new Vec3(0, ascent.upSpeed(), 0);
     }
 }

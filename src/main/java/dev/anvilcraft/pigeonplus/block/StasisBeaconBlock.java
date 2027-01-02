@@ -5,6 +5,8 @@ import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
 import dev.anvilcraft.pigeonplus.block.entity.StasisBeaconBlockEntity;
 import dev.dubhe.anvilcraft.api.hammer.IHammerRemovable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
@@ -23,7 +25,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public class StasisBeaconBlock extends BaseEntityBlock implements BeaconBeamBlock, IHammerRemovable {
     public static final MapCodec<StasisBeaconBlock> CODEC = simpleCodec(StasisBeaconBlock::new);
@@ -83,6 +85,19 @@ public class StasisBeaconBlock extends BaseEntityBlock implements BeaconBeamBloc
         BlockHitResult hitResult
     ) {
         return InteractionResult.PASS;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+        if (level.getBlockEntity(pos) instanceof StasisBeaconBlockEntity beacon) {
+            return beacon.getComparatorOutput();
+        }
+        return 0;
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
     }
 
     @Override

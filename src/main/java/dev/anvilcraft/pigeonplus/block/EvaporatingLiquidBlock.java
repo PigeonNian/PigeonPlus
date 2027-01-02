@@ -2,27 +2,28 @@ package dev.anvilcraft.pigeonplus.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.util.ARGB;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.redstone.Orientation;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 public class EvaporatingLiquidBlock extends LiquidBlock {
     private static final int MIN_EVAPORATION_DELAY_TICKS = 20;
     private static final int RANDOM_EVAPORATION_DELAY_TICKS = 60;
-    private final Vector3f vaporColor;
+    private final int vaporColor;
 
     public EvaporatingLiquidBlock(FlowingFluid fluid, BlockBehaviour.Properties properties, Vector3f vaporColor) {
         super(fluid, properties);
-        this.vaporColor = vaporColor;
+        this.vaporColor = ARGB.colorFromFloat(1f, vaporColor.x, vaporColor.y, vaporColor.z);
     }
 
     @Override
@@ -41,18 +42,13 @@ public class EvaporatingLiquidBlock extends LiquidBlock {
         scheduleEvaporation(level, pos);
     }
 
-    /**
-     * 26.1 保留了方法名 {@code neighborChanged}，只把「来源位置」参数
-     * 由 {@code BlockPos} 换成了 {@link Orientation}（红石朝向）。
-     * 本方法只关心「有变化就重排蒸发」，用不到该参数。
-     */
     @Override
     protected void neighborChanged(
         BlockState state,
         Level level,
         BlockPos pos,
         net.minecraft.world.level.block.Block neighborBlock,
-        Orientation orientation,
+        @Nullable Orientation orientation,
         boolean movedByPiston
     ) {
         super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
@@ -72,7 +68,7 @@ public class EvaporatingLiquidBlock extends LiquidBlock {
 
     private void evaporate(ServerLevel level, BlockPos pos) {
         level.sendParticles(
-            new DustParticleOptions(ARGB.colorFromFloat(1.0f, this.vaporColor.x, this.vaporColor.y, this.vaporColor.z), 1.15f),
+            new DustParticleOptions(this.vaporColor, 1.15f),
             pos.getX() + 0.5,
             pos.getY() + 0.2,
             pos.getZ() + 0.5,

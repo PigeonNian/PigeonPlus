@@ -1,203 +1,76 @@
 package dev.anvilcraft.pigeonplus.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.anvilcraft.pigeonplus.block.AnvilPumpBlock;
 import dev.anvilcraft.pigeonplus.block.entity.AnvilPumpBlockEntity;
-import dev.dubhe.anvilcraft.api.fluid.network.FluidEndpoint;
 import dev.dubhe.anvilcraft.api.fluid.network.FluidNetworkScanner;
-import dev.dubhe.anvilcraft.api.fluid.network.FluidPipeNetwork;
-import dev.dubhe.anvilcraft.api.fluid.network.ValveState;
-import dev.dubhe.anvilcraft.block.entity.fluid.AbstractPipeBlockEntity;
-import dev.dubhe.anvilcraft.block.entity.fluid.ControlValveBlockEntity;
-import dev.dubhe.anvilcraft.block.fluid.ControlValveBlock;
-import dev.dubhe.anvilcraft.block.fluid.PipeBlock;
 import dev.dubhe.anvilcraft.block.fluid.PumpBlock;
+import dev.dubhe.anvilcraft.block.state.Orientation;
+import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
+/** 管网沿用本体的扫描和阀门规则，铁砧泵只提供连接朝向、工作状态与实际扬程。 */
 @Mixin(FluidNetworkScanner.class)
 public abstract class FluidNetworkScannerMixin {
-    @Shadow
-    private static void expandAxial(
-        Level level,
-        BlockPos pos,
-        Direction.Axis axis,
-        int phi,
-        boolean unusedFlag,
-        Map<BlockPos, Integer> potential,
-        Map<BlockPos, List<BlockPos>> adjacency,
-        Deque<BlockPos> queue,
-        Map<BlockPos, FluidEndpoint> endpoints,
-        Set<ResourceHandler<FluidResource>> seenHandlers
-    ) {
+    @ModifyExpressionValue(
+        method = "scan",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"
+        )
+    )
+    private static BlockState pigeonplus$scanPump(BlockState state) {
+        return pigeonplus$pipeState(state);
     }
 
-    @Shadow
-    private static void expandPipe(
-        Level level,
-        BlockPos pos,
-        BlockState state,
-        int phi,
-        Map<BlockPos, Integer> potential,
-        Map<BlockPos, List<BlockPos>> adjacency,
-        Deque<BlockPos> queue,
-        Map<BlockPos, FluidEndpoint> endpoints,
-        Set<ResourceHandler<FluidResource>> seenHandlers
-    ) {
-    }
-
-    @Shadow
-    private static void visitNeighborWithPhi(
-        Level level,
-        BlockPos pos,
-        Direction dir,
-        int neighborPhi,
-        Map<BlockPos, Integer> potential,
-        Map<BlockPos, List<BlockPos>> adjacency,
-        Deque<BlockPos> queue,
-        Map<BlockPos, FluidEndpoint> endpoints,
-        Set<ResourceHandler<FluidResource>> seenHandlers
-    ) {
-    }
-
-    @Shadow
-    private static int pumpHalfLift(Level level, BlockPos pumpPos) {
-        return 0;
-    }
-
-    @Inject(method = "isPipePart", at = @At("HEAD"), cancellable = true)
-    private static void pigeonplus$anvilPumpIsPipePart(BlockState state, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = {"hasAnyConnectionToward", "isConnectablePump"}, at = @At("HEAD"), cancellable = true)
+    private static void pigeonplus$connectableFace(BlockState state, Direction face, CallbackInfoReturnable<Boolean> cir) {
         if (state.getBlock() instanceof AnvilPumpBlock) {
-            cir.setReturnValue(true);
+            cir.setReturnValue(AnvilPumpBlock.isConnectableFace(state, face));
         }
     }
 
-    @Shadow
-    private static boolean isPipePart(BlockState state) {
-        return false;
+    @ModifyVariable(method = {"isPipePart", "enqueuePump"}, at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private static BlockState pigeonplus$connectPump(BlockState state) {
+        return pigeonplus$pipeState(state);
     }
 
-    @Inject(method = "isConnectablePump", at = @At("HEAD"), cancellable = true)
-    private static void pigeonplus$anvilPumpConnectable(
-        BlockState state,
-        Direction faceToPump,
-        CallbackInfoReturnable<Boolean> cir
-    ) {
-        if (state.getBlock() instanceof AnvilPumpBlock) {
-            cir.setReturnValue(AnvilPumpBlock.isConnectableFace(state, faceToPump));
-        }
-    }
-
-    /**
-     * 以注入方式完整接管扫描：复制本体的扫描流程，额外收集玻璃管位置、识别铁砧泵，
-     * 其余（控制阀、止回阀、泵扬程）全部走本体的 expand 方法，避免破坏性 Overwrite。
-     */
-    @Inject(method = "scan", at = @At("HEAD"), cancellable = true)
-    private static void pigeonplus$scanWithAnvilPumpAndGlass(
-        Level level,
-        BlockPos seed,
-        CallbackInfoReturnable<FluidPipeNetwork> cir
-    ) {
-        if (!isPipePart(level.getBlockState(seed))) {
-            cir.setReturnValue(null);
-            return;
-        }
-
-        Map<BlockPos, Integer> potential = new HashMap<>();
-        Map<BlockPos, List<BlockPos>> adjacency = new HashMap<>();
-        Map<BlockPos, ValveState> valves = new HashMap<>();
-        Map<BlockPos, Direction> diodes = new HashMap<>();
-        Map<BlockPos, Map<Direction, Direction>> faceFlow = new HashMap<>();
-        Map<BlockPos, FluidEndpoint> endpoints = new LinkedHashMap<>();
-        Set<ResourceHandler<FluidResource>> seenHandlers = new HashSet<>();
-        // 2386 的 FluidPipeNetwork 构造器重新要求传入玻璃管集合
-        Set<BlockPos> glassPipes = new HashSet<>();
-        Deque<BlockPos> queue = new ArrayDeque<>();
-
-        potential.put(seed, 0);
-        queue.add(seed);
-
-        while (!queue.isEmpty()) {
-            BlockPos pos = queue.poll();
-            int phi = potential.get(pos);
-            BlockState state = level.getBlockState(pos);
-
-            if (state.getBlock() instanceof ControlValveBlock
-                && level.getBlockEntity(pos) instanceof ControlValveBlockEntity valveBe) {
-                valves.putIfAbsent(pos, new ValveState(valveBe));
-                expandAxial(level, pos, state.getValue(ControlValveBlock.AXIS), phi, false,
-                    potential, adjacency, queue, endpoints, seenHandlers);
-            } else if (state.getBlock() instanceof PumpBlock) {
-                diodes.put(pos.immutable(), state.getValue(PumpBlock.ORIENTATION).getDirection());
-                expandPump(level, pos, state, phi, potential, adjacency, queue, endpoints, seenHandlers);
-            } else if (state.getBlock() instanceof AnvilPumpBlock) {
-                diodes.put(pos.immutable(), AnvilPumpBlock.getOutputDirection(state));
-                expandPump(level, pos, state, phi, potential, adjacency, queue, endpoints, seenHandlers);
-            } else if (state.getBlock() instanceof PipeBlock pipe) {
-                if (pipe.isGlassPipe()) {
-                    glassPipes.add(pos.immutable());
-                }
-                if (state.getValue(PipeBlock.HAS_CHECK_VALVE)
-                    && level.getBlockEntity(pos) instanceof AbstractPipeBlockEntity cv
-                    && !cv.isEmpty()) {
-                    faceFlow.put(pos.immutable(), new EnumMap<>(cv.effectiveFlows()));
-                }
-                expandPipe(level, pos, state, phi, potential, adjacency, queue, endpoints, seenHandlers);
-            }
-        }
-
-        cir.setReturnValue(new FluidPipeNetwork(
-            level, potential.keySet(), adjacency, valves, diodes, faceFlow, glassPipes, new ArrayList<>(endpoints.values())));
-    }
-
-    /**
-     * 展开泵的进出口两侧（铁砧泵与普通泵一致）：沿输出方向取扬程、沿反方向减扬程。
-     */
     @Unique
-    private static void expandPump(
-        Level level,
-        BlockPos pos,
-        BlockState state,
-        int phi,
-        Map<BlockPos, Integer> potential,
-        Map<BlockPos, List<BlockPos>> adjacency,
-        Deque<BlockPos> queue,
-        Map<BlockPos, FluidEndpoint> endpoints,
-        Set<ResourceHandler<FluidResource>> seenHandlers
-    ) {
-        Direction outputDir = state.getBlock() instanceof AnvilPumpBlock
-            ? AnvilPumpBlock.getOutputDirection(state)
-            : state.getValue(PumpBlock.ORIENTATION).getDirection();
-        int lift = pumpHalfLift(level, pos);
-        for (Direction side : new Direction[]{outputDir, outputDir.getOpposite()}) {
-            int neighborPhi = phi + (side == outputDir ? lift : -lift);
-            visitNeighborWithPhi(level, pos, side, neighborPhi, potential, adjacency, queue, endpoints, seenHandlers);
+    private static BlockState pigeonplus$pipeState(BlockState state) {
+        if (!(state.getBlock() instanceof AnvilPumpBlock)) {
+            return state;
+        }
+        // 扫描和入队都读取 ORIENTATION，铁砧泵只保存水平 FACING。转换仅用于计算，不写回世界。
+        Orientation orientation = switch (AnvilPumpBlock.getOutputDirection(state)) {
+            case NORTH -> Orientation.NORTH_UP;
+            case SOUTH -> Orientation.SOUTH_UP;
+            case WEST -> Orientation.WEST_UP;
+            case EAST -> Orientation.EAST_UP;
+            default -> throw new IllegalStateException("铁砧泵的朝向必须水平");
+        };
+        return ModBlocks.PUMP.getDefaultState().setValue(PumpBlock.ORIENTATION, orientation)
+            .setValue(PumpBlock.POWERED, state.getValue(PumpBlock.POWERED));
+    }
+
+    @Inject(method = "isPumpWorking", at = @At("HEAD"), cancellable = true)
+    private static void pigeonplus$working(Level level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (level.getBlockEntity(pos) instanceof AnvilPumpBlockEntity pump) {
+            cir.setReturnValue(pump.canPump());
         }
     }
 
     @Inject(method = "pumpHalfLift", at = @At("HEAD"), cancellable = true)
-    private static void pigeonplus$useAnvilPumpHeadlift(Level level, BlockPos pumpPos, CallbackInfoReturnable<Integer> cir) {
-        if (level.getBlockEntity(pumpPos) instanceof AnvilPumpBlockEntity pump) {
+    private static void pigeonplus$headlift(Level level, BlockPos pos, CallbackInfoReturnable<Integer> cir) {
+        if (level.getBlockEntity(pos) instanceof AnvilPumpBlockEntity pump) {
             cir.setReturnValue(pump.getCurrentHeadlift());
         }
     }

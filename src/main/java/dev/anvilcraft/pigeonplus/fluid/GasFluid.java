@@ -15,6 +15,7 @@ import net.neoforged.neoforge.fluids.FluidType;
 
 import java.util.function.Supplier;
 
+/** 沼气和压缩空气沿用气体容器行为，排水口仅逸散这两种气体。 */
 public class GasFluid extends Fluid {
     private final Supplier<? extends FluidType> fluidType;
     private final Supplier<? extends Item> bucket;

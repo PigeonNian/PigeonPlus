@@ -2,7 +2,6 @@ package dev.anvilcraft.pigeonplus.client.hud;
 
 import dev.anvilcraft.pigeonplus.client.SeismicSlamClientState;
 import dev.anvilcraft.pigeonplus.util.SlamManager;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -35,13 +34,19 @@ public final class SlamDamageHud {
     private SlamDamageHud() {
     }
 
-    public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    public static void render(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.hideGui || minecraft.screen != null) return;
+        if (minecraft.options.hideGui || minecraft.screen != null) {
+            return;
+        }
         LocalPlayer player = minecraft.player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         // 只在裂地重拳进行中显示
-        if (!SeismicSlamClientState.isAirborne()) return;
+        if (!SeismicSlamClientState.isAirborne()) {
+            return;
+        }
 
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(minecraft.isPaused());
         float airtime = SeismicSlamClientState.airtimeTicks(partialTick);

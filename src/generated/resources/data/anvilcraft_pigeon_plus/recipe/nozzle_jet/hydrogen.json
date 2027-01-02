@@ -1,0 +1,11 @@
+{
+  "type": "anvilcraft_pigeon_plus:nozzle_jet",
+  "fuel": "anvilcraft_pigeon_plus:liquid_hydrogen",
+  "fuel_amount": 1000,
+  "interval_ticks": 20,
+  "momentum": 0.25,
+  "oxidizer": "anvilcraft_pigeon_plus:liquid_oxygen",
+  "oxidizer_amount": 500,
+  "priority": 20,
+  "render_type": "hydrogen"
+}

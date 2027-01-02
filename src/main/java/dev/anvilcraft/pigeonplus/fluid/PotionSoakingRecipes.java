@@ -15,7 +15,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class PotionSoakingRecipes {
-
+    // 250mB，正好是一瓶药水的量（见 PotionBottleFluidHandler.FLUID_PER_BOTTLE）。
     public static final int FLUID_COST = 250;
 
     private static final int PILL_COUNT = 2;
@@ -56,6 +56,7 @@ public final class PotionSoakingRecipes {
         return List.copyOf(list);
     }
 
+    // 效果注入：空白态 + 注入效果后的形态。数量不变，只是被注入效果。
     public record Soakable(
         Supplier<ItemStack> blankSupplier,
         Function<PotionContents, ItemStack> soaker
@@ -68,6 +69,7 @@ public final class PotionSoakingRecipes {
             return this.soaker.apply(contents);
         }
 
+        // 一份配方要消耗多少个该物品。
         public int count() {
             return this.blank().getCount();
         }
@@ -106,6 +108,7 @@ public final class PotionSoakingRecipes {
         return pills;
     }
 
+    // 药水箭就是原版 TippedArrowItem：同样靠 POTION_CONTENTS 组件携带药水。
     private static ItemStack tippedArrowWith(PotionContents contents) {
         ItemStack arrows = new ItemStack(Items.TIPPED_ARROW, ARROW_COUNT);
         arrows.set(DataComponents.POTION_CONTENTS, contents);

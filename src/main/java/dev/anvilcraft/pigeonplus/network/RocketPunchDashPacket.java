@@ -10,8 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 通知客户端“已进入火箭重拳冲刺”。
@@ -51,7 +49,6 @@ public record RocketPunchDashPacket(double dirX, double dirZ, double speed, int 
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public void handleOnClient(Player player) {
         RocketPunchClientState.startDash(
             new Vec3(this.dirX, 0.0, this.dirZ).normalize(), this.speed, this.ticks, this.baseYaw

@@ -26,11 +26,7 @@ public class StasisTimeFreezeEventListener {
 
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Pre event) {
-        Entity entity = event.getEntity();
-        if (entity.level().isClientSide()) {
-            return;
-        }
-        if (StasisTimeFreezeManager.freezeTick(entity)) {
+        if (StasisTimeFreezeManager.freezeTick(event.getEntity())) {
             event.setCanceled(true);
         }
     }

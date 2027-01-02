@@ -8,13 +8,13 @@ import dev.dubhe.anvilcraft.init.item.ModItems;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ItemLike;
 
 public class AddonShapedRecipeLoader {
     public AddonShapedRecipeLoader(RegistrumRecipeProvider provider) {
         this.blender(provider);
         this.stasisBeacon(provider);
         this.anvilPump(provider);
+        this.airIntake(provider);
         this.feedSpreader(provider);
         this.pigeonAnvil(provider);
         this.paperBlockStairs(provider);
@@ -64,15 +64,15 @@ public class AddonShapedRecipeLoader {
     }
 
     private void blender(RegistrumRecipeProvider provider) {
-        pigeonplus$shaped(provider, AddonBlocks.BLENDER)
+        ShapedRecipeBuilder.shaped(provider.getItems(), RecipeCategory.MISC, AddonBlocks.BLENDER)
             .pattern(" S ")
             .pattern("PTI")
             .pattern("III")
-            .define('S', Items.IRON_SHOVEL)
+            .define('S', Items.IRON_BARS)
             .define('P', ModBlocks.PIPE_STRAIGHT)
             .define('T', ModBlocks.FLUID_TANK)
             .define('I', Items.IRON_INGOT)
-            .unlockedBy("has_iron_shovel", provider.has(Items.IRON_SHOVEL))
+            .unlockedBy("has_iron_shovel", provider.has(Items.IRON_BARS))
             .unlockedBy("has_pipe_straight", provider.has(ModBlocks.PIPE_STRAIGHT))
             .unlockedBy("has_fluid_tank", provider.has(ModBlocks.FLUID_TANK))
             .unlockedBy("has_iron_ingot", provider.has(Items.IRON_INGOT))
@@ -80,7 +80,7 @@ public class AddonShapedRecipeLoader {
     }
 
     private void stasisBeacon(RegistrumRecipeProvider provider) {
-        pigeonplus$shaped(provider, AddonBlocks.STASIS_BEACON)
+        ShapedRecipeBuilder.shaped(provider.getItems(), RecipeCategory.MISC, AddonBlocks.STASIS_BEACON)
             .pattern("AAA")
             .pattern("ACA")
             .pattern("ABA")
@@ -94,7 +94,7 @@ public class AddonShapedRecipeLoader {
     }
 
     private void anvilPump(RegistrumRecipeProvider provider) {
-        pigeonplus$shaped(provider, AddonBlocks.ANVIL_PUMP)
+        ShapedRecipeBuilder.shaped(provider.getItems(), RecipeCategory.MISC, AddonBlocks.ANVIL_PUMP)
             .pattern("A")
             .pattern("B")
             .pattern("C")
@@ -107,8 +107,22 @@ public class AddonShapedRecipeLoader {
             .save(provider, provider.safeKey(AddonBlocks.ANVIL_PUMP));
     }
 
+    private void airIntake(RegistrumRecipeProvider provider) {
+        ShapedRecipeBuilder.shaped(provider.getItems(), RecipeCategory.MISC, AddonBlocks.AIR_INTAKE)
+            .pattern(" O ")
+            .pattern("BDB")
+            .pattern("BPB")
+            .define('O', Items.CLOCK)
+            .define('B', ModBlocks.BRASS_PRESSURE_PLATE)
+            .define('D', ModBlocks.DRAIN)
+            .define('P', ModItems.PIPE)
+            .unlockedBy("has_iron_ingot", provider.has(Items.IRON_INGOT))
+            .unlockedBy("has_fluid_tank", provider.has(ModBlocks.FLUID_TANK))
+            .save(provider, provider.safeKey(AddonBlocks.AIR_INTAKE));
+    }
+
     private void feedSpreader(RegistrumRecipeProvider provider) {
-        pigeonplus$shaped(provider, AddonBlocks.FEED_SPREADER)
+        ShapedRecipeBuilder.shaped(provider.getItems(), RecipeCategory.MISC, AddonBlocks.FEED_SPREADER)
             .pattern(" A ")
             .pattern(" B ")
             .pattern("CCC")
@@ -122,7 +136,7 @@ public class AddonShapedRecipeLoader {
     }
 
     private void pigeonAnvil(RegistrumRecipeProvider provider) {
-        pigeonplus$shaped(provider, AddonBlocks.PIGEON_ANVIL)
+        ShapedRecipeBuilder.shaped(provider.getItems(), RecipeCategory.MISC, AddonBlocks.PIGEON_ANVIL)
             .pattern("FIF")
             .pattern("IAI")
             .pattern("FIF")
@@ -133,10 +147,5 @@ public class AddonShapedRecipeLoader {
             .unlockedBy("has_feather", provider.has(Items.FEATHER))
             .unlockedBy("has_iron_ingot", provider.has(Items.IRON_INGOT))
             .save(provider, provider.safeKey(AddonBlocks.PIGEON_ANVIL));
-    }
-
-    /** 统一入口：把 provider 的物品解析器喂给原版的构建器。 */
-    private static ShapedRecipeBuilder pigeonplus$shaped(RegistrumRecipeProvider provider, ItemLike result) {
-        return ShapedRecipeBuilder.shaped(provider.getItems(), RecipeCategory.MISC, result);
     }
 }

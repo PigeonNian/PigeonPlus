@@ -1,0 +1,7 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "anvilcraft_pigeon_plus:block/large_tnt"
+  },
+  "oversized_in_gui": true
+}

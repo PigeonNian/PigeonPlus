@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=east": {
-      "model": "anvilcraft_pigeon_plus:block/blender_bottom",
+    "facing=east,working=false": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender",
       "y": 90
     },
-    "facing=north": {
-      "model": "anvilcraft_pigeon_plus:block/blender_bottom"
+    "facing=east,working=true": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender_active",
+      "y": 90
     },
-    "facing=south": {
-      "model": "anvilcraft_pigeon_plus:block/blender_bottom",
+    "facing=north,working=false": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender"
+    },
+    "facing=north,working=true": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender_active"
+    },
+    "facing=south,working=false": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender",
       "y": 180
     },
-    "facing=west": {
-      "model": "anvilcraft_pigeon_plus:block/blender_bottom",
+    "facing=south,working=true": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender_active",
+      "y": 180
+    },
+    "facing=west,working=false": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender",
+      "y": 270
+    },
+    "facing=west,working=true": {
+      "model": "anvilcraft_pigeon_plus:block/blender/pneumatic_blender_active",
       "y": 270
     }
   }

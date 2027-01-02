@@ -1,8 +1,9 @@
 package dev.anvilcraft.pigeonplus.fluid;
 
-import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
+import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
@@ -15,7 +16,7 @@ import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -24,7 +25,8 @@ public final class PotionBrewingHelper {
     private PotionBrewingHelper() {
     }
 
-    public static PotionContents resolveContents(FluidStack stored) {
+    // 原版酿造链条从水开始，而水里没有 POTION_CONTENTS，所以要把普通水视作「水药水」才能复用配方。
+    public static @Nullable PotionContents resolveContents(FluidStack stored) {
         if (stored.getFluid() instanceof PotionFluid) {
             return PotionFluidUtil.getContents(stored);
         }
@@ -34,11 +36,12 @@ public final class PotionBrewingHelper {
         return null;
     }
 
-    public static Selection select(
-        PotionBrewing brewing,
-        PotionContents contents,
-        ResourceHandler<ItemResource> input
+    // 数值越小越优先：0 = 下界疣制粗制，1 = 酿造材料出效果，2 = 红石/萤石强化。
+    // -1 表示无用药水（平凡、浓稠），跳过，否则水加红石会先变成平凡药水而白白浪费。
+    public static @Nullable Selection select(
+        ServerLevel level, PotionContents contents, ResourceHandler<ItemResource> input
     ) {
+        PotionBrewing brewing = level.potionBrewing();
         ItemStack potionItem = new ItemStack(Items.POTION);
         potionItem.set(DataComponents.POTION_CONTENTS, contents);
         int chosenSlot = -1;
@@ -46,20 +49,19 @@ public final class PotionBrewingHelper {
         PotionContents chosenResult = null;
         for (int slot = 0; slot < input.size(); slot++) {
             ItemStack ingredient = input.getResource(slot).toStack(input.getAmountAsInt(slot));
-            if (ingredient.isEmpty()) {
-                continue;
-            }
-            if (!brewing.hasMix(potionItem, ingredient)) {
+            if (ingredient.isEmpty() || !brewing.hasMix(potionItem, ingredient)) {
                 continue;
             }
             ItemStack brewed = brewing.mix(ingredient, potionItem);
             if (!brewed.is(potionItem.getItem())) {
+                // 容器配方（火药、龙息）只改变瓶子形态，流体层表示不了，跳过以免白白消耗材料。
                 continue;
             }
             PotionContents result = brewed.get(DataComponents.POTION_CONTENTS);
             if (result == null || result.potion().isEmpty()) {
                 continue;
             }
+            // 结果与当前药水相同时说明该配方对本药水无效（药水已到该链条能到达的状态）。
             if (contents.potion().isPresent() && result.potion().get().is(contents.potion().get())) {
                 continue;
             }
@@ -71,7 +73,7 @@ public final class PotionBrewingHelper {
             chosenSlot = slot;
             chosenResult = result;
         }
-        return chosenSlot < 0 ? null : new Selection(chosenSlot, chosenResult);
+        return chosenResult == null ? null : new Selection(chosenSlot, chosenResult);
     }
 
     private static int brewTier(ItemStack ingredient, Holder<Potion> result) {
@@ -87,24 +89,19 @@ public final class PotionBrewingHelper {
     public record Selection(int slot, PotionContents result) {
     }
 
-    public static boolean tryMakeSoaked(
-        LargeCauldronFluidHandler fluids,
+    public static boolean brew(
+        ResourceHandler<FluidResource> fluids,
         ResourceHandler<ItemResource> input,
-        ResourceHandler<ItemResource> output
+        FluidStack stored,
+        Selection selection,
+        int amount
     ) {
+        FluidStack product = PotionFluidUtil.withContents(new FluidStack(AddonFluids.POTION.get(), amount), selection.result());
+        int slot = selection.slot();
         try (Transaction transaction = Transaction.openRoot()) {
-            boolean soaked = tryMakeSoaked(
-                fluids.copyFluids(),
-                input,
-                output,
-                transaction,
-                (stored, tx) -> fluids.extract(
-                    FluidResource.of(stored),
-                    PotionSoakingRecipes.FLUID_COST,
-                    tx
-                )
-            );
-            if (!soaked) {
+            if (fluids.extract(FluidResource.of(stored), amount, transaction) != amount
+                || fluids.insert(FluidResource.of(product), amount, transaction) != amount
+                || input.extract(slot, input.getResource(slot), 1, transaction) != 1) {
                 return false;
             }
             transaction.commit();
@@ -117,33 +114,7 @@ public final class PotionBrewingHelper {
         ResourceHandler<ItemResource> input,
         ResourceHandler<ItemResource> output
     ) {
-        try (Transaction transaction = Transaction.openRoot()) {
-            boolean soaked = tryMakeSoaked(
-                List.of(fluids.getResource(0).toStack(fluids.getAmountAsInt(0))),
-                input,
-                output,
-                transaction,
-                (stored, tx) -> fluids.extract(
-                    FluidResource.of(stored),
-                    PotionSoakingRecipes.FLUID_COST,
-                    tx
-                )
-            );
-            if (!soaked) {
-                return false;
-            }
-            transaction.commit();
-            return true;
-        }
-    }
-
-    private static boolean tryMakeSoaked(
-        List<FluidStack> available,
-        ResourceHandler<ItemResource> input,
-        ResourceHandler<ItemResource> output,
-        TransactionContext transaction,
-        FluidDrainer drainer
-    ) {
+        List<FluidStack> available = PotionFluidUtil.allPotions(fluids);
         for (PotionSoakingRecipes.Soakable soakable : PotionSoakingRecipes.all()) {
             int need = soakable.count();
             int slot = findSourceSlot(input, soakable::matches, need);
@@ -154,17 +125,17 @@ public final class PotionBrewingHelper {
                 if (stored.getAmount() < PotionSoakingRecipes.FLUID_COST) {
                     continue;
                 }
+                // 只认药水流体：普通水不算「药水」，否则一池水会不断变成药片。
                 PotionContents contents = PotionFluidUtil.getContents(stored);
                 if (contents == null) {
                     continue;
                 }
-                ItemStack soaked = soakable.soakedWith(contents);
-                if (!consumes(transaction, output, soaked, input, slot, need, stored, drainer)) {
-                    continue;
+                if (soak(fluids, stored, input, slot, need, output, soakable.soakedWith(contents))) {
+                    return true;
                 }
-                return true;
             }
         }
+        // 转化：只认指定效果的药水，物品换成另一种东西（与其它模组联动）。
         for (PotionSoakingRecipes.Transformation transformation : PotionSoakingRecipes.transformations()) {
             int need = transformation.count();
             int slot = findSourceSlot(input, transformation::matches, need);
@@ -179,48 +150,37 @@ public final class PotionBrewingHelper {
                 if (contents == null || !transformation.acceptsPotion(contents)) {
                     continue;
                 }
-                if (!consumes(
-                    transaction, output, transformation.outputStack(), input, slot, need, stored, drainer)) {
-                    continue;
+                if (soak(fluids, stored, input, slot, need, output, transformation.outputStack())) {
+                    return true;
                 }
-                return true;
             }
         }
         return false;
     }
 
-    private static boolean consumes(
-        TransactionContext transaction,
-        ResourceHandler<ItemResource> output,
-        ItemStack product,
+    private static boolean soak(
+        ResourceHandler<FluidResource> fluids,
+        FluidStack stored,
         ResourceHandler<ItemResource> input,
         int slot,
         int need,
-        FluidStack stored,
-        FluidDrainer drainer
+        ResourceHandler<ItemResource> output,
+        ItemStack result
     ) {
-        try (Transaction nested = Transaction.open(transaction)) {
-            int inserted = output.insert(ItemResource.of(product), product.getCount(), nested);
-            if (inserted < product.getCount()) {
+        int cost = PotionSoakingRecipes.FLUID_COST;
+        try (Transaction transaction = Transaction.openRoot()) {
+            if (output.insert(ItemResource.of(result), result.getCount(), transaction) != result.getCount()
+                || input.extract(slot, input.getResource(slot), need, transaction) != need
+                || fluids.extract(FluidResource.of(stored), cost, transaction) != cost) {
                 return false;
             }
-            int extracted = input.extract(slot, input.getResource(slot), need, nested);
-            if (extracted < need) {
-                return false;
-            }
-            if (drainer.extract(stored, nested) < PotionSoakingRecipes.FLUID_COST) {
-                return false;
-            }
-            nested.commit();
+            transaction.commit();
             return true;
         }
     }
 
-    private static int findSourceSlot(
-        ResourceHandler<ItemResource> input,
-        Predicate<ItemStack> matches,
-        int need
-    ) {
+    // 凑不够一次消耗量就不反应，否则会拿走几个却仍产出整份。
+    private static int findSourceSlot(ResourceHandler<ItemResource> input, Predicate<ItemStack> matches, int need) {
         for (int slot = 0; slot < input.size(); slot++) {
             ItemStack stack = input.getResource(slot).toStack(input.getAmountAsInt(slot));
             if (stack.getCount() >= need && matches.test(stack)) {
@@ -228,10 +188,5 @@ public final class PotionBrewingHelper {
             }
         }
         return -1;
-    }
-
-    @FunctionalInterface
-    private interface FluidDrainer {
-        int extract(FluidStack stored, TransactionContext transaction);
     }
 }

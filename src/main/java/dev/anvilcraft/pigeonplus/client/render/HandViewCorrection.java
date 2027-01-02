@@ -46,7 +46,7 @@ public final class HandViewCorrection {
     /**
      * 施加俯仰补偿，并返回绕 X 轴的动画角。
      *
-     * <p>调用方随后自行 {@code mulPose(Axis.XP.rotationDegrees(...))}。
+     * <p>调用方随后自行 {@code rotate(Axis.XP.rotationDegrees(...))}。
      * 这样保持「补偿」与「动画」两步分开，与裂地重拳、火箭重拳原本的写法一致
      * ——让已经调好的角度数值继续保持原有效果。
      *

@@ -20,7 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.phys.BlockHitResult;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -48,7 +48,7 @@ public class AnvilHammerItemMixin {
      */
     @Inject(method = "dropAnvil", at = @At("HEAD"), cancellable = true)
     private static void pigeonplus$stripDropAnvil(
-        Player player, Level level, BlockPos blockPos, CallbackInfoReturnable<Boolean> cir
+        @Nullable Player player, Level level, BlockPos blockPos, CallbackInfoReturnable<Boolean> cir
     ) {
         if (player != null && DoomfistEnchantmentUtil.hasDoomfist(player.getMainHandItem())) {
             cir.setReturnValue(false);
@@ -98,13 +98,13 @@ public class AnvilHammerItemMixin {
         Level level, Player player, InteractionHand usedHand, CallbackInfoReturnable<InteractionResult> cir
     ) {
         ItemStack stack = player.getItemInHand(usedHand);
-        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) return;
+        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) {
+            return;
+        }
         // 冲刺中拒绝起手（原版冷却拦不住这一下），冷却未走完也拒绝。
         // 用 SkillCooldowns 的按侧查询：服务端读权威截止时刻，客户端读本地镜像。
         if (RocketPunchManager.isDashing(player)
             || SkillCooldowns.isOnCooldown(player, SkillCooldowns.Skill.ROCKET_PUNCH)) {
-            // 26.1 的 Item#use 不再返回带 ItemStack 的包装类，
-            // 直接返回 InteractionResult 的哨兵值即可
             cir.setReturnValue(InteractionResult.FAIL);
             return;
         }
@@ -139,7 +139,9 @@ public class AnvilHammerItemMixin {
     private void pigeonplus$finishRocketPunch(
         ItemStack stack, Level level, LivingEntity livingEntity, CallbackInfoReturnable<ItemStack> cir
     ) {
-        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) return;
+        if (!DoomfistEnchantmentUtil.hasDoomfist(stack)) {
+            return;
+        }
         if (livingEntity instanceof ServerPlayer player) {
             RocketPunchManager.performRocketPunch(player, RocketPunchManager.FULL_CHARGE_TICKS);
         }
@@ -150,7 +152,7 @@ public class AnvilHammerItemMixin {
      * 火箭跳：不再生效。
      */
     @Inject(method = "canRocketJump", at = @At("HEAD"), cancellable = true)
-    private static void pigeonplus$stripRocketJump(Player player, CallbackInfoReturnable<Boolean> cir) {
+    private static void pigeonplus$stripRocketJump(@Nullable Player player, CallbackInfoReturnable<Boolean> cir) {
         if (DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
             cir.setReturnValue(false);
         }
@@ -161,7 +163,7 @@ public class AnvilHammerItemMixin {
      */
     @Inject(method = "isWearing", at = @At("HEAD"), cancellable = true)
     private static void pigeonplus$stripGoggles(Player player, CallbackInfoReturnable<Boolean> cir) {
-        if (DoomfistEnchantmentUtil.hasDoomfist(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) {
+        if (DoomfistEnchantmentUtil.isDoomfistHammer(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))) {
             cir.setReturnValue(false);
         }
     }
@@ -186,7 +188,9 @@ public class AnvilHammerItemMixin {
     private static IHammerChangeable pigeonplus$stripRotationBehavior(
         Block block, @Local(argsOnly = true) ItemStack anvilHammer
     ) {
-        if (DoomfistEnchantmentUtil.hasDoomfist(anvilHammer)) return HammerRotateBehavior.EMPTY;
+        if (DoomfistEnchantmentUtil.hasDoomfist(anvilHammer)) {
+            return HammerRotateBehavior.EMPTY;
+        }
         return HammerManager.getChange(block);
     }
 }

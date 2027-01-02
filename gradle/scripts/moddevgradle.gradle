@@ -1,9 +1,6 @@
 neoForge {
     version = libs.versions.neoForge.get()
 
-    // 注意：AnvilCraft 26.1 起不再使用 Parchment 映射，这里同步移除。
-    // 若将来 Parchment 支持 26.1.2，可再补回 parchment {} 块。
-
     var isJbr = System.getProperty('java.vm.vendor').contains('JetBrains')
 
     runs {
@@ -26,16 +23,13 @@ neoForge {
 
         data {
             clientData()
-            programArguments.addAll '--mod', project.mod_id, '--all',
-                '--output', file('src/generated/resources/').getAbsolutePath(),
-                '--existing', file('src/main/resources/').getAbsolutePath()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
 
         configureEach {
             if (isJbr) {
                 jvmArgument "-XX:+AllowEnhancedClassRedefinition"
             }
-            jvmArgument "-XX:+IgnoreUnrecognizedVMOptions"
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.DEBUG
         }

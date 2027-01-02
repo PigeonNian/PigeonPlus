@@ -1,21 +1,13 @@
 repositories {
     mavenLocal()
-    // AnvilCraft 26.1 的新版地址与分组：注意路径由 .../maven/releases 变为 .../maven/，
-    // 且新增了 dev.anvilcraft.resource（Ageratum 所在分组）。
-    // 用 exclusiveContent 限定这些分组只从该仓库取，避免与 mavenCentral 的解析顺序打架。
+    mavenCentral()
     exclusiveContent {
-        forRepositories(
-            mavenCentral(),
-            maven { // Anvil Lib / AnvilCraft / Ageratum
+        forRepository {
+            maven {
                 name = "Cjsah Maven"
-                url = "https://server.cjsah.net:1002/maven/"
-                content {
-                    includeGroup "dev.anvilcraft.lib"
-                    includeGroup "dev.anvilcraft.resource"
-                    includeGroup "dev.dubhe"
-                }
+                url = "https://server.cjsah.net:1002/maven/releases/"
             }
-        )
+        }
         filter {
             includeGroup "dev.anvilcraft.lib"
             includeGroup "dev.anvilcraft.resource"
@@ -27,6 +19,7 @@ repositories {
         url = "https://maven.blamejared.com"
         content {
             includeGroup "mezz.jei"
+            includeGroup "net.mezzdev"
             includeGroup "net.mezzdev.config"
         }
     }
