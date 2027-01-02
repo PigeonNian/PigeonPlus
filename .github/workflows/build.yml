@@ -1,0 +1,194 @@
+name: 构建与发布模组
+
+on:
+  workflow_call:
+    inputs:
+      build_type:
+        required: true
+        type: string
+    secrets:
+      MODRINTH_TOKEN:
+        required: false
+      CURSEFORGE_TOKEN:
+        required: false
+      MAVEN_URL:
+        required: false
+      MAVEN_USER:
+        required: false
+      MAVEN_PASS:
+        required: false
+    outputs:
+      artifact:
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_TYPE: ${{ inputs.build_type }}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id && steps.package.outputs.name }}
+      jar: ${{ steps.package.outputs.jar }}
+      version: ${{ steps.package.outputs.version }}
+      channel: ${{ steps.channel.outputs.channel }}
+      mod_name: ${{ steps.properties.outputs.mod_name }}
+      minecraft: ${{ steps.properties.outputs.minecraft_version }}
+      java: ${{ steps.properties.outputs.java_version }}
+      modrinth_id: ${{ steps.properties.outputs.modrinth_id }}
+      curseforge_id: ${{ steps.properties.outputs.curseforge_id }}
+      upload: ${{ steps.properties.outputs.upload }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 确定发布类型
+        id: channel
+        if: inputs.build_type != 'pr'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ github.event.release.prerelease && 'beta' || 'release' }}
+        run: |
+          case "$BUILD_TYPE:$GITHUB_EVENT_NAME" in
+            snapshot:push|snapshot:workflow_dispatch) channel=alpha ;;
+            release:release) channel="$RELEASE_CHANNEL" ;;
+            release:workflow_dispatch)
+              if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+                echo '::error::请选择已发布的标签，分支快照请运行 CI for Mod。'
+                exit 1
+              fi
+              channel=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq 'if .isDraft then error("不能发布草稿") elif .isPrerelease then "beta" else "release" end')
+              ;;
+            *) echo '::error::当前事件不支持发布' >&2; exit 1 ;;
+          esac
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+      - name: 读取模组配置
+        id: properties
+        run: |
+          grep -E '^(mod_id|mod_name|java_version|minecraft_version|modrinth_id|curseforge_id|upload)=' gradle.properties >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: ${{ steps.properties.outputs.java_version }}
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 构建并运行回归测试
+        run: |
+          chmod +x ./gradlew
+          # 手动选择标签运行 CI 时也要使用快照版本，避免占用正式版号。
+          if [[ "$BUILD_TYPE" != release ]]; then
+            unset GITHUB_REF
+          fi
+          ./gradlew build --stacktrace
+
+      - name: 按模组元数据定位构建产物
+        id: package
+        env:
+          MOD_ID: ${{ steps.properties.outputs.mod_id }}
+          MINECRAFT: ${{ steps.properties.outputs.minecraft_version }}
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' build/resources/main/META-INF/neoforge.mods.toml)
+          name="$MOD_ID-neoforge-$MINECRAFT-${version:?缺少模组版本号}"
+          test -s "build/libs/$name.jar"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "jar=$name.jar" >> "$GITHUB_OUTPUT"
+          if [[ "$BUILD_TYPE" == release ]]; then
+            test -s "build/libs/$name-sources.jar"
+            echo "sources=build/libs/$name-sources.jar" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 验证 NeoForge 服务端启动
+        uses: Anvil-Dev/dedicated-server-launch-test@1.21.1-neoforge
+        with:
+          mods: build/libs/${{ steps.package.outputs.jar }}
+          extra-mods: anvilcraft:1.6.0
+
+      - name: 保存已验证的构建产物
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: |
+            build/libs/${{ steps.package.outputs.jar }}
+            ${{ steps.package.outputs.sources }}
+          if-no-files-found: error
+
+      - name: 发布到 Maven
+        if: inputs.build_type != 'pr' && steps.properties.outputs.upload == 'true'
+        continue-on-error: true
+        run: |
+          if [[ "$BUILD_TYPE" != release ]]; then
+            unset GITHUB_REF
+          fi
+          ./gradlew publish
+        env:
+          MAVEN_URL: ${{ secrets.MAVEN_URL }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USER }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASS }}
+
+  modrinth:
+    needs: build
+    if: inputs.build_type != 'pr' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查 Modrinth 发布配置
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_ID: ${{ needs.build.outputs.modrinth_id }}
+        run: |
+          : "${MODRINTH_TOKEN:?请在 GitHub Actions Secrets 中配置 MODRINTH_TOKEN}"
+          : "${MODRINTH_ID:?请在 gradle.properties 中配置 modrinth_id}"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+
+      - name: 发布到 Modrinth
+        uses: Kira-NT/mc-publish@c23376546a97f5ba7984e94445da359459b14419
+        with:
+          modrinth-id: ${{ needs.build.outputs.modrinth_id }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-featured: ${{ needs.build.outputs.channel == 'release' }}
+          files: ${{ needs.build.outputs.jar }}
+          name: ${{ needs.build.outputs.mod_name }} ${{ needs.build.outputs.version }} (NeoForge ${{ needs.build.outputs.minecraft }})
+          version: ${{ needs.build.outputs.version }}
+          version-type: ${{ needs.build.outputs.channel }}
+          changelog: ${{ github.event.release.body || github.event.head_commit.message || format('{0}/{1}/commit/{2}', github.server_url, github.repository, github.sha) }}
+          loaders: neoforge
+          game-versions: ${{ needs.build.outputs.minecraft }}
+          java: ${{ needs.build.outputs.java }}
+          dependencies: anvilcraft(required){modrinth:vuISAWPc}
+          fail-mode: fail
+          retry-attempts: 3
+
+  curseforge:
+    needs: build
+    if: inputs.build_type == 'release' && needs.build.outputs.upload == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+      - name: 发布到 CurseForge
+        uses: Kira-NT/mc-publish@c23376546a97f5ba7984e94445da359459b14419
+        with:
+          curseforge-id: ${{ needs.build.outputs.curseforge_id }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: |
+            ${{ needs.build.outputs.jar }}
+            *-sources.jar
+          name: ${{ needs.build.outputs.mod_name }} ${{ needs.build.outputs.version }} (NeoForge ${{ needs.build.outputs.minecraft }})
+          version: ${{ needs.build.outputs.version }}
+          version-type: ${{ needs.build.outputs.channel }}
+          changelog: ${{ github.event.release.body || github.ref_name }}
+          loaders: neoforge
+          game-versions: ${{ needs.build.outputs.minecraft }}
+          java: ${{ needs.build.outputs.java }}
+          dependencies: anvilcraft@1.6.0(required){curseforge:986251}
