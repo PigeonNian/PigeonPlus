@@ -33,19 +33,26 @@ public final class AddonGameTests {
         Map.entry(AnvilCraftPigeonPlus.of("blocked_center"), NozzleDamageGameTest::blockedCenter),
         Map.entry(AnvilCraftPigeonPlus.of("change_filter"), NozzleSilencerGameTest::changeFilter)
     );
+    private static final Identifier HEATING = AnvilCraftPigeonPlus.of("nozzle_heating");
 
     private AddonGameTests() {
     }
 
     @SubscribeEvent
     public static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry -> TESTS.forEach(registry::register));
+        event.register(Registries.TEST_FUNCTION, registry -> {
+            TESTS.forEach(registry::register);
+            registry.register(HEATING, NozzleHeatingGameTest::heat);
+        });
     }
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AnvilCraftPigeonPlus.of("default"));
         var data = new TestData<>(environment, AnvilCraftPigeonPlus.of("stasis"), 100, 0, true);
+        event.registerTest(HEATING, new FunctionGameTestInstance(
+            ResourceKey.create(Registries.TEST_FUNCTION, HEATING), new TestData<>(environment, HEATING, 140, 0, true)
+        ));
         for (Identifier id : TESTS.keySet()) {
             event.registerTest(id, new FunctionGameTestInstance(ResourceKey.create(Registries.TEST_FUNCTION, id), data));
         }
