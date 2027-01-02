@@ -28,6 +28,7 @@ public final class AddonGameTests {
         Map.entry(AnvilCraftPigeonPlus.of("bottle_layers"), CauldronReactionTest::bottleLayers),
         Map.entry(AnvilCraftPigeonPlus.of("fish_tank_brewing"), PotionBrewingGameTest::fishTank),
         Map.entry(AnvilCraftPigeonPlus.of("cauldron_brewing"), PotionBrewingGameTest::cauldron),
+        Map.entry(AnvilCraftPigeonPlus.of("cauldron_windows"), PotionSoakGameTest::cauldronWindows),
         Map.entry(AnvilCraftPigeonPlus.of("liquefaction"), LiquefactionGameTest::lastGasLayer),
         Map.entry(AnvilCraftPigeonPlus.of("chocolate_advancement"), ChocolateAdvancementGameTest::verify),
         Map.entry(AnvilCraftPigeonPlus.of("falling_anvil"), StasisGameTest::fallingAnvil),
