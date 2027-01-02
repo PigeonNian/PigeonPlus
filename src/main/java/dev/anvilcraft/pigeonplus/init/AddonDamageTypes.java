@@ -7,7 +7,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public final class AddonDamageTypes {
     public static final ResourceKey<DamageType> NOZZLE_EXHAUST = ResourceKey.create(
@@ -47,6 +47,11 @@ public final class AddonDamageTypes {
         AnvilCraftPigeonPlus.of("seismic_slam")
     );
 
+    /**
+     * 大型烟花在空中爆炸时，坐在火箭上的玩家死亡。
+     *
+     * <p>即「逃逸塔没能启动」——玩家本应被逃逸塔带走，却跟着火箭一起炸了。
+     */
     public static final ResourceKey<DamageType> ESCAPE_TOWER_FAILURE = ResourceKey.create(
         Registries.DAMAGE_TYPE,
         AnvilCraftPigeonPlus.of("escape_tower_failure")

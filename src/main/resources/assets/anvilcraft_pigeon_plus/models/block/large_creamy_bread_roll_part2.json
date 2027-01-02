@@ -1,0 +1,104 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"parent": "minecraft:block/block",
+	"ambientocclusion": false,
+	"render_type": "minecraft:cutout",
+	"texture_size": [64, 64],
+	"textures": {
+		"particle": "anvilcraft_pigeon_plus:block/large_creamy_bread_roll_front",
+		"lcbrs": "anvilcraft_pigeon_plus:block/large_creamy_bread_roll_side"
+	},
+	"elements": [
+		{
+			"from": [-10, -10, 0],
+			"to": [26, 26, 16],
+			"faces": {
+				"east": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"west": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"up": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"down": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [-16, -10, 0],
+			"to": [-10, 26, 16],
+			"faces": {
+				"east": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"west": {"uv": [0.25, 9.75, 9.25, 13.75], "rotation": 270, "texture": "#lcbrs"},
+				"up": {"uv": [7.75, 14.25, 11.75, 15.75], "rotation": 90, "texture": "#lcbrs"},
+				"down": {"uv": [7.75, 14.25, 11.75, 15.75], "rotation": 90, "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [26, -10, 0],
+			"to": [32, 26, 16],
+			"faces": {
+				"east": {"uv": [0.25, 9.75, 9.25, 13.75], "rotation": 270, "texture": "#lcbrs"},
+				"west": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"up": {"uv": [7.75, 14.25, 11.75, 15.75], "rotation": 270, "texture": "#lcbrs"},
+				"down": {"uv": [7.75, 14.25, 11.75, 15.75], "rotation": 270, "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [-10, 26, 0],
+			"to": [26, 32, 16],
+			"faces": {
+				"east": {"uv": [7.75, 14.25, 11.75, 15.75], "rotation": 180, "texture": "#lcbrs"},
+				"west": {"uv": [7.75, 14.25, 11.75, 15.75], "rotation": 180, "texture": "#lcbrs"},
+				"up": {"uv": [0.25, 9.75, 9.25, 13.75], "texture": "#lcbrs"},
+				"down": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [-10, -16, 0],
+			"to": [26, -10, 16],
+			"faces": {
+				"east": {"uv": [7.75, 14.25, 11.75, 15.75], "texture": "#lcbrs"},
+				"west": {"uv": [7.75, 14.25, 11.75, 15.75], "texture": "#lcbrs"},
+				"up": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"down": {"uv": [0.25, 9.75, 9.25, 13.75], "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [-14, 26, 0],
+			"to": [-10, 30, 16],
+			"faces": {
+				"east": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"west": {"uv": [12.25, 9.75, 13.25, 13.75], "rotation": 90, "texture": "#lcbrs"},
+				"up": {"uv": [12.25, 9.75, 13.25, 13.75], "texture": "#lcbrs"},
+				"down": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [-14, -14, 0],
+			"to": [-10, -10, 16],
+			"faces": {
+				"east": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"west": {"uv": [12.25, 9.75, 13.25, 13.75], "rotation": 270, "texture": "#lcbrs"},
+				"up": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"down": {"uv": [12.25, 9.75, 13.25, 13.75], "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [26, -14, 0],
+			"to": [30, -10, 16],
+			"faces": {
+				"east": {"uv": [12.25, 13.75, 13.25, 9.75], "rotation": 270, "texture": "#lcbrs"},
+				"west": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"up": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"down": {"uv": [13.25, 9.75, 12.25, 13.75], "texture": "#lcbrs"}
+			}
+		},
+		{
+			"from": [26, 26, 0],
+			"to": [30, 30, 16],
+			"faces": {
+				"east": {"uv": [12.25, 13.75, 13.25, 9.75], "rotation": 90, "texture": "#lcbrs"},
+				"west": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"},
+				"up": {"uv": [13.25, 9.75, 12.25, 13.75], "texture": "#lcbrs"},
+				"down": {"uv": [15.75, 15.75, 16, 16], "texture": "#lcbrs"}
+			}
+		}
+	]
+}

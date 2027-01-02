@@ -5,7 +5,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +32,7 @@ public final class PotionFluidUtil {
         return stack;
     }
 
+    // 同种药水可能占多个储罐，只保留首个储罐的独立副本和遍历顺序。
     public static List<FluidStack> allPotions(@Nullable ResourceHandler<FluidResource> fluids) {
         if (fluids == null) {
             return List.of();
@@ -44,7 +45,7 @@ public final class PotionFluidUtil {
             }
             PotionContents contents = getContents(stack);
             if (contents != null) {
-                found.putIfAbsent(contents, stack.copy());
+                found.putIfAbsent(contents, stack);
             }
         }
         return List.copyOf(found.values());

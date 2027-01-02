@@ -1,0 +1,34 @@
+{
+  "values": {
+    "anvilcraft_pigeon_plus:gaseous_biogas": {
+      "temperature": 310
+    },
+    "anvilcraft_pigeon_plus:liquefied_biogas": {
+      "temperature": 112
+    },
+    "anvilcraft_pigeon_plus:compressed_air": {
+      "temperature": 300
+    },
+    "anvilcraft_pigeon_plus:mixed_biomass": {
+      "temperature": 305
+    },
+    "anvilcraft_pigeon_plus:liquid_oxygen": {
+      "temperature": 90
+    },
+    "anvilcraft_pigeon_plus:liquid_hydrogen": {
+      "temperature": 20
+    },
+    "anvilcraft_pigeon_plus:liquid_chocolate": {
+      "temperature": 320
+    },
+    "anvilcraft_pigeon_plus:liquid_chocolate_dark": {
+      "temperature": 320
+    },
+    "anvilcraft_pigeon_plus:liquid_chocolate_white": {
+      "temperature": 320
+    },
+    "anvilcraft_pigeon_plus:potion": {
+      "temperature": 300
+    }
+  }
+}

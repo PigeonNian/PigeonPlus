@@ -1,8 +1,8 @@
 dependencies {
     // Anvil Lib
     implementation(libs.anvillib)
-
-    // Ageratum（鸢尾）：AnvilCraft 26.1 新增的资源库依赖
+    interfaceInjectionData(libs.anvillibRecipe)
+    interfaceInjectionData(libs.anvillibMoveableEntityBlock)
     implementation(libs.ageratum)
 
     // AnvilCraft

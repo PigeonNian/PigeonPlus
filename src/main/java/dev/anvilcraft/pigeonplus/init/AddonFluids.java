@@ -10,6 +10,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
@@ -22,28 +23,19 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.joml.Vector3f;
 
 public class AddonFluids {
+    public static final int LIQUEFIED_BIOGAS_COLOR = 0x8FD2B3;
+    public static final int LIQUID_OXYGEN_COLOR = 0x87CEEB;
+    public static final int LIQUID_HYDROGEN_COLOR = 0xB8E2F4;
+
     public static final DeferredRegister<FluidType> FLUID_TYPES = DeferredRegister.create(
-        NeoForgeRegistries.FLUID_TYPES,
-        AnvilCraftPigeonPlus.MOD_ID
-    );
+        NeoForgeRegistries.FLUID_TYPES, AnvilCraftPigeonPlus.MOD_ID);
     public static final DeferredRegister<Fluid> FLUIDS = DeferredRegister.create(
-        Registries.FLUID,
-        AnvilCraftPigeonPlus.MOD_ID
-    );
-    public static final DeferredRegister.Blocks BLOCKS =
-        DeferredRegister.createBlocks(AnvilCraftPigeonPlus.MOD_ID);
+        Registries.FLUID, AnvilCraftPigeonPlus.MOD_ID);
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(AnvilCraftPigeonPlus.MOD_ID);
 
     public static final DeferredHolder<FluidType, FluidType> GASEOUS_BIOGAS_TYPE = FLUID_TYPES.register(
         "gaseous_biogas",
-        () -> new FluidType(FluidType.Properties.create()
-            .descriptionId("block.%s.gaseous_biogas".formatted(AnvilCraftPigeonPlus.MOD_ID))
-            .density(-100)
-            .viscosity(100)
-            .temperature(310)
-            .canDrown(false)
-            .canSwim(false)
-            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY))
+        () -> new FluidType(gasType("gaseous_biogas", -1000, 200, 300))
     );
 
     public static final DeferredHolder<Fluid, GasFluid> GASEOUS_BIOGAS = FLUIDS.register(
@@ -51,18 +43,22 @@ public class AddonFluids {
         () -> new GasFluid(GASEOUS_BIOGAS_TYPE, AddonItems.GASEOUS_BIOGAS_BUCKET)
     );
 
-    public static final DeferredHolder<FluidType, FluidType> LIQUEFIED_BIOGAS_TYPE = FLUID_TYPES.register(
-        "liquefied_biogas",
-        () -> new FluidType(FluidType.Properties.create()
-            .descriptionId("block.%s.liquefied_biogas".formatted(AnvilCraftPigeonPlus.MOD_ID))
-            .density(450)
-            .viscosity(700)
-            .temperature(112)
-            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY))
+    public static final DeferredHolder<FluidType, FluidType> COMPRESSED_AIR_TYPE = FLUID_TYPES.register(
+        "compressed_air",
+        () -> new FluidType(gasType("compressed_air", -1000, 200, 300))
     );
 
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUEFIED_BIOGAS = FLUIDS.register(
+    public static final DeferredHolder<Fluid, GasFluid> COMPRESSED_AIR = FLUIDS.register(
+        "compressed_air",
+        () -> new GasFluid(COMPRESSED_AIR_TYPE, AddonItems.COMPRESSED_AIR_BUCKET)
+    );
+
+    public static final DeferredHolder<FluidType, FluidType> LIQUEFIED_BIOGAS_TYPE = FLUID_TYPES.register(
+        "liquefied_biogas",
+        () -> new FluidType(liquidType("liquefied_biogas", 450, 700, 112))
+    );
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid> LIQUEFIED_BIOGAS = FLUIDS.register(
         "liquefied_biogas",
         () -> new BaseFlowingFluid.Source(liquefiedBiogasProperties())
     );
@@ -74,47 +70,16 @@ public class AddonFluids {
 
     public static final DeferredHolder<Block, LiquidBlock> LIQUEFIED_BIOGAS_BLOCK = BLOCKS.registerBlock(
         "liquefied_biogas",
-        props -> new EvaporatingLiquidBlock(LIQUEFIED_BIOGAS.get(), props
-            .replaceable()
-            .noCollision()
-            .strength(100.0f)
-            .pushReaction(PushReaction.DESTROY)
-            .noLootTable()
-            .liquid()
-            .randomTicks(),
-            new Vector3f(0.42f, 0.56f, 0.24f))
-    );
-
-    public static final DeferredHolder<FluidType, FluidType> COMPRESSED_AIR_TYPE = FLUID_TYPES.register(
-        "compressed_air",
-        () -> new FluidType(FluidType.Properties.create()
-            .descriptionId("block.%s.compressed_air".formatted(AnvilCraftPigeonPlus.MOD_ID))
-            .density(-100)
-            .viscosity(50)
-            .temperature(300)
-            .canDrown(false)
-            .canSwim(false)
-            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY))
-    );
-
-    public static final DeferredHolder<Fluid, GasFluid> COMPRESSED_AIR = FLUIDS.register(
-        "compressed_air",
-        () -> new GasFluid(COMPRESSED_AIR_TYPE, AddonItems.COMPRESSED_AIR_BUCKET)
+        props -> new EvaporatingLiquidBlock(
+            LIQUEFIED_BIOGAS.get(), liquidBlock(props).randomTicks(), new Vector3f(0.42f, 0.56f, 0.24f))
     );
 
     public static final DeferredHolder<FluidType, FluidType> MIXED_BIOMASS_TYPE = FLUID_TYPES.register(
         "mixed_biomass",
-        () -> new FluidType(FluidType.Properties.create()
-            .descriptionId("block.%s.mixed_biomass".formatted(AnvilCraftPigeonPlus.MOD_ID))
-            .density(1200)
-            .viscosity(1800)
-            .temperature(305)
-            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY))
+        () -> new FluidType(liquidType("mixed_biomass", 1100, 2000, 300))
     );
 
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> MIXED_BIOMASS = FLUIDS.register(
+    public static final DeferredHolder<Fluid, BaseFlowingFluid> MIXED_BIOMASS = FLUIDS.register(
         "mixed_biomass",
         () -> new BaseFlowingFluid.Source(mixedBiomassProperties())
     );
@@ -126,27 +91,15 @@ public class AddonFluids {
 
     public static final DeferredHolder<Block, MixedBiomassBlock> MIXED_BIOMASS_BLOCK = BLOCKS.registerBlock(
         "mixed_biomass",
-        props -> new MixedBiomassBlock(MIXED_BIOMASS.get(), props
-            .replaceable()
-            .noCollision()
-            .strength(100.0f)
-            .pushReaction(PushReaction.DESTROY)
-            .noLootTable()
-            .liquid())
+        props -> new MixedBiomassBlock(MIXED_BIOMASS.get(), liquidBlock(props))
     );
 
     public static final DeferredHolder<FluidType, FluidType> LIQUID_OXYGEN_TYPE = FLUID_TYPES.register(
         "liquid_oxygen",
-        () -> new FluidType(FluidType.Properties.create()
-            .descriptionId("block.%s.liquid_oxygen".formatted(AnvilCraftPigeonPlus.MOD_ID))
-            .density(1140)
-            .viscosity(900)
-            .temperature(90)
-            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY))
+        () -> new FluidType(liquidType("liquid_oxygen", 1140, 200, 90))
     );
 
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_OXYGEN = FLUIDS.register(
+    public static final DeferredHolder<Fluid, BaseFlowingFluid> LIQUID_OXYGEN = FLUIDS.register(
         "liquid_oxygen",
         () -> new BaseFlowingFluid.Source(liquidOxygenProperties())
     );
@@ -158,29 +111,16 @@ public class AddonFluids {
 
     public static final DeferredHolder<Block, LiquidBlock> LIQUID_OXYGEN_BLOCK = BLOCKS.registerBlock(
         "liquid_oxygen",
-        props -> new EvaporatingLiquidBlock(LIQUID_OXYGEN.get(), props
-            .replaceable()
-            .noCollision()
-            .strength(100.0f)
-            .pushReaction(PushReaction.DESTROY)
-            .noLootTable()
-            .liquid()
-            .randomTicks(),
-            new Vector3f(0.85f, 0.95f, 1.0f))
+        props -> new EvaporatingLiquidBlock(
+            LIQUID_OXYGEN.get(), liquidBlock(props).randomTicks(), new Vector3f(0.85f, 0.95f, 1f))
     );
 
     public static final DeferredHolder<FluidType, FluidType> LIQUID_HYDROGEN_TYPE = FLUID_TYPES.register(
         "liquid_hydrogen",
-        () -> new FluidType(FluidType.Properties.create()
-            .descriptionId("block.%s.liquid_hydrogen".formatted(AnvilCraftPigeonPlus.MOD_ID))
-            .density(70)
-            .viscosity(50)
-            .temperature(20)
-            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
-            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY))
+        () -> new FluidType(liquidType("liquid_hydrogen", 70, 100, 20))
     );
 
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> LIQUID_HYDROGEN = FLUIDS.register(
+    public static final DeferredHolder<Fluid, BaseFlowingFluid> LIQUID_HYDROGEN = FLUIDS.register(
         "liquid_hydrogen",
         () -> new BaseFlowingFluid.Source(liquidHydrogenProperties())
     );
@@ -192,15 +132,68 @@ public class AddonFluids {
 
     public static final DeferredHolder<Block, LiquidBlock> LIQUID_HYDROGEN_BLOCK = BLOCKS.registerBlock(
         "liquid_hydrogen",
-        props -> new EvaporatingLiquidBlock(LIQUID_HYDROGEN.get(), props
-            .replaceable()
-            .noCollision()
-            .strength(100.0f)
-            .pushReaction(PushReaction.DESTROY)
-            .noLootTable()
-            .liquid()
-            .randomTicks(),
-            new Vector3f(0.78f, 0.92f, 1.0f))
+        props -> new EvaporatingLiquidBlock(
+            LIQUID_HYDROGEN.get(), liquidBlock(props).randomTicks(), new Vector3f(0.78f, 0.92f, 1f))
+    );
+
+    public static final DeferredHolder<FluidType, FluidType> LIQUID_CHOCOLATE_TYPE = FLUID_TYPES.register(
+        "liquid_chocolate",
+        () -> new FluidType(liquidType("liquid_chocolate", 1300, 3000, 320))
+    );
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid> LIQUID_CHOCOLATE = FLUIDS.register(
+        "liquid_chocolate",
+        () -> new BaseFlowingFluid.Source(liquidChocolateProperties())
+    );
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_CHOCOLATE_FLOWING = FLUIDS.register(
+        "flowing_liquid_chocolate",
+        () -> new BaseFlowingFluid.Flowing(liquidChocolateProperties())
+    );
+
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_CHOCOLATE_BLOCK = BLOCKS.registerBlock(
+        "liquid_chocolate",
+        props -> new LiquidBlock(LIQUID_CHOCOLATE.get(), liquidBlock(props))
+    );
+
+    public static final DeferredHolder<FluidType, FluidType> LIQUID_CHOCOLATE_DARK_TYPE = FLUID_TYPES.register(
+        "liquid_chocolate_dark",
+        () -> new FluidType(liquidType("liquid_chocolate_dark", 1300, 3000, 320))
+    );
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid> LIQUID_CHOCOLATE_DARK = FLUIDS.register(
+        "liquid_chocolate_dark",
+        () -> new BaseFlowingFluid.Source(liquidChocolateDarkProperties())
+    );
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_CHOCOLATE_DARK_FLOWING = FLUIDS.register(
+        "flowing_liquid_chocolate_dark",
+        () -> new BaseFlowingFluid.Flowing(liquidChocolateDarkProperties())
+    );
+
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_CHOCOLATE_DARK_BLOCK = BLOCKS.registerBlock(
+        "liquid_chocolate_dark",
+        props -> new LiquidBlock(LIQUID_CHOCOLATE_DARK.get(), liquidBlock(props))
+    );
+
+    public static final DeferredHolder<FluidType, FluidType> LIQUID_CHOCOLATE_WHITE_TYPE = FLUID_TYPES.register(
+        "liquid_chocolate_white",
+        () -> new FluidType(liquidType("liquid_chocolate_white", 1300, 3000, 320))
+    );
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid> LIQUID_CHOCOLATE_WHITE = FLUIDS.register(
+        "liquid_chocolate_white",
+        () -> new BaseFlowingFluid.Source(liquidChocolateWhiteProperties())
+    );
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> LIQUID_CHOCOLATE_WHITE_FLOWING = FLUIDS.register(
+        "flowing_liquid_chocolate_white",
+        () -> new BaseFlowingFluid.Flowing(liquidChocolateWhiteProperties())
+    );
+
+    public static final DeferredHolder<Block, LiquidBlock> LIQUID_CHOCOLATE_WHITE_BLOCK = BLOCKS.registerBlock(
+        "liquid_chocolate_white",
+        props -> new LiquidBlock(LIQUID_CHOCOLATE_WHITE.get(), liquidBlock(props))
     );
 
     public static final DeferredHolder<FluidType, FluidType> POTION_TYPE = FLUID_TYPES.register(
@@ -218,6 +211,28 @@ public class AddonFluids {
         "potion",
         PotionFluid::new
     );
+
+    private static FluidType.Properties gasType(String name, int density, int viscosity, int temperature) {
+        return FluidType.Properties.create()
+            .descriptionId("block.%s.%s".formatted(AnvilCraftPigeonPlus.MOD_ID, name))
+            .density(density)
+            .viscosity(viscosity)
+            .temperature(temperature)
+            .canDrown(false)
+            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
+    }
+
+    private static FluidType.Properties liquidType(String name, int density, int viscosity, int temperature) {
+        return FluidType.Properties.create()
+            .descriptionId("block.%s.%s".formatted(AnvilCraftPigeonPlus.MOD_ID, name))
+            .density(density)
+            .viscosity(viscosity)
+            .temperature(temperature)
+            .supportsBoating(true)
+            .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
+            .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY);
+    }
 
     private static BaseFlowingFluid.Properties mixedBiomassProperties() {
         return new BaseFlowingFluid.Properties(MIXED_BIOMASS_TYPE, MIXED_BIOMASS, MIXED_BIOMASS_FLOWING)
@@ -257,6 +272,47 @@ public class AddonFluids {
             .levelDecreasePerBlock(1)
             .tickRate(5)
             .explosionResistance(100.0f);
+    }
+
+    private static BaseFlowingFluid.Properties liquidChocolateProperties() {
+        return new BaseFlowingFluid.Properties(LIQUID_CHOCOLATE_TYPE, LIQUID_CHOCOLATE, LIQUID_CHOCOLATE_FLOWING)
+            .bucket(AddonItems.LIQUID_CHOCOLATE_BUCKET)
+            .block(LIQUID_CHOCOLATE_BLOCK)
+            .slopeFindDistance(2)
+            .levelDecreasePerBlock(3)
+            .tickRate(20)
+            .explosionResistance(100.0f);
+    }
+
+    private static BaseFlowingFluid.Properties liquidChocolateDarkProperties() {
+        return new BaseFlowingFluid.Properties(
+            LIQUID_CHOCOLATE_DARK_TYPE, LIQUID_CHOCOLATE_DARK, LIQUID_CHOCOLATE_DARK_FLOWING)
+            .bucket(AddonItems.LIQUID_CHOCOLATE_DARK_BUCKET)
+            .block(LIQUID_CHOCOLATE_DARK_BLOCK)
+            .slopeFindDistance(2)
+            .levelDecreasePerBlock(3)
+            .tickRate(20)
+            .explosionResistance(100.0f);
+    }
+
+    private static BaseFlowingFluid.Properties liquidChocolateWhiteProperties() {
+        return new BaseFlowingFluid.Properties(
+            LIQUID_CHOCOLATE_WHITE_TYPE, LIQUID_CHOCOLATE_WHITE, LIQUID_CHOCOLATE_WHITE_FLOWING)
+            .bucket(AddonItems.LIQUID_CHOCOLATE_WHITE_BUCKET)
+            .block(LIQUID_CHOCOLATE_WHITE_BLOCK)
+            .slopeFindDistance(2)
+            .levelDecreasePerBlock(3)
+            .tickRate(20)
+            .explosionResistance(100.0f);
+    }
+
+    private static BlockBehaviour.Properties liquidBlock(BlockBehaviour.Properties properties) {
+        return properties.replaceable()
+            .noCollision()
+            .strength(100)
+            .pushReaction(PushReaction.DESTROY)
+            .noLootTable()
+            .liquid();
     }
 
     public static void register(IEventBus modEventBus) {

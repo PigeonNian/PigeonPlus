@@ -1,0 +1,33 @@
+{
+  "parent": "anvilcraft_pigeon_plus:blender",
+  "criteria": {
+    "stasis_beacon": {
+      "conditions": {
+        "location": [
+          {
+            "block": "anvilcraft_pigeon_plus:stasis_beacon",
+            "condition": "minecraft:block_state_property"
+          }
+        ]
+      },
+      "trigger": "minecraft:placed_block"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.anvilcraft_pigeon_plus.stasis_beacon.description"
+    },
+    "icon": {
+      "id": "anvilcraft_pigeon_plus:stasis_beacon"
+    },
+    "title": {
+      "translate": "advancements.anvilcraft_pigeon_plus.stasis_beacon.title"
+    }
+  },
+  "requirements": [
+    [
+      "stasis_beacon"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

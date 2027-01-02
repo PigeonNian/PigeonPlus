@@ -3,8 +3,6 @@ package dev.anvilcraft.pigeonplus.block.entity;
 import dev.dubhe.anvilcraft.api.fluid.network.FluidNetworkManager;
 import dev.dubhe.anvilcraft.block.fluid.PumpBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AnvilBlock;
 import net.minecraft.world.level.block.Block;
@@ -48,6 +46,11 @@ public class AnvilPumpBlockEntity extends BlockEntity {
             return false;
         }
         if (this.getBlockState().getValue(PumpBlock.POWERED)) {
+            return false;
+        }
+        // 泵送进行中再砸一次不应刷新时长：铁砧锤自身冷却仅 5 tick，比泵送时长短得多，
+        // 不拦的话可以靠连砸无限延长泵送。
+        if (this.remainingPumpTicks > 0) {
             return false;
         }
         boolean wasPumping = this.canPump();

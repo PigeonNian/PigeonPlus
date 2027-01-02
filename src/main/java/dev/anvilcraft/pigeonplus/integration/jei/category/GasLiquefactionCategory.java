@@ -1,13 +1,11 @@
 package dev.anvilcraft.pigeonplus.integration.jei.category;
 
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
-import dev.anvilcraft.pigeonplus.init.AddonFluids;
-import dev.anvilcraft.pigeonplus.init.AddonItems;
 import dev.anvilcraft.pigeonplus.integration.jei.AnvilCraftPigeonPlusJeiPlugin;
 import dev.anvilcraft.pigeonplus.init.AddonRecipeTypes;
 import dev.anvilcraft.pigeonplus.recipe.GasLiquefactionRecipe;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
-import dev.dubhe.anvilcraft.client.support.RenderSupport;
+import dev.dubhe.anvilcraft.integration.jei.util.JeiFluidUtil;
 import dev.dubhe.anvilcraft.integration.jei.util.JeiRecipeUtil;
 import dev.dubhe.anvilcraft.integration.jei.util.JeiRenderHelper;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -16,7 +14,7 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.recipe.types.IRecipeHolderType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
@@ -25,10 +23,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.material.Fluid;
+
 import java.util.List;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 public class GasLiquefactionCategory implements IRecipeCategory<RecipeHolder<GasLiquefactionRecipe>> {
     private static final int WIDTH = 162;
@@ -55,8 +51,7 @@ public class GasLiquefactionCategory implements IRecipeCategory<RecipeHolder<Gas
     }
 
     @Override
-    @NotNull
-    public  IRecipeType<RecipeHolder<GasLiquefactionRecipe>> getRecipeType() {
+    public IRecipeHolderType<GasLiquefactionRecipe> getRecipeType() {
         return AnvilCraftPigeonPlusJeiPlugin.GAS_LIQUEFACTION;
     }
 
@@ -76,22 +71,21 @@ public class GasLiquefactionCategory implements IRecipeCategory<RecipeHolder<Gas
     }
 
     @Override
-    public @Nullable IDrawable getIcon() {
+    public IDrawable getIcon() {
         return this.icon;
     }
 
     @Override
-    @NotNull
-    public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<GasLiquefactionRecipe> holder, @NotNull IFocusGroup focuses) {
+    public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<GasLiquefactionRecipe> holder, IFocusGroup focuses) {
         GasLiquefactionRecipe recipe = holder.value();
-        builder.addSlot(RecipeIngredientRole.INPUT, GAS_X, FLUID_Y)
-            .setFluidRenderer(recipe.input().getAmount(), false, 16, 16)
-            .add(recipe.input().getFluid(), recipe.input().getAmount());
-        builder.addSlot(RecipeIngredientRole.OUTPUT, LIQUID_X, FLUID_Y)
-            .setFluidRenderer(recipe.output().getAmount(), false, 16, 16)
-            .add(recipe.output().getFluid(), recipe.output().getAmount());
-        builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT)
-            .add(bucketFor(recipe.output().getFluid()));
+        JeiFluidUtil.addFluidSlot(
+            builder, RecipeIngredientRole.INPUT, GAS_X, FLUID_Y, 16, 16,
+            recipe.inputTemplate().amount(), false, List.of(recipe.input())
+        );
+        JeiFluidUtil.addFluidSlot(
+            builder, RecipeIngredientRole.OUTPUT, LIQUID_X, FLUID_Y, 16, 16,
+            recipe.outputTemplate().amount(), false, List.of(recipe.output())
+        );
     }
 
     @Override
@@ -106,18 +100,12 @@ public class GasLiquefactionCategory implements IRecipeCategory<RecipeHolder<Gas
         this.slotDefault.draw(guiGraphics, LIQUID_X - 1, FLUID_Y - 1);
         this.arrowDefault.draw(guiGraphics, LEFT_ARROW_X, LEFT_ARROW_Y);
         this.arrowDefault.draw(guiGraphics, 108, 30);
-        this.pump.draw(guiGraphics, LEFT_ARROW_X , 40);
-        // 26.1 的 GuiGraphicsExtractor 没有 renderItem，且 pose() 已改为
-        // 2D 的 Matrix3x2fStack（不再支持 pushPose/三维缩放）。
-        // 与 AnvilCraft 的做法一致，改用 RenderSupport.renderBlock 直接画方块：
-        // 原先是「物品按 1.6 倍缩放」，这里换算成等价的显示盒尺寸（16 * 1.6 ≈ 26）。
-        RenderSupport.renderBlock(
-            guiGraphics,
-            ModBlocks.LARGE_FLUID_TANK.get().defaultBlockState(),
-            (WIDTH - 16 * TANK_SCALE) / 2.0f,
-            25.0f,
-            16 * TANK_SCALE
-        );
+        this.pump.draw(guiGraphics, LEFT_ARROW_X, 40);
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate((WIDTH - 16 * TANK_SCALE) / 2, 25);
+        guiGraphics.pose().scale(TANK_SCALE, TANK_SCALE);
+        guiGraphics.item(new ItemStack(ModBlocks.LARGE_FLUID_TANK), 0, 0);
+        guiGraphics.pose().popMatrix();
         guiGraphics.text(
             Minecraft.getInstance().font,
             Component.translatable("gui.anvilcraft_pigeon_plus.gas_liquefaction.fill_then"),
@@ -145,8 +133,6 @@ public class GasLiquefactionCategory implements IRecipeCategory<RecipeHolder<Gas
     }
 
     public static void registerRecipes(IRecipeRegistration registration) {
-        // 26.1 起不再从客户端连接取 RecipeManager（字段访问受限），
-        // 改用 AnvilCraft 提供的 JeiRecipeUtil（BlendingCategory 也用这个）
         registration.addRecipes(
             AnvilCraftPigeonPlusJeiPlugin.GAS_LIQUEFACTION,
             JeiRecipeUtil.getRecipeHoldersFromType(AddonRecipeTypes.GAS_LIQUEFACTION_TYPE.get())
@@ -154,28 +140,9 @@ public class GasLiquefactionCategory implements IRecipeCategory<RecipeHolder<Gas
     }
 
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        registration.addCraftingStation(AnvilCraftPigeonPlusJeiPlugin.GAS_LIQUEFACTION, new ItemStack(AddonBlocks.ANVIL_PUMP));
-        registration.addCraftingStation(AnvilCraftPigeonPlusJeiPlugin.GAS_LIQUEFACTION, new ItemStack(ModBlocks.PUMP));
-        registration.addCraftingStation(AnvilCraftPigeonPlusJeiPlugin.GAS_LIQUEFACTION, new ItemStack(ModBlocks.LARGE_FLUID_TANK));
-    }
-
-    private static ItemStack bucketFor(Fluid fluid) {
-        if (fluid.isSame(AddonFluids.GASEOUS_BIOGAS.get())) {
-            return new ItemStack(AddonItems.GASEOUS_BIOGAS_BUCKET.get());
-        }
-        if (fluid.isSame(AddonFluids.COMPRESSED_AIR.get())) {
-            return new ItemStack(AddonItems.COMPRESSED_AIR_BUCKET.get());
-        }
-        if (fluid.isSame(AddonFluids.LIQUEFIED_BIOGAS.get())) {
-            return new ItemStack(AddonItems.LIQUEFIED_BIOGAS_BUCKET.get());
-        }
-        if (fluid.isSame(AddonFluids.LIQUID_OXYGEN.get())) {
-            return new ItemStack(AddonItems.LIQUID_OXYGEN_BUCKET.get());
-        }
-        if (fluid.isSame(AddonFluids.LIQUID_HYDROGEN.get())) {
-            return new ItemStack(AddonItems.LIQUID_HYDROGEN_BUCKET.get());
-        }
-
-        return ItemStack.EMPTY;
+        registration.addCraftingStation(
+            AnvilCraftPigeonPlusJeiPlugin.GAS_LIQUEFACTION,
+            AddonBlocks.ANVIL_PUMP, ModBlocks.PUMP, ModBlocks.LARGE_FLUID_TANK
+        );
     }
 }

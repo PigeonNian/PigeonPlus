@@ -1,4 +1,4 @@
-@ParametersAreNonnullByDefault
+@NullMarked
 package dev.anvilcraft.pigeonplus.block.entity;
 
-import javax.annotation.ParametersAreNonnullByDefault;
+import org.jspecify.annotations.NullMarked;

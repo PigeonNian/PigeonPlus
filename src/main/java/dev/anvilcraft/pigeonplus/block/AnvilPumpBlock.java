@@ -1,8 +1,8 @@
 package dev.anvilcraft.pigeonplus.block;
 
-import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.lib.v2.piston.IMoveableEntityBlock;
 import dev.anvilcraft.lib.v2.util.ShapeUtil;
+import com.mojang.serialization.MapCodec;
 import dev.anvilcraft.pigeonplus.block.entity.AnvilPumpBlockEntity;
 import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
 import dev.dubhe.anvilcraft.api.fluid.network.FluidNetworkManager;
@@ -12,13 +12,12 @@ import dev.dubhe.anvilcraft.block.better.BetterBaseEntityBlock;
 import dev.dubhe.anvilcraft.block.fluid.PumpBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -29,10 +28,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 public class AnvilPumpBlock extends BetterBaseEntityBlock
     implements IHammerRemovable, IHammerChangeable, IMoveableEntityBlock {
@@ -127,18 +127,10 @@ public class AnvilPumpBlock extends BetterBaseEntityBlock
         return FACING;
     }
 
-    /**
-     * 邻居变化时同步红石供电状态。
-     *
-     * <p>26.1 保留了方法名 {@code neighborChanged}，只把「来源位置」参数
-     * 由 {@code BlockPos} 换成了 {@link Orientation}（红石朝向）。
-     * 注意别与 {@code BlockStateBase#handleNeighborChanged} 搞混——
-     * 那是状态层的内部派发方法，不是这里的覆写点。
-     */
     @Override
-    protected void neighborChanged(
+    public void neighborChanged(
         BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block block,
-        Orientation orientation, boolean isMoving
+        @Nullable Orientation orientation, boolean isMoving
     ) {
         super.neighborChanged(state, level, pos, block, orientation, isMoving);
         if (level.isClientSide()) {
@@ -160,12 +152,6 @@ public class AnvilPumpBlock extends BetterBaseEntityBlock
         }
     }
 
-    /**
-     * 26.1 把 {@code onRemove} 换成了 {@code affectNeighborsAfterRemoval}：
-     * 参数为 {@code (BlockState, ServerLevel, BlockPos, boolean)}，
-     * 仍在移除后触发一次。这里只需标记管网为脏——
-     * 被移除本身就意味着管网结构发生了变化。
-     */
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);

@@ -14,14 +14,25 @@ public class AddonMultiblockRecipeLoader {
     }
 
     public static void init(RegistrumRecipeProvider provider) {
-        MultiblockBuilder builder = MultiblockRecipe.builder(AddonBlocks.LARGE_FIREWORKS_ROCKET, 1);
-        for (String[] layer : LargeFireworksRocketDisplayRecipe.INPUT_GRID) {
+        save(provider, "large_fireworks_rocket", MultiblockRecipe.builder(AddonBlocks.LARGE_FIREWORKS_ROCKET, 1),
+            LargeFireworksRocketDisplayRecipe.INPUT_GRID, LargeFireworksRocketDisplayRecipe.INPUT_MAPPING);
+        save(provider, "large_creamy_bread_roll", MultiblockRecipe.builder(AddonBlocks.LARGE_CREAMY_BREAD_ROLL, 3),
+            LargeCreamyBreadRollDisplayRecipe.INPUT_GRID, LargeCreamyBreadRollDisplayRecipe.INPUT_MAPPING);
+        save(provider, "large_tnt", MultiblockRecipe.builder(AddonBlocks.LARGE_TNT, 1),
+            LargeTntDisplayRecipe.INPUT_GRID, LargeTntDisplayRecipe.INPUT_MAPPING);
+    }
+
+    private static void save(
+        RegistrumRecipeProvider provider,
+        String name,
+        MultiblockBuilder builder,
+        String[][] inputs,
+        Map<Character, BlockStatePredicate.Builder> symbols
+    ) {
+        for (String[] layer : inputs) {
             builder.layer(layer);
         }
-        for (Map.Entry<Character, BlockStatePredicate.Builder> entry
-            : LargeFireworksRocketDisplayRecipe.INPUT_MAPPING.entrySet()) {
-            builder.symbol(entry.getKey(), entry.getValue());
-        }
-        builder.save(provider, AnvilCraftPigeonPlus.of("multiblock/large_fireworks_rocket"));
+        symbols.forEach(builder::symbol);
+        builder.save(provider, AnvilCraftPigeonPlus.of("multiblock/" + name));
     }
 }

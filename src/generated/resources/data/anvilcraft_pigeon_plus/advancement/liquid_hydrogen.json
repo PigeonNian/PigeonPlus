@@ -1,0 +1,33 @@
+{
+  "parent": "anvilcraft_pigeon_plus:liquid_oxygen",
+  "criteria": {
+    "liquid_hydrogen": {
+      "conditions": {
+        "items": [
+          {
+            "items": "anvilcraft_pigeon_plus:liquid_hydrogen_bucket"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.anvilcraft_pigeon_plus.liquid_hydrogen.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "id": "anvilcraft_pigeon_plus:liquid_hydrogen_bucket"
+    },
+    "title": {
+      "translate": "advancements.anvilcraft_pigeon_plus.liquid_hydrogen.title"
+    }
+  },
+  "requirements": [
+    [
+      "liquid_hydrogen"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

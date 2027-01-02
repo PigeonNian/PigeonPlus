@@ -22,7 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.minecraft.util.ARGB;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -124,30 +124,34 @@ public final class SlamManager {
      * 释放裂地重拳：起跳并记录时刻。
      */
     public static void performSlam(ServerPlayer player) {
-        if (player.isSpectator()) return;
+        if (player.isSpectator()) {
+            return;
+        }
         // 必须手持带铁拳附魔的铁砧锤
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return;
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return;
+        }
 
         ServerLevel level = player.level();
         // 冷却未走完不放行（唯一的权威判断）
-        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) return;
+        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) {
+            return;
+        }
         // 已在空中：忽略重复触发
-        if (AIRBORNE.containsKey(player.getUUID())) return;
+        if (AIRBORNE.containsKey(player.getUUID())) {
+            return;
+        }
         // 与其他技能互斥：蓄力 / 冲刺 / 上升 / 裂地位移期间不得再起手。
         // 注意 isSlamming 只在自身登记之前检查，不会自我死锁。
         // 上勾拳的「滞空」不算占用，所以「上挑 → 飞扑」连招仍然可用。
-        if (SkillGate.isBusy(player)) return;
+        if (SkillGate.isBusy(player)) {
+            return;
+        }
 
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.SEISMIC_SLAM);
         AIRBORNE.put(player.getUUID(), level.getGameTime());
 
-        // 方向取视线水平分量：朝哪看就往哪跃
-        Vec3 look = player.getLookAngle();
-        Vec3 horizontal = new Vec3(look.x, 0.0, look.z);
-        if (horizontal.lengthSqr() < 1.0E-6) {
-            horizontal = new Vec3(0.0, 0.0, 1.0);
-        }
-        horizontal = horizontal.normalize();
+        Vec3 horizontal = PunchTargeting.horizontal(player.getLookAngle());
 
         PacketDistributor.sendToPlayer(
             player,
@@ -169,23 +173,41 @@ public final class SlamManager {
      * @return true 表示已切换为指向性；false 表示当前条件不满足（调用方应回退为普通裂地）
      */
     public static boolean performTargetedSlam(ServerPlayer player) {
-        if (player.isSpectator()) return false;
-        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) return false;
+        if (player.isSpectator()) {
+            return false;
+        }
+        if (!DoomfistEnchantmentUtil.isWieldingDoomfist(player)) {
+            return false;
+        }
 
         ServerLevel level = player.level();
-        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) return false;
-        if (AIRBORNE.containsKey(player.getUUID())) return false;
+        if (SkillCooldowns.isOnCooldown(level, player.getUUID(), SkillCooldowns.Skill.SEISMIC_SLAM)) {
+            return false;
+        }
+        if (AIRBORNE.containsKey(player.getUUID())) {
+            return false;
+        }
         // 与其他技能互斥，但**只排除「上升」这一位移阶段**：
         // 上勾拳的滞空是本技能的设计前提（「上挑 → 飞扑」连招），
         // 若用 SkillGate.isBusy 会把滞空也算进去，连招就废了。
-        if (RocketPunchManager.isDashing(player)) return false;
-        if (UppercutManager.isAscending(player)) return false;
-        if (SkillGate.isCharging(player)) return false;
+        if (RocketPunchManager.isDashing(player)) {
+            return false;
+        }
+        if (UppercutManager.isAscending(player)) {
+            return false;
+        }
+        if (SkillGate.isCharging(player)) {
+            return false;
+        }
         // 只有悬空才能用指向性
-        if (!AirborneUtil.isAirborne(player)) return false;
+        if (!AirborneUtil.isAirborne(player)) {
+            return false;
+        }
 
         Vec3 landing = findLandingSpot(level, player);
-        if (landing == null) return false;
+        if (landing == null) {
+            return false;
+        }
 
         SkillCooldowns.startServer(player, SkillCooldowns.Skill.SEISMIC_SLAM);
         AIRBORNE.put(player.getUUID(), level.getGameTime());
@@ -204,9 +226,11 @@ public final class SlamManager {
      * <p>沿视线找第一个可站立的方块，取其上方一格中心作为落点。
      * 找不到（看向天空/超出距离）或超出射程时返回 null。
      */
-    private static Vec3 findLandingSpot(ServerLevel level, ServerPlayer player) {
+    private static @Nullable Vec3 findLandingSpot(ServerLevel level, ServerPlayer player) {
         BlockHitResult hit = (BlockHitResult) player.pick(TARGET_RANGE, 0.0f, false);
-        if (hit.getType() != HitResult.Type.BLOCK) return null;
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
 
         BlockPos hitPos = hit.getBlockPos();
         // 瞄准的是方块顶面 → 站在它上面；否则站在命中面的外侧一格
@@ -215,9 +239,15 @@ public final class SlamManager {
             : hitPos.relative(hit.getDirection());
 
         // 落点必须是可站立的地面，且上方两格不能有阻挡
-        if (!Block.canSupportRigidBlock(level, landingPos.below())) return null;
-        if (!level.getBlockState(landingPos).getCollisionShape(level, landingPos).isEmpty()) return null;
-        if (!level.getBlockState(landingPos.above()).getCollisionShape(level, landingPos.above()).isEmpty()) return null;
+        if (!Block.canSupportRigidBlock(level, landingPos.below())) {
+            return null;
+        }
+        if (!level.getBlockState(landingPos).getCollisionShape(level, landingPos).isEmpty()) {
+            return null;
+        }
+        if (!level.getBlockState(landingPos.above()).getCollisionShape(level, landingPos.above()).isEmpty()) {
+            return null;
+        }
 
         return new Vec3(
             landingPos.getX() + 0.5,
@@ -232,7 +262,9 @@ public final class SlamManager {
     public static void impact(ServerPlayer player) {
         ServerLevel level = player.level();
         Long startTime = AIRBORNE.remove(player.getUUID());
-        if (startTime == null) return;
+        if (startTime == null) {
+            return;
+        }
 
         int airtime = (int) (level.getGameTime() - startTime);
         float damage = damageForAirtime(airtime);
@@ -266,7 +298,7 @@ public final class SlamManager {
      */
     private static void spawnSectorEffect(ServerLevel level, ServerPlayer player) {
         Vec3 origin = player.position();
-        Vec3 forward = horizontalLook(player);
+        Vec3 forward = PunchTargeting.horizontal(player.getLookAngle());
 
         // 冲击点：脚下的地面层，避免粒子悬在半空
         double groundY = player.getY() + 0.1;
@@ -287,9 +319,8 @@ public final class SlamManager {
         }
 
         // 2) 贴地的尘土环：用 DUST 画一圈偏土黄的颜色，强化“裂地”观感
-        // 26.1 的 DustParticleOptions 收打包好的 ARGB int，不再是 Vector3f
         DustParticleOptions dust = new DustParticleOptions(
-            ARGB.colorFromFloat(1.0f, 0.55f, 0.45f, 0.32f), 1.6f
+            0x8C7352, 1.6f
         );
         for (int i = 0; i < 40; i++) {
             double angle = Math.toRadians((level.getRandom().nextDouble() * 2.0 - 1.0) * SECTOR_HALF_ANGLE);
@@ -301,25 +332,8 @@ public final class SlamManager {
             );
         }
 
-        // 3) 中心爆开一下
-        level.sendParticles(
-            ParticleTypes.EXPLOSION_EMITTER, origin.x, groundY, origin.z, 1, 0.0, 0.0, 0.0, 0.0
-        );
-
-        // 4) 登记向外扩散的冲击波
+        // 3) 登记向外扩散的冲击波
         WAVES.add(new Shockwave(level, origin, forward, groundY));
-    }
-
-    /**
-     * 把注视方向投影成水平单位向量，退化时回退到 +Z。
-     */
-    private static Vec3 horizontalLook(ServerPlayer player) {
-        Vec3 look = player.getLookAngle();
-        Vec3 forward = new Vec3(look.x, 0.0, look.z);
-        if (forward.lengthSqr() < 1.0E-6) {
-            forward = new Vec3(0.0, 0.0, 1.0);
-        }
-        return forward.normalize();
     }
 
     /**
@@ -342,11 +356,15 @@ public final class SlamManager {
      * 每 tick 推进所有冲击波。由事件监听器在 LevelTick 上调用。
      */
     public static void tickWaves(ServerLevel level) {
-        if (WAVES.isEmpty()) return;
+        if (WAVES.isEmpty()) {
+            return;
+        }
         Iterator<Shockwave> iterator = WAVES.iterator();
         while (iterator.hasNext()) {
             Shockwave wave = iterator.next();
-            if (wave.level != level) continue;
+            if (wave.level != level) {
+                continue;
+            }
 
             if (wave.age >= Shockwave.LIFETIME_TICKS) {
                 iterator.remove();
@@ -414,27 +432,26 @@ public final class SlamManager {
         AABB box = new AABB(origin, origin)
             .inflate(SECTOR_RADIUS, VERTICAL_RANGE, SECTOR_RADIUS);
 
-        Vec3 look = player.getLookAngle();
-        Vec3 forward = new Vec3(look.x, 0.0, look.z);
-        if (forward.lengthSqr() < 1.0E-6) {
-            forward = new Vec3(0.0, 0.0, 1.0);
-        }
-        forward = forward.normalize();
+        Vec3 forward = PunchTargeting.horizontal(player.getLookAngle());
         double cosLimit = Math.cos(Math.toRadians(SECTOR_HALF_ANGLE));
 
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
-            if (target == player || !target.isAlive() || target.isSpectator()) continue;
-            if (target instanceof Player other && !player.canHarmPlayer(other)) continue;
-            if (player.isPassengerOfSameVehicle(target)) continue;
+            if (!PunchTargeting.canHit(player, target)) {
+                continue;
+            }
 
             Vec3 toTarget = target.position().subtract(origin);
             Vec3 horizontal = new Vec3(toTarget.x, 0.0, toTarget.z);
             // 垂直重叠但水平几乎重合（脚下/头顶）也算命中
             if (horizontal.lengthSqr() > 1.0E-6) {
                 double distance = horizontal.length();
-                if (distance > SECTOR_RADIUS) continue;
+                if (distance > SECTOR_RADIUS) {
+                    continue;
+                }
                 // 夹角过滤：点积与阈值比较，等价于角度比较但无需开方/反三角
-                if (horizontal.normalize().dot(forward) < cosLimit) continue;
+                if (horizontal.normalize().dot(forward) < cosLimit) {
+                    continue;
+                }
             }
 
             target.invulnerableTime = 0;

@@ -8,25 +8,7 @@ import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.RandomSource;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import org.jetbrains.annotations.Nullable;
 
-/**
- * 滚动等离子体粒子：随存活时间在三种颜色之间平滑过渡，并逐渐透明。
- *
- * <p>26.1 的粒子体系与 1.21.1 不同，这里按新 API 改写：
- * <ul>
- *   <li>基类 {@code TextureSheetParticle} 已移除 → 改用 {@link SingleQuadParticle}
- *       （新基类不再自带贴图坐标，改为持有一个 {@code TextureAtlasSprite}，
- *       因此构造时必须传入贴图，见 {@code SpriteSet#first()}）。</li>
- *   <li>{@code getRenderType()} → {@code getGroup()}，半透明值由
- *       {@code PARTICLE_SHEET_TRANSLUCENT} 改为 {@link ParticleRenderType#SINGLE_QUADS}。</li>
- *   <li>新增抽象方法 {@code getLayer()}，决定走哪条渲染管线。
- *       半透明发光粒子取 {@code Layer.TRANSLUCENT}（与 {@code SoulParticle} 一致）。</li>
- *   <li>{@code ParticleProvider#createParticle} 末尾多了 {@code RandomSource} 参数。</li>
- * </ul>
- */
 public class RollingPlasmaParticle extends SingleQuadParticle {
     private final SpriteSet sprites;
     private final ColorProfile colorProfile;
@@ -42,8 +24,7 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
         SpriteSet sprites,
         ColorProfile colorProfile
     ) {
-        // 新基类需要贴图；速度也走构造器，随后再叠加随机扰动
-        super(level, x, y, z, xSpeed, ySpeed, zSpeed, sprites.first());
+        super(level, x, y, z, sprites.first());
         this.xd = xSpeed + (Math.random() * 2.0 - 1.0) * 0.008F;
         this.yd = ySpeed + (Math.random() * 2.0 - 1.0) * 0.004F;
         this.zd = zSpeed + (Math.random() * 2.0 - 1.0) * 0.008F;
@@ -58,7 +39,19 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
         this.gCol = 1.0F;
         this.bCol = 1.0F;
         this.alpha = colorProfile.maxAlpha();
-        this.hasPhysics = false;
+        boolean methane = colorProfile == ColorProfile.METHANE;
+        this.hasPhysics = methane;
+        if (methane) {
+            this.gravity = 0;
+            this.friction = 0.985F;
+            this.lifetime = 16 + this.random.nextInt(5);
+            this.quadSize = 0.045F + this.random.nextFloat() * 0.04F;
+        } else if (colorProfile == ColorProfile.HYDROGEN && xSpeed * xSpeed + ySpeed * ySpeed + zSpeed * zSpeed > 0.25) {
+            this.hasPhysics = true;
+            this.gravity = 0;
+            this.quadSize = 0.022F + this.random.nextFloat() * 0.016F;
+            this.lifetime = 8 + this.random.nextInt(5);
+        }
         this.setSpriteFromAge(sprites);
         this.pigeonplus$setColorFromAge(0, this.lifetime);
     }
@@ -69,9 +62,16 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
         if (this.removed) {
             return;
         }
-        this.xd *= 0.96D;
-        this.yd = this.yd * 0.94D + 0.002D;
-        this.zd *= 0.96D;
+        if (this.colorProfile == ColorProfile.METHANE) {
+            if (this.xd * this.xd + this.yd * this.yd + this.zd * this.zd < 0.25) {
+                this.remove();
+                return;
+            }
+        } else {
+            this.xd *= 0.96D;
+            this.yd = this.yd * 0.94D + 0.002D;
+            this.zd *= 0.96D;
+        }
         this.setAlpha(this.colorProfile.maxAlpha() * (1.0F - (float) this.age / this.lifetime));
         this.pigeonplus$setColorFromAge(this.age, this.lifetime);
         this.setSpriteFromAge(this.sprites);
@@ -101,16 +101,10 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
     }
 
     @Override
-    public ParticleRenderType getGroup() {
-        return ParticleRenderType.SINGLE_QUADS;
-    }
-
-    @Override
     protected Layer getLayer() {
         return Layer.TRANSLUCENT;
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class Provider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
@@ -119,7 +113,7 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
         }
 
         @Override
-        public @Nullable Particle createParticle(
+        public Particle createParticle(
             SimpleParticleType type,
             ClientLevel level,
             double x,
@@ -134,7 +128,6 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class MethaneProvider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
@@ -143,7 +136,7 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
         }
 
         @Override
-        public @Nullable Particle createParticle(
+        public Particle createParticle(
             SimpleParticleType type,
             ClientLevel level,
             double x,
@@ -154,11 +147,10 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
             double zSpeed,
             RandomSource random
         ) {
-            return new RollingPlasmaParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.sprites, ColorProfile.AIR);
+            return new RollingPlasmaParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.sprites, ColorProfile.METHANE);
         }
     }
 
-    @OnlyIn(Dist.CLIENT)
     public static class HydrogenProvider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
@@ -167,7 +159,7 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
         }
 
         @Override
-        public @Nullable Particle createParticle(
+        public Particle createParticle(
             SimpleParticleType type,
             ClientLevel level,
             double x,
@@ -200,11 +192,17 @@ public class RollingPlasmaParticle extends SingleQuadParticle {
             0.78F, 0.82F, 0.86F,
             0.90F
         );
-        private static final ColorProfile HYDROGEN = new ColorProfile(
-            1.00F, 0.98F, 0.93F,
-            1.00F, 0.90F, 0.72F,
-            0.99F, 0.79F, 0.50F,
+        private static final ColorProfile METHANE = new ColorProfile(
+            0.87F, 0.98F, 1F,
+            0.44F, 0.74F, 1F,
+            0.79F, 0.55F, 0.84F,
             0.42F
+        );
+        private static final ColorProfile HYDROGEN = new ColorProfile(
+            0.96F, 0.99F, 1F,
+            0.86F, 0.93F, 1F,
+            0.76F, 0.81F, 0.88F,
+            0.22F
         );
     }
 }

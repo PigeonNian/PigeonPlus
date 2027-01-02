@@ -1,0 +1,57 @@
+{
+  "variants": {
+    "orientation=down_east": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 180,
+      "y": 270
+    },
+    "orientation=down_north": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 180,
+      "y": 180
+    },
+    "orientation=down_south": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 180
+    },
+    "orientation=down_west": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 180,
+      "y": 90
+    },
+    "orientation=east_up": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 270,
+      "y": 270
+    },
+    "orientation=north_up": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 270,
+      "y": 180
+    },
+    "orientation=south_up": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 270
+    },
+    "orientation=up_east": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "y": 90
+    },
+    "orientation=up_north": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake"
+    },
+    "orientation=up_south": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "y": 180
+    },
+    "orientation=up_west": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "y": 270
+    },
+    "orientation=west_up": {
+      "model": "anvilcraft_pigeon_plus:block/air_intake",
+      "x": 270,
+      "y": 90
+    }
+  }
+}

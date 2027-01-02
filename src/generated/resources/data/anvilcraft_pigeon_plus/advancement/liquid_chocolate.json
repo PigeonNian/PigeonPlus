@@ -1,0 +1,42 @@
+{
+  "parent": "anvilcraft_pigeon_plus:root",
+  "criteria": {
+    "liquid_chocolate": {
+      "conditions": {
+        "id": "anvilcraft_pigeon_plus:blending/liquid_chocolate"
+      },
+      "trigger": "anvilcraft:in_world_recipe"
+    },
+    "liquid_chocolate_dark": {
+      "conditions": {
+        "id": "anvilcraft_pigeon_plus:blending/liquid_chocolate_dark"
+      },
+      "trigger": "anvilcraft:in_world_recipe"
+    },
+    "liquid_chocolate_white": {
+      "conditions": {
+        "id": "anvilcraft_pigeon_plus:blending/liquid_chocolate_white"
+      },
+      "trigger": "anvilcraft:in_world_recipe"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.anvilcraft_pigeon_plus.liquid_chocolate.description"
+    },
+    "icon": {
+      "id": "anvilcraft_pigeon_plus:liquid_chocolate_bucket"
+    },
+    "title": {
+      "translate": "advancements.anvilcraft_pigeon_plus.liquid_chocolate.title"
+    }
+  },
+  "requirements": [
+    [
+      "liquid_chocolate",
+      "liquid_chocolate_dark",
+      "liquid_chocolate_white"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

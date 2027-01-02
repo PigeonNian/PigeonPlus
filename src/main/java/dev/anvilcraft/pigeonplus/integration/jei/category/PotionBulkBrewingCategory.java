@@ -1,73 +1,42 @@
 package dev.anvilcraft.pigeonplus.integration.jei.category;
 
+import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.integration.jei.AnvilCraftPigeonPlusJeiPlugin;
 import dev.anvilcraft.pigeonplus.integration.jei.recipe.PotionBrewingJeiRecipe;
 import dev.anvilcraft.pigeonplus.integration.jei.recipe.PotionBrewingJeiRecipes;
-import dev.dubhe.anvilcraft.block.LargeCauldronBlock;
-import dev.dubhe.anvilcraft.block.state.Cube3x3PartHalf;
-import dev.dubhe.anvilcraft.client.support.RenderSupport;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
-import dev.dubhe.anvilcraft.integration.jei.AnvilCraftJeiPlugin;
-import dev.dubhe.anvilcraft.integration.jei.util.JeiBlockIngredientUtil;
 import dev.dubhe.anvilcraft.integration.jei.util.JeiFluidUtil;
-import dev.dubhe.anvilcraft.integration.jei.util.JeiRenderHelper;
-import mezz.jei.api.gui.ITickTimer;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
-import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.types.IRecipeType;
-import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 
-public class PotionBulkBrewingCategory implements IRecipeCategory<PotionBrewingJeiRecipe> {
-    private static final int WIDTH = 162;
-    private static final int HEIGHT = 64;
-
+public class PotionBulkBrewingCategory extends LargeCauldronCategory<PotionBrewingJeiRecipe> {
     private static final int DISPLAY_AMOUNT = 8000;
 
-    private static final float MODEL_SCALE = 7.5F;
-    private static final int HEATER_INPUT_GRID_SIZE = 4;
-    private static final int HEATER_X = 100;
-    private static final int HEATER_Y = 41;
-
-    private static final Component HEATER_ACTIVE = Component.translatable(
-        "gui.anvilcraft.category.super_heating.need_activated"
+    private static final Component BLENDER_ACTIVE = Component.translatable(
+        "gui.anvilcraft_pigeon_plus.category.potion_bulk_brewing.need_blender"
+    ).withStyle(ChatFormatting.GOLD);
+    private static final Component HEAT_ACTIVE = Component.translatable(
+        "gui.anvilcraft_pigeon_plus.category.potion_bulk_brewing.need_heat"
     ).withStyle(ChatFormatting.GOLD);
     private static final Component BULK = Component.translatable(
         "gui.anvilcraft_pigeon_plus.category.potion_bulk_brewing.bulk"
     ).withStyle(ChatFormatting.GRAY);
 
-    private final IDrawable icon;
-    private final IDrawable slot;
-    private final IDrawable arrowIn;
-    private final IDrawable arrowOut;
-    private final ITickTimer timer;
-    private final BlockState largeCauldron;
-    private final BlockState giantAnvil;
-
     public PotionBulkBrewingCategory(IGuiHelper helper) {
-
-        this.icon = helper.createDrawableItemStack(ModBlocks.LARGE_CAULDRON.asStack());
-        this.slot = JeiRenderHelper.getSlotDefault(helper);
-        this.arrowIn = JeiRenderHelper.getArrowInput(helper);
-        this.arrowOut = JeiRenderHelper.getArrowOutput(helper);
-        this.timer = helper.createTickTimer(30, 60, true);
-        this.largeCauldron = ModBlocks.LARGE_CAULDRON.getDefaultState()
-            .setValue(LargeCauldronBlock.HALF, Cube3x3PartHalf.MID_CENTER);
-        this.giantAnvil = JeiBlockIngredientUtil.getRenderablePreviewState(
-            ModBlocks.GIANT_ANVIL.getDefaultState());
+        super(helper, ModBlocks.LARGE_CAULDRON.asStack());
     }
 
     @Override
@@ -81,65 +50,57 @@ public class PotionBulkBrewingCategory implements IRecipeCategory<PotionBrewingJ
     }
 
     @Override
-    public int getWidth() {
-        return WIDTH;
-    }
-
-    @Override
-    public int getHeight() {
-        return HEIGHT;
-    }
-
-    @Override
-    public IDrawable getIcon() {
-        return this.icon;
-    }
-
-    @Override
     public void setRecipe(
         IRecipeLayoutBuilder builder,
         PotionBrewingJeiRecipe recipe,
         IFocusGroup focuses
     ) {
-
-        SlotPosition fluidPosition = inputPosition(0);
         IRecipeSlotBuilder fluidInput = JeiFluidUtil.addFluidSlot(
             builder,
             RecipeIngredientRole.INPUT,
-            fluidPosition.x() + 1,
-            fluidPosition.y() + 1,
+            inputX(0) + 1,
+            inputY(0) + 1,
             16,
             16,
             DISPLAY_AMOUNT,
             true,
             recipe.inputs()
         );
-        SlotPosition itemPosition = inputPosition(1);
-        builder.addSlot(RecipeIngredientRole.INPUT, itemPosition.x() + 1, itemPosition.y() + 1)
+        builder.addSlot(RecipeIngredientRole.INPUT, inputX(1) + 1, inputY(1) + 1)
             .add(recipe.reagent())
             .addRichTooltipCallback((slotView, tooltip) -> tooltip.add(BULK));
-        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, HEATER_X + 1, HEATER_Y + 1)
-            .addItemStacks(List.of(ModBlocks.HEATER.asStack(), ModBlocks.BURNING_HEATER.asStack()))
-            .addRichTooltipCallback((slotView, tooltip) -> tooltip.add(HEATER_ACTIVE));
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, CATALYST_X + 1, BLENDER_Y + 1)
+            .addItemStacks(List.of(
+                new ItemStack(AddonBlocks.ELECTRIC_BLENDER),
+                new ItemStack(AddonBlocks.BLENDER)
+            ))
+            .addRichTooltipCallback((slotView, tooltip) -> tooltip.add(BLENDER_ACTIVE));
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, CATALYST_X + 1, REQUIREMENT_Y + 1)
+            .addItemStacks(List.of(
+                new ItemStack(ModBlocks.HEATER),
+                new ItemStack(ModBlocks.BURNING_HEATER)
+            ))
+            .addRichTooltipCallback((slotView, tooltip) -> tooltip.add(HEAT_ACTIVE));
 
-        SlotPosition outputPosition = fluidOutputPosition();
         IRecipeSlotBuilder fluidOutput = JeiFluidUtil.addFluidSlot(
             builder,
             RecipeIngredientRole.OUTPUT,
-            outputPosition.x() + 1,
-            outputPosition.y() + 1,
+            OUTPUT_X + 1,
+            OUTPUT_Y + 1,
             16,
             16,
             DISPLAY_AMOUNT,
             true,
             recipe.outputs()
         );
-
+        // 输入与输出按索引一一对应，联动让两边同步切换。
+        // JEI 要求两端候选数量完全相等，否则抛异常、整个分类点不开，所以两端都验证。
         if (recipe.inputs().size() > 1
             && recipe.outputs().size() == recipe.inputs().size()) {
             builder.createFocusLink(fluidInput, fluidOutput);
         }
-
+        // 药水流体没有桶，JeiFluidUtil 那套「用桶物品登记」在这里是空转，
+        // 所以补上药水物品，玩家拿药水物品按 U/R 才能查到酿造配方。
         builder.addInvisibleIngredients(RecipeIngredientRole.INPUT)
             .addItemStacks(PotionBrewingJeiRecipes.potionItemsOf(recipe.inputs()));
         builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT)
@@ -154,23 +115,7 @@ public class PotionBulkBrewingCategory implements IRecipeCategory<PotionBrewingJ
         double mouseX,
         double mouseY
     ) {
-
-        SlotPosition fluidPosition = inputPosition(0);
-        this.slot.draw(guiGraphics, fluidPosition.x(), fluidPosition.y());
-        SlotPosition itemPosition = inputPosition(1);
-        this.slot.draw(guiGraphics, itemPosition.x(), itemPosition.y());
-        this.slot.draw(guiGraphics, HEATER_X, HEATER_Y);
-        SlotPosition outputPosition = fluidOutputPosition();
-        this.slot.draw(guiGraphics, outputPosition.x(), outputPosition.y());
-
-        this.arrowIn.draw(guiGraphics, 47, 30);
-        this.arrowOut.draw(guiGraphics, 99, 29);
-
-        float anvilYOffset = JeiRenderHelper.getAnvilAnimationOffset(this.timer) / 3.0F;
-        RenderSupport.renderBlockAt(
-            guiGraphics, this.largeCauldron, 81, 45, MODEL_SCALE);
-        RenderSupport.renderBlockAt(
-            guiGraphics, this.giantAnvil, 81, 23 + anvilYOffset, MODEL_SCALE);
+        drawGrid(guiGraphics, 2);
     }
 
     public static void registerRecipes(IRecipeRegistration registration) {
@@ -181,39 +126,10 @@ public class PotionBulkBrewingCategory implements IRecipeCategory<PotionBrewingJ
     }
 
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        AnvilCraftJeiPlugin.addAnvilProcessingCatalysts(
-            registration, AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING);
         registration.addCraftingStation(
-            AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING, new ItemStack(ModBlocks.LARGE_CAULDRON));
-        registration.addCraftingStation(
-            AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING, new ItemStack(ModBlocks.HEATER));
-        registration.addCraftingStation(
-            AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING, new ItemStack(ModBlocks.BURNING_HEATER));
-    }
-
-    private static SlotPosition inputPosition(int index) {
-        if (PotionBulkBrewingCategory.HEATER_INPUT_GRID_SIZE == 1) {
-            return new SlotPosition(15, 23);
-        }
-        if (PotionBulkBrewingCategory.HEATER_INPUT_GRID_SIZE == 2) {
-            return new SlotPosition(6 + index * 19, 23);
-        }
-        if (PotionBulkBrewingCategory.HEATER_INPUT_GRID_SIZE == 3) {
-            return index == 0
-                   ? new SlotPosition(15, 14)
-                   : new SlotPosition(6 + (index - 1) * 19, 33);
-        }
-        return new SlotPosition(6 + index % 2 * 19, 14 + index / 2 * 19);
-    }
-
-    private static SlotPosition fluidOutputPosition() {
-        return new SlotPosition(129, outputRow());
-    }
-
-    private static int outputRow() {
-        return 24;
-    }
-
-    private record SlotPosition(int x, int y) {
+            AnvilCraftPigeonPlusJeiPlugin.POTION_BULK_BREWING,
+            ModBlocks.GIANT_ANVIL, ModBlocks.LARGE_CAULDRON, AddonBlocks.ELECTRIC_BLENDER,
+            AddonBlocks.BLENDER, ModBlocks.HEATER, ModBlocks.BURNING_HEATER
+        );
     }
 }

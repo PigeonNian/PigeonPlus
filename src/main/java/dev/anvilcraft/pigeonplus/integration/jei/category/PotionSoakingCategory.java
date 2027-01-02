@@ -25,17 +25,20 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+/**
+ * 泡药：把物品浸泡在药水里，注入对应的药水效果。
+ */
 public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRecipe> {
     private static final int WIDTH = 162;
     private static final int HEIGHT = 64;
-
+    // 展示容量直接引用配方常量，改数值时不会与实际酿造脱节。
     private static final int DISPLAY_AMOUNT = PotionSoakingRecipes.FLUID_COST;
 
+    // 与本体 AbstractLiquidCategory 的小锅分支一致，只是把炼药锅换成鱼缸。
     private static final float MODEL_SCALE = 12.0F;
     private static final int ANVIL_Y = 12;
     private static final int TANK_Y = 30;
@@ -59,7 +62,7 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
         this.arrowIn = JeiRenderHelper.getArrowInput(helper);
         this.arrowOut = JeiRenderHelper.getArrowOutput(helper);
         this.timer = helper.createTickTimer(30, 60, true);
-
+        // 鱼缸的模型是 0..16 的满方块，与炼药锅同尺寸，所以沿用同一组坐标。
         this.tank = ModBlocks.FISH_TANK.getDefaultState();
     }
 
@@ -94,7 +97,7 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
         PotionSoakingJeiRecipe recipe,
         IFocusGroup focuses
     ) {
-
+        // 物品在上、药水在下，与本体「有物品输入时物品上移、流体下移」的排法一致。
         builder.addSlot(RecipeIngredientRole.INPUT, JeiSlotUtil.INPUT_X, JeiSlotUtil.ITEM_Y)
             .add(recipe.input());
         IRecipeSlotBuilder potionSlot = JeiFluidUtil.addFluidSlot(
@@ -123,7 +126,7 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
             .addItemStacks(PotionBrewingJeiRecipes.potionItemsOf(recipe.potions()));
         builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT)
             .addItemStacks(PotionBrewingJeiRecipes.potionItemsOf(recipe.potions()));
-
+        // 产物同理：拿泡好的物品按 U 要能查到它的来源。
         builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT)
             .addItemStacks(recipe.results());
     }
@@ -137,10 +140,8 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
         double mouseY
     ) {
         float anvilYOffset = JeiRenderHelper.getAnvilAnimationOffset(this.timer);
-        RenderSupport.renderBlockAt(
-            guiGraphics, this.tank, 81, TANK_Y, MODEL_SCALE);
-        RenderSupport.renderBlockAt(
-            guiGraphics, Blocks.ANVIL.defaultBlockState(), 81, ANVIL_Y + anvilYOffset, MODEL_SCALE);
+        RenderSupport.renderBlockAt(guiGraphics, this.tank, 81, TANK_Y, MODEL_SCALE);
+        RenderSupport.renderBlockAt(guiGraphics, Blocks.ANVIL.defaultBlockState(), 81, ANVIL_Y + anvilYOffset, MODEL_SCALE);
         this.arrowIn.draw(guiGraphics, ARROW_IN_X, ARROW_Y);
         this.arrowOut.draw(guiGraphics, ARROW_OUT_X, ARROW_Y);
 
@@ -160,8 +161,8 @@ public class PotionSoakingCategory implements IRecipeCategory<PotionSoakingJeiRe
         AnvilCraftJeiPlugin.addAnvilProcessingCatalysts(
             registration, AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING);
         registration.addCraftingStation(
-            AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING, new ItemStack(Items.CAULDRON));
-        registration.addCraftingStation(
-            AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING, new ItemStack(ModBlocks.FISH_TANK));
+            AnvilCraftPigeonPlusJeiPlugin.POTION_SOAKING,
+            Items.CAULDRON, ModBlocks.FISH_TANK
+        );
     }
 }

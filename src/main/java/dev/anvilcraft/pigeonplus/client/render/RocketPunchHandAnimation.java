@@ -9,7 +9,6 @@ import dev.anvilcraft.pigeonplus.util.RocketPunchDashRegistry;
 import dev.anvilcraft.pigeonplus.util.RocketPunchManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 
 /**
@@ -82,12 +81,18 @@ public final class RocketPunchHandAnimation {
      */
     public static void onRenderHand(PoseStack poseStack, InteractionHand hand, float partialTick) {
         // 只看主手：锤子在主手
-        if (hand != InteractionHand.MAIN_HAND) return;
+        if (hand != InteractionHand.MAIN_HAND) {
+            return;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null) return;
-        if (!DoomfistEnchantmentUtil.hasDoomfist(player.getMainHandItem())) return;
+        if (player == null) {
+            return;
+        }
+        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getMainHandItem())) {
+            return;
+        }
 
         float rotationX = 0.0f;
         float rotationY = 0.0f;
@@ -123,10 +128,10 @@ public final class RocketPunchHandAnimation {
             rotationX = DASH_ROTATION_X;
             translateY = DASH_TRANSLATE_Y;
             translateZ = DASH_TRANSLATE_Z;
-        } else if (player.isUsingItem() && DoomfistEnchantmentUtil.hasDoomfist(player.getUseItem())) {
+        } else if (player.isUsingItem() && DoomfistEnchantmentUtil.isDoomfistHammer(player.getUseItem())) {
             // 蓄力进度：与 RocketPunchChargeHud 用同一套算法，保证手部动作与进度条同步
             float elapsed = RocketPunchManager.TOTAL_CHARGE_TICKS - player.getUseItemRemainingTicks() + partialTick;
-            float progress = Mth.clamp(elapsed / RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, 1.0f);
+            float progress = Math.clamp(elapsed / RocketPunchManager.FULL_CHARGE_TICKS, 0.0f, 1.0f);
             if (progress > 0.0f) {
                 active = true;
                 // 缓出：起手快、接近满时变慢，最后一段「稳稳压住」
@@ -137,7 +142,9 @@ public final class RocketPunchHandAnimation {
             }
         }
 
-        if (!active) return;
+        if (!active) {
+            return;
+        }
 
         // 位移先在「屏幕方向」上施加
         poseStack.translate(0.0f, translateY, translateZ);
@@ -163,7 +170,7 @@ public final class RocketPunchHandAnimation {
      * 缓出则像有惯性——甩出去时快，稳住时慢。
      */
     private static float easeOut(float t) {
-        float inv = 1.0f - Mth.clamp(t, 0.0f, 1.0f);
+        float inv = 1.0f - Math.clamp(t, 0.0f, 1.0f);
         return 1.0f - inv * inv;
     }
 }

@@ -3,13 +3,13 @@ package dev.anvilcraft.pigeonplus.client.tooltip;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.anvilcraft.pigeonplus.init.AddonItems;
 import net.minecraft.ChatFormatting;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,7 +32,19 @@ public final class AddonItemTooltipManager {
                 The flow rate and head are determined by the falling height of the anvil"""
         );
         normal(AddonBlocks.FEED_SPREADER.asItem(), "Spreads feed or bone meal when pressed by an anvil");
+        normal(
+            AddonBlocks.AIR_INTAKE.asItem(),
+            """
+                Draws compressed air in through its intake face
+                The face must open onto air, and a running pump must be attached to its back"""
+        );
         normal(AddonBlocks.BLENDER.asItem(), "Blends fluid ingredients under a cauldron");
+        normal(
+            AddonBlocks.ELECTRIC_BLENDER.asItem(),
+            """
+                Blends fluid ingredients under a cauldron
+                Also heats the block above while powered"""
+        );
         normal(
             AddonItems.GASEOUS_BIOGAS_BUCKET.asItem(),
             """
@@ -44,7 +56,7 @@ public final class AddonItemTooltipManager {
             AddonItems.COMPRESSED_AIR_BUCKET.asItem(),
                 """
                 Compressed gas, can be liquefied into liquid oxygen and liquid hydrogen
-                Can be obtained by pumping from the drain port exposed to air"""
+                Drawn in by an air intake whose intake face opens onto air"""
         );
         normal(
             AddonItems.MIXED_BIOMASS_BUCKET.asItem(), """
@@ -82,14 +94,6 @@ public final class AddonItemTooltipManager {
     private AddonItemTooltipManager() {
     }
 
-    /**
-     * 追加本模组的物品提示。
-     *
-     * <p>26.1 移除了 {@code Screen.hasShiftDown()} 这类静态查询，
-     * 改为由 {@code TooltipFlag} 携带修饰键状态（{@code hasShiftDown()}）。
-     * 该 flag 来自 {@code ItemTooltipEvent#getFlags()}，因此由调用方传入，
-     * 而不是在这里反查键盘状态——这样在非游戏界面（如创造模式搜索）也能得到正确结果。
-     */
     public static void addTooltip(ItemStack stack, List<Component> tooltip, TooltipFlag flags) {
         Item item = stack.getItem();
         if (SHIFT.containsKey(item)) {

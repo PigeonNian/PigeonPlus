@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "item": "anvilcraft_pigeon_plus:large_tnt",
+      "properties": "part=bottom_center"
+    },
+    {
+      "item": {},
+      "properties": "!part=bottom_center"
+    }
+  ]
+}

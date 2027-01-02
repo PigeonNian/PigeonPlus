@@ -1,0 +1,33 @@
+{
+  "parent": "anvilcraft_pigeon_plus:liquid_chocolate",
+  "criteria": {
+    "large_creamy_bread_roll": {
+      "conditions": {
+        "items": [
+          {
+            "items": "anvilcraft_pigeon_plus:large_creamy_bread_roll"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.anvilcraft_pigeon_plus.large_creamy_bread_roll.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "id": "anvilcraft_pigeon_plus:large_creamy_bread_roll"
+    },
+    "title": {
+      "translate": "advancements.anvilcraft_pigeon_plus.large_creamy_bread_roll.title"
+    }
+  },
+  "requirements": [
+    [
+      "large_creamy_bread_roll"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

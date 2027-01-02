@@ -26,12 +26,12 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
-import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.recipe.types.IRecipeHolderType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Blocks;
@@ -42,6 +42,10 @@ import java.util.function.IntFunction;
 public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
     private static final String INPUT_FLUID = "input_fluid";
     private static final String OUTPUT_FLUID = "output_fluid";
+
+    private static final Component NEED_HEAT = Component.translatable(
+        "gui.anvilcraft_pigeon_plus.category.blending.need_heat"
+    ).withStyle(ChatFormatting.GOLD);
 
     public BlendingCategory(IGuiHelper helper) {
         super(
@@ -55,7 +59,7 @@ public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
     }
 
     @Override
-    public IRecipeType<RecipeHolder<BlendingRecipe>> getRecipeType() {
+    public IRecipeHolderType<BlendingRecipe> getRecipeType() {
         return AnvilCraftPigeonPlusJeiPlugin.BLENDING;
     }
 
@@ -119,7 +123,7 @@ public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
     ) {
         BlendingRecipe recipe = recipeHolder.value();
         float anvilYOffset = JeiRenderHelper.getAnvilAnimationOffset(timer);
-        RenderSupport.renderBlockAt(guiGraphics, AddonBlocks.BLENDER.getDefaultState().setValue(BlenderBlock.WORKING, true), 81, 40, 12);
+        RenderSupport.renderBlockAt(guiGraphics, getDisplayedBlender(recipe), 81, 40, 12);
         RenderSupport.renderBlockAt(guiGraphics, getDisplayedInputCauldron(recipe), 81, 30, 12);
         RenderSupport.renderBlockAt(guiGraphics, Blocks.ANVIL.defaultBlockState(), 81, 12 + anvilYOffset, 12);
 
@@ -181,15 +185,25 @@ public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
             }
             if (mouseY >= 34 && mouseY <= 53) {
                 tooltip.add(AddonBlocks.BLENDER.get().getName());
+                if (recipe.requiresHeat()) {
+                    tooltip.add(NEED_HEAT);
+                }
             }
         }
+    }
+
+    private BlockState getDisplayedBlender(BlendingRecipe recipe) {
+        BlockState state = AddonBlocks.BLENDER.getDefaultState().setValue(BlenderBlock.WORKING, true);
+        if (recipe.requiresHeat()) {
+            return state.setValue(BlenderBlock.HEAD, BlenderBlock.BlenderHead.BLAZE);
+        }
+        return state;
     }
 
     private BlockState getDisplayedInputCauldron(BlendingRecipe recipe) {
         if (recipe.isProduceFluid() && !recipe.isConsumeFluid()) {
             return Blocks.CAULDRON.defaultBlockState();
         }
-        // AnvilCraft 2386 的 HasCauldronSimple 用 FluidStackPredicate 描述流体
         FluidStackPredicate predicate = recipe.getHasCauldron().fluid();
         if (predicate.fluids().isPresent() && predicate.fluids().get().size() > 0) {
             return CauldronUtil.fullState(
@@ -216,8 +230,10 @@ public class BlendingCategory extends AbstractProgressCategory<BlendingRecipe> {
 
     public static void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         AnvilCraftJeiPlugin.addAnvilProcessingCatalysts(registration, AnvilCraftPigeonPlusJeiPlugin.BLENDING);
-        registration.addCraftingStation(AnvilCraftPigeonPlusJeiPlugin.BLENDING, new ItemStack(Items.CAULDRON));
-        registration.addCraftingStation(AnvilCraftPigeonPlusJeiPlugin.BLENDING, new ItemStack(ModBlocks.FISH_TANK));
-        registration.addCraftingStation(AnvilCraftPigeonPlusJeiPlugin.BLENDING, new ItemStack(AddonBlocks.BLENDER));
+        registration.addCraftingStation(
+            AnvilCraftPigeonPlusJeiPlugin.BLENDING,
+            Items.CAULDRON, ModBlocks.FISH_TANK, AddonBlocks.BLENDER,
+            AddonBlocks.ELECTRIC_BLENDER
+        );
     }
 }

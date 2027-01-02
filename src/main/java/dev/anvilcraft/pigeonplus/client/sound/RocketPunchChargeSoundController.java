@@ -2,6 +2,7 @@ package dev.anvilcraft.pigeonplus.client.sound;
 
 import dev.anvilcraft.pigeonplus.util.DoomfistEnchantmentUtil;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 客户端持有的蓄力音效实例控制器。
@@ -10,7 +11,7 @@ import net.minecraft.client.Minecraft;
  */
 public final class RocketPunchChargeSoundController {
     /** 当前正在播放的实例，null 表示没有。 */
-    private static RocketPunchChargeSoundInstance current;
+    private static @Nullable RocketPunchChargeSoundInstance current;
 
     private RocketPunchChargeSoundController() {
     }
@@ -20,7 +21,9 @@ public final class RocketPunchChargeSoundController {
      */
     public static void start() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) return;
+        if (minecraft.player == null) {
+            return;
+        }
         // 先掐断旧的，避免叠加
         stop();
         RocketPunchChargeSoundInstance instance =
@@ -33,7 +36,9 @@ public final class RocketPunchChargeSoundController {
      * 立即停止。冲刺开始、松开右键、取消等所有「蓄力结束」的路径都会调用。
      */
     public static void stop() {
-        if (current == null) return;
+        if (current == null) {
+            return;
+        }
         current.stopNow();
         Minecraft.getInstance().getSoundManager().stop(current);
         current = null;
@@ -52,7 +57,9 @@ public final class RocketPunchChargeSoundController {
      * 「以任何方式中断蓄力」的情况，不依赖服务端把每个路径都发一遍停止包。
      */
     public static void clientTick() {
-        if (current == null) return;
+        if (current == null) {
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !current.belongsToCurrentPlayer()) {
             stop();
@@ -60,7 +67,7 @@ public final class RocketPunchChargeSoundController {
         }
         // 不再蓄力（松开、蓄满自动释放、中途被中断）→ 立刻掐断
         boolean stillCharging = minecraft.player.isUsingItem()
-            && DoomfistEnchantmentUtil.hasDoomfist(minecraft.player.getUseItem());
+            && DoomfistEnchantmentUtil.isDoomfistHammer(minecraft.player.getUseItem());
         if (!stillCharging) {
             stop();
         }

@@ -1,7 +1,6 @@
 package dev.anvilcraft.pigeonplus.client;
 
 import dev.anvilcraft.pigeonplus.util.RocketPunchDashRegistry;
-import net.minecraft.util.Mth;
 
 /**
  * 火箭重拳手部动画的计时状态。
@@ -36,13 +35,17 @@ public final class RocketPunchAnimState {
      * 等到动作播完（{@code hitTicks} 归零）后，新的命中仍能正常触发。
      */
     public static void triggerHit() {
-        if (hitTicks > 0) return;
+        if (hitTicks > 0) {
+            return;
+        }
         hitTicks = HIT_DURATION;
     }
 
     /** 客户端每 tick 调用，递减命中计时。 */
     public static void clientTick() {
-        if (hitTicks > 0) hitTicks--;
+        if (hitTicks > 0) {
+            hitTicks--;
+        }
     }
 
     /**
@@ -52,9 +55,11 @@ public final class RocketPunchAnimState {
      * {@code partialTick} 插值），保证与渲染帧对齐、动作随帧率平滑。
      */
     public static float hitProgress(float partialTick) {
-        if (hitTicks <= 0) return 0.0f;
+        if (hitTicks <= 0) {
+            return 0.0f;
+        }
         float elapsed = HIT_DURATION - (hitTicks - partialTick);
-        return Mth.clamp(elapsed / HIT_DURATION, 0.0f, 1.0f);
+        return Math.clamp(elapsed / HIT_DURATION, 0.0f, 1.0f);
     }
 
     /**

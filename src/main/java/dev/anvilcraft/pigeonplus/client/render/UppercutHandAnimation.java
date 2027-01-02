@@ -102,16 +102,24 @@ public final class UppercutHandAnimation {
         float equipProgress
     ) {
         // 只看主手：锤子在主手
-        if (hand != InteractionHand.MAIN_HAND) return;
+        if (hand != InteractionHand.MAIN_HAND) {
+            return;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         // 只有手持带铁拳附魔的铁砧锤才加动画
-        if (!DoomfistEnchantmentUtil.hasDoomfist(player.getMainHandItem())) return;
+        if (!DoomfistEnchantmentUtil.isDoomfistHammer(player.getMainHandItem())) {
+            return;
+        }
 
         float swing = UppercutClientState.swingProgress(partialTick);
-        if (swing <= 0.0f) return;
+        if (swing <= 0.0f) {
+            return;
+        }
 
         float rotationX;
         float translateY;
@@ -147,7 +155,7 @@ public final class UppercutHandAnimation {
      * 缓出插值：起步快、接近终点时变慢。
      */
     private static float easeOut(float t) {
-        float inv = 1.0f - Mth.clamp(t, 0.0f, 1.0f);
+        float inv = 1.0f - Math.clamp(t, 0.0f, 1.0f);
         return 1.0f - inv * inv;
     }
 }

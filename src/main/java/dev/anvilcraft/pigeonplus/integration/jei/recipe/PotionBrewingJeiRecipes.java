@@ -18,6 +18,7 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -30,10 +31,63 @@ public final class PotionBrewingJeiRecipes {
     private PotionBrewingJeiRecipes() {
     }
 
+    /**
+     * @param amount 展示用的流体容量，小锅传 1000、大锅传 8000
+     */
     public static List<PotionBrewingJeiRecipe> build(int amount) {
+        Map<Item, ReagentGroup> groups = new LinkedHashMap<>();
+        forEachMix((reagent, input, result) -> {
+            ReagentGroup group = groups.computeIfAbsent(reagent.getItem(), key -> new ReagentGroup(reagent));
+            group.inputs.add(inputFluidOf(new PotionContents(input), amount));
+            group.outputs.add(toFluid(result, amount));
+            group.results.add(result.potion().orElseThrow());
+        });
+
+        List<PotionBrewingJeiRecipe> recipes = new ArrayList<>();
+        List<PotionBrewingJeiRecipe> conversions = new ArrayList<>();
+        List<PotionBrewingJeiRecipe> enhancements = new ArrayList<>();
+        for (ReagentGroup group : groups.values()) {
+            // 多种输入得到同一产物时，JEI 无法按索引联动轮播，必须逐条展示。
+            if (hasDuplicateResults(group.results)) {
+                for (int i = 0; i < group.inputs.size(); i++) {
+                    conversions.add(new PotionBrewingJeiRecipe(
+                        group.reagent, List.of(group.inputs.get(i)), List.of(group.outputs.get(i))
+                    ));
+                }
+                continue;
+            }
+            var recipe = new PotionBrewingJeiRecipe(group.reagent, group.inputs, group.outputs);
+            if (isEnhancementReagent(group.results, group.inputs)) {
+                enhancements.add(recipe);
+            } else {
+                recipes.add(recipe);
+            }
+        }
+        recipes.addAll(conversions);
+        recipes.addAll(enhancements);
+        return recipes;
+    }
+
+    private static final class ReagentGroup {
+        private final ItemStack reagent;
+        private final List<FluidStack> inputs = new ArrayList<>();
+        private final List<FluidStack> outputs = new ArrayList<>();
+        private final List<Holder<Potion>> results = new ArrayList<>();
+
+        private ReagentGroup(ItemStack reagent) {
+            this.reagent = reagent;
+        }
+    }
+
+    @FunctionalInterface
+    private interface MixConsumer {
+        void accept(ItemStack reagent, Holder<Potion> input, PotionContents result);
+    }
+
+    private static void forEachMix(MixConsumer consumer) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         if (connection == null) {
-            return List.of();
+            return;
         }
         PotionBrewing brewing = connection.potionBrewing();
         List<ItemStack> reagents = new ArrayList<>();
@@ -43,20 +97,14 @@ public final class PotionBrewingJeiRecipes {
                 reagents.add(stack);
             }
         }
-
-        Map<Item, ItemStack> reagentStacks = new LinkedHashMap<>();
-        Map<Item, List<FluidStack>> inputs = new LinkedHashMap<>();
-        Map<Item, List<FluidStack>> outputs = new LinkedHashMap<>();
-        Map<Item, List<Holder<Potion>>> resultPotions = new LinkedHashMap<>();
         BuiltInRegistries.POTION.listElements().forEach(potion -> {
-            ItemStack potionStack = new ItemStack(Items.POTION);
-            potionStack.set(DataComponents.POTION_CONTENTS, new PotionContents(potion));
+            ItemStack potionStack = potionItem(new PotionContents(potion));
             for (ItemStack reagent : reagents) {
                 if (!brewing.hasMix(potionStack, reagent)) {
                     continue;
                 }
                 ItemStack mixed = brewing.mix(reagent, potionStack);
-
+                // 流体配方无法表示只改变瓶子形态的结果。
                 if (!mixed.is(Items.POTION)) {
                     continue;
                 }
@@ -64,43 +112,12 @@ public final class PotionBrewingJeiRecipes {
                 if (result == null || result.potion().isEmpty()) {
                     continue;
                 }
-
-                if (result.potion().get().is(Potions.MUNDANE) || result.potion().get().is(Potions.THICK)) {
+                if (result.is(potion) || result.is(Potions.MUNDANE) || result.is(Potions.THICK)) {
                     continue;
                 }
-                Item key = reagent.getItem();
-                reagentStacks.putIfAbsent(key, reagent);
-                inputs.computeIfAbsent(key, k -> new ArrayList<>()).add(inputFluid(potion, amount));
-                outputs.computeIfAbsent(key, k -> new ArrayList<>()).add(toFluid(result, amount));
-                resultPotions.computeIfAbsent(key, k -> new ArrayList<>()).add(result.potion().get());
+                consumer.accept(reagent, potion, result);
             }
         });
-        List<PotionBrewingJeiRecipe> basic = new ArrayList<>();
-        List<PotionBrewingJeiRecipe> corruption = new ArrayList<>();
-        List<PotionBrewingJeiRecipe> enhancement = new ArrayList<>();
-        reagentStacks.forEach((key, stack) -> {
-            List<FluidStack> ins = inputs.get(key);
-            List<FluidStack> outs = outputs.get(key);
-
-            if (hasDuplicateResults(resultPotions.get(key))) {
-                for (int i = 0; i < ins.size(); i++) {
-                    corruption.add(new PotionBrewingJeiRecipe(stack, List.of(ins.get(i)), List.of(outs.get(i))));
-                }
-                return;
-            }
-            PotionBrewingJeiRecipe recipe = new PotionBrewingJeiRecipe(stack, ins, outs);
-
-            if (isEnhancementReagent(resultPotions.get(key), ins)) {
-                enhancement.add(recipe);
-            } else {
-                basic.add(recipe);
-            }
-        });
-
-        List<PotionBrewingJeiRecipe> recipes = new ArrayList<>(basic);
-        recipes.addAll(corruption);
-        recipes.addAll(enhancement);
-        return recipes;
     }
 
     private static boolean isEnhancementReagent(List<Holder<Potion>> results, List<FluidStack> inputs) {
@@ -127,6 +144,7 @@ public final class PotionBrewingJeiRecipes {
         return PotionVariants.basePath(contents.potion().get());
     }
 
+    // FluidStack 按对象身份比较，使用药水路径才能识别重复产物。
     private static boolean hasDuplicateResults(List<Holder<Potion>> outputs) {
         Set<String> seen = new HashSet<>();
         for (Holder<Potion> output : outputs) {
@@ -141,13 +159,9 @@ public final class PotionBrewingJeiRecipes {
         return PotionFluidUtil.withContents(new FluidStack(AddonFluids.POTION.get(), amount), contents);
     }
 
-    private static FluidStack inputFluid(Holder<Potion> potion, int amount) {
-        if (potion.is(Potions.WATER)) {
-            return new FluidStack(Fluids.WATER, amount);
-        }
-        return toFluid(new PotionContents(potion), amount);
-    }
-
+    /**
+     * 把这些流体对应的药水物品取出来，供 JEI 的物品查询登记为不可见成分。
+     */
     public static List<ItemStack> potionItemsOf(List<FluidStack> fluids) {
         List<ItemStack> items = new ArrayList<>();
         for (FluidStack fluid : fluids) {
@@ -158,59 +172,29 @@ public final class PotionBrewingJeiRecipes {
 
     private static ItemStack potionItemOf(FluidStack fluid) {
         if (fluid.is(Fluids.WATER)) {
-
+            // 水在物品层就是「水瓶」，这样查水瓶也能找到酿造链的起点。
             return potionItem(new PotionContents(Potions.WATER));
         }
         return potionItem(PotionFluidUtil.getContents(fluid));
     }
 
-    private static ItemStack potionItem(PotionContents contents) {
+    private static ItemStack potionItem(@Nullable PotionContents contents) {
         ItemStack item = new ItemStack(Items.POTION);
         item.set(DataComponents.POTION_CONTENTS, contents);
         return item;
     }
 
+    /**
+     * 泡药：把可浸泡的物品放进药水里，注入对应的药水效果。
+     */
     public static List<PotionSoakingJeiRecipe> buildSoaking(int amount) {
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        if (connection == null) {
-            return List.of();
-        }
-        PotionBrewing brewing = connection.potionBrewing();
-        List<ItemStack> reagents = new ArrayList<>();
-        for (Item item : BuiltInRegistries.ITEM) {
-            ItemStack stack = new ItemStack(item);
-            if (brewing.isIngredient(stack)) {
-                reagents.add(stack);
-            }
-        }
-
         Map<String, PotionContents> reachable = new LinkedHashMap<>();
-        BuiltInRegistries.POTION.listElements().forEach(potion -> {
-            ItemStack potionStack = new ItemStack(Items.POTION);
-            potionStack.set(DataComponents.POTION_CONTENTS, new PotionContents(potion));
-            for (ItemStack reagent : reagents) {
-                if (!brewing.hasMix(potionStack, reagent)) {
-                    continue;
-                }
-                ItemStack mixed = brewing.mix(reagent, potionStack);
-
-                if (!mixed.is(Items.POTION)) {
-                    continue;
-                }
-                PotionContents result = mixed.get(DataComponents.POTION_CONTENTS);
-                if (result == null || result.potion().isEmpty()) {
-                    continue;
-                }
-                if (result.potion().get().is(Potions.MUNDANE) || result.potion().get().is(Potions.THICK)) {
-                    continue;
-                }
-                reachable.putIfAbsent(PotionVariants.path(result.potion().get()), result);
-            }
-        });
-
+        forEachMix((reagent, input, result) ->
+            reachable.putIfAbsent(PotionVariants.path(result.potion().orElseThrow()), result)
+        );
+        // 水本身也算一种浸泡液，它是整条链的起点。
         reachable.putIfAbsent("water", new PotionContents(Potions.WATER));
         List<PotionSoakingJeiRecipe> recipes = new ArrayList<>();
-
         for (PotionSoakingRecipes.Soakable soakable : PotionSoakingRecipes.all()) {
             List<FluidStack> potions = new ArrayList<>();
             List<ItemStack> results = new ArrayList<>();

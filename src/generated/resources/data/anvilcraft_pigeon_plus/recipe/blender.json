@@ -4,7 +4,7 @@
   "key": {
     "I": "minecraft:iron_ingot",
     "P": "anvilcraft:pipe",
-    "S": "minecraft:iron_shovel",
+    "S": "minecraft:iron_bars",
     "T": "anvilcraft:fluid_tank"
   },
   "pattern": [

@@ -23,12 +23,6 @@ public class StunMobEffect extends MobEffect {
         return true;
     }
 
-    /**
-     * 生效期间持续压制水平速度。
-     *
-     * <p>26.1 的 {@code applyEffectTick} 第一个参数改为
-     * {@link ServerLevel}（该方法本就只在服务端调用）。
-     */
     @Override
     public boolean applyEffectTick(ServerLevel level, LivingEntity entity, int amplifier) {
         Vec3 movement = entity.getDeltaMovement();

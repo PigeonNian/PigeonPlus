@@ -20,8 +20,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.AABB;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.List;
@@ -35,12 +37,13 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     private int beamHeight;
     private int checkingBeamHeight;
     private int lastCheckY;
-    private UUID frozenEntityId;
+    private boolean refreshOnEnable = true;
+    private @Nullable UUID frozenEntityId;
     private int frozenEntityClientId = -1;
-    private UUID forceReleasedEntityId;
+    private @Nullable UUID forceReleasedEntityId;
     private float frozenAccumulatedDamage;
     private double frozenAccumulatedSpeed;
-    private int frozenTicks;
+    private long frozenSince;
 
     public StasisBeaconBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STASIS_BEACON.get(), pos, state);
@@ -51,14 +54,25 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         int y = pos.getY();
         int z = pos.getZ();
         int maxY = level.getMaxY();
+        boolean lit = state.getValue(StasisBeaconBlock.LIT);
+        boolean disabled = level instanceof ServerLevel ? level.hasNeighborSignal(pos) : !lit;
+        boolean refresh = !disabled && blockEntity.refreshOnEnable;
+        blockEntity.refreshOnEnable = disabled;
+        boolean periodic = level.getGameTime() % 80L == 0L;
+        if (refresh || periodic) {
+            blockEntity.levels = updateBase(level, x, y, z);
+        }
 
-        if (blockEntity.lastCheckY < y) {
+        // 断电时丢弃停机前的扫描进度，避免沿用已经改变的遮挡位置。
+        if (refresh || blockEntity.lastCheckY < y) {
             blockEntity.lastCheckY = y;
             blockEntity.checkingBeamHeight = maxY;
         }
 
+        int top = Math.min(maxY, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
+        int limit = refresh ? top : Math.min(top, blockEntity.lastCheckY + BLOCKS_CHECK_PER_TICK);
         BlockPos checkPos = new BlockPos(x, blockEntity.lastCheckY + 1, z);
-        for (int i = 0; i < BLOCKS_CHECK_PER_TICK && checkPos.getY() <= maxY; i++) {
+        while (checkPos.getY() <= limit) {
             BlockState checkState = level.getBlockState(checkPos);
             if (checkState.getBeaconColorMultiplier(level, checkPos, pos) == null
                 && checkState.getLightDampening() >= 15
@@ -71,31 +85,20 @@ public class StasisBeaconBlockEntity extends BlockEntity {
             blockEntity.lastCheckY++;
         }
 
-        if (level.getGameTime() % 80L == 0L) {
-            int lastLevels = blockEntity.levels;
-            blockEntity.levels = updateBase(level, x, y, z);
-            if (!level.isClientSide()) {
-                boolean shouldLit = blockEntity.levels > 0;
-                boolean isLit = state.hasProperty(StasisBeaconBlock.LIT) && state.getValue(StasisBeaconBlock.LIT);
-                if (shouldLit && !isLit) {
-                    setBeaconStatus(level, pos, state, blockEntity, true);
-                } else if (lastLevels > 0 && !shouldLit) {
-                    blockEntity.levels = 0;
-                    setBeaconStatus(level, pos, state, blockEntity, false);
-                }
-            }
-            if (blockEntity.levels > 0) {
-                playSound(level, pos, SoundEvents.BEACON_AMBIENT);
-            }
-        }
-
-        if (blockEntity.lastCheckY >= maxY) {
+        if (blockEntity.lastCheckY >= top) {
             blockEntity.lastCheckY = level.getMinY() - 1;
             blockEntity.beamHeight = blockEntity.checkingBeamHeight;
         }
 
-        if (!level.isClientSide()) {
-            blockEntity.tickStasis((ServerLevel) level, pos);
+        if (level instanceof ServerLevel server) {
+            boolean active = !disabled && blockEntity.levels > 0;
+            if (active != lit) {
+                setBeaconStatus(server, pos, state, blockEntity, active);
+            }
+            if (periodic && active) {
+                playSound(server, pos, SoundEvents.BEACON_AMBIENT);
+            }
+            blockEntity.tickStasis(server, pos, active);
         }
     }
 
@@ -145,9 +148,8 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         return beaconLevel;
     }
 
-    private void tickStasis(ServerLevel level, BlockPos pos) {
-        boolean beamActive = this.levels > 0 && this.beamHeight > pos.getY() + 1;
-        if (!beamActive) {
+    private void tickStasis(ServerLevel level, BlockPos pos, boolean active) {
+        if (!active || this.beamHeight <= pos.getY() + 1) {
             this.releaseFrozenEntity(level, true);
             this.forceReleasedEntityId = null;
             return;
@@ -166,11 +168,18 @@ public class StasisBeaconBlockEntity extends BlockEntity {
                 this.releaseFrozenEntity(level, true);
                 return;
             }
-            this.updateFrozenInfo(StasisTimeFreezeManager.getInfo(entity, level.getGameTime()));
             if (StasisTimeFreezeManager.shouldForceRelease(entity, level.getGameTime())
                 || StasisTimeFreezeManager.shouldForceReleaseByDamage(entity)) {
                 this.forceReleasedEntityId = this.frozenEntityId;
                 this.releaseFrozenEntity(level, true);
+            } else {
+                var info = StasisTimeFreezeManager.getInfo(entity, level.getGameTime());
+                if (this.frozenAccumulatedDamage != info.damage() || this.frozenAccumulatedSpeed != info.speed()) {
+                    this.frozenAccumulatedDamage = info.damage();
+                    this.frozenAccumulatedSpeed = info.speed();
+                    level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
+                    this.syncToClient();
+                }
             }
             return;
         }
@@ -206,26 +215,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         return new AABB(pos).expandTowards(0.0, this.beamHeight - pos.getY(), 0.0);
     }
 
-    public static boolean isInActiveBeam(Level level, Entity entity) {
-        int x = (int) Math.floor(entity.getX());
-        int z = (int) Math.floor(entity.getZ());
-        int entityY = (int) Math.floor(entity.getY());
-        for (int y = entityY; y >= level.getMinY(); y--) {
-            BlockPos beaconPos = new BlockPos(x, y, z);
-            BlockState state = level.getBlockState(beaconPos);
-            if (!state.hasProperty(StasisBeaconBlock.LIT) || !state.getValue(StasisBeaconBlock.LIT)) {
-                continue;
-            }
-            if (!(level.getBlockEntity(beaconPos) instanceof StasisBeaconBlockEntity beacon)) {
-                continue;
-            }
-            return beacon.beamHeight > beaconPos.getY() + 1
-                && beacon.getBeamBounds(beaconPos).intersects(entity.getBoundingBox());
-        }
-        return false;
-    }
-
-    private void releaseFrozenEntity(Level level, boolean applyStoredEffects) {
+    private void releaseFrozenEntity(ServerLevel level, boolean applyStoredEffects) {
         if (this.frozenEntityId == null) {
             return;
         }
@@ -234,40 +224,22 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     }
 
     private void setFrozenEntity(Entity entity) {
-        UUID entityId = entity.getUUID();
-        int clientId = entity.getId();
-        if (entityId.equals(this.frozenEntityId) && clientId == this.frozenEntityClientId) {
-            return;
-        }
-        this.frozenEntityId = entityId;
-        this.frozenEntityClientId = clientId;
-        this.updateFrozenInfo(StasisTimeFreezeManager.getInfo(entity, entity.level().getGameTime()));
+        this.frozenEntityId = entity.getUUID();
+        this.frozenEntityClientId = entity.getId();
+        this.frozenSince = entity.level().getGameTime();
         this.syncToClient();
     }
 
     private void clearFrozenEntity() {
-        if (this.frozenEntityId == null && this.frozenEntityClientId == -1) {
-            return;
-        }
         this.frozenEntityId = null;
         this.frozenEntityClientId = -1;
-        this.updateFrozenInfo(StasisTimeFreezeManager.StasisInfo.EMPTY);
-        this.syncToClient();
-    }
-
-    private void updateFrozenInfo(StasisTimeFreezeManager.StasisInfo info) {
-        float damage = info.damage();
-        double speed = info.speed();
-        int ticks = info.ticks();
-        boolean changed = Math.abs(this.frozenAccumulatedDamage - damage) > 0.001f
-            || Math.abs(this.frozenAccumulatedSpeed - speed) > 0.001
-            || this.frozenTicks != ticks;
-        this.frozenAccumulatedDamage = damage;
-        this.frozenAccumulatedSpeed = speed;
-        this.frozenTicks = ticks;
-        if (changed && this.level != null && !this.level.isClientSide()) {
-            this.syncToClient();
+        this.frozenSince = 0;
+        this.frozenAccumulatedDamage = 0;
+        this.frozenAccumulatedSpeed = 0;
+        if (this.level != null && !this.level.isClientSide()) {
+            this.level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
         }
+        this.syncToClient();
     }
 
     private void syncToClient() {
@@ -280,8 +252,10 @@ public class StasisBeaconBlockEntity extends BlockEntity {
 
     @Override
     public void setRemoved() {
+        if (this.level instanceof ServerLevel serverLevel) {
+            this.releaseFrozenEntity(serverLevel, true);
+        }
         if (this.level != null) {
-            this.releaseFrozenEntity(this.level, true);
             playSound(this.level, this.worldPosition, SoundEvents.BEACON_DEACTIVATE);
         }
         super.setRemoved();
@@ -305,29 +279,21 @@ public class StasisBeaconBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        // 缺失字段时保留当前值（等价于旧版 tag.contains(...) 的判断）
-        this.frozenEntityClientId = input.getIntOr("FrozenEntityClientId", this.frozenEntityClientId);
-        this.frozenAccumulatedDamage = input.getFloatOr("FrozenAccumulatedDamage", this.frozenAccumulatedDamage);
-        this.frozenAccumulatedSpeed = input.getDoubleOr("FrozenAccumulatedSpeed", this.frozenAccumulatedSpeed);
-        this.frozenTicks = input.getIntOr("FrozenTicks", this.frozenTicks);
-        // 26.1 的 CompoundTag 不再有 getUUID，UUID 统一走 Codec
+        this.frozenEntityClientId = input.getIntOr("FrozenEntityClientId", -1);
+        this.frozenAccumulatedDamage = input.getFloatOr("FrozenAccumulatedDamage", 0);
+        this.frozenAccumulatedSpeed = input.getDoubleOr("FrozenAccumulatedSpeed", 0);
+        this.frozenSince = input.getLongOr("FrozenSince", 0);
         this.frozenEntityId = input.read("FrozenEntityId", UUIDUtil.CODEC).orElse(null);
     }
 
-    /**
-     * 写入同步给客户端的更新数据。
-     *
-     * <p>这里仍是 {@link CompoundTag}（网络包格式），但 26.1 的 CompoundTag
-     * 已移除 {@code putUUID}，故用 {@link UUIDUtil#uuidToIntArray} 存成 int 数组。
-     */
     private void writeUpdateTag(CompoundTag tag) {
-        tag.putBoolean("HasFrozenEntity", this.frozenEntityId != null);
         tag.putInt("FrozenEntityClientId", this.frozenEntityClientId);
         tag.putFloat("FrozenAccumulatedDamage", this.frozenAccumulatedDamage);
         tag.putDouble("FrozenAccumulatedSpeed", this.frozenAccumulatedSpeed);
-        tag.putInt("FrozenTicks", this.frozenTicks);
+        // 客户端可以从世界时间推算时长，锁定期间无需逐刻发送方块更新。
+        tag.putLong("FrozenSince", this.frozenSince);
         if (this.frozenEntityId != null) {
-            tag.putIntArray("FrozenEntityId", UUIDUtil.uuidToIntArray(this.frozenEntityId));
+            tag.store("FrozenEntityId", UUIDUtil.CODEC, this.frozenEntityId);
         }
     }
 
@@ -358,7 +324,27 @@ public class StasisBeaconBlockEntity extends BlockEntity {
         return this.frozenAccumulatedSpeed;
     }
 
+    public int getComparatorOutput() {
+        return speedToComparatorSignal(this.frozenAccumulatedSpeed);
+    }
+
+    private static int speedToComparatorSignal(double speed) {
+        if (speed < 32.0) {
+            return (int) Math.floor(speed * 9.0 / 32.0);
+        }
+        if (speed < 128.0) {
+            return 9 + (int) Math.floor((speed - 32.0) * 4.0 / 96.0);
+        }
+        if (speed < 256.0) {
+            return 13 + (int) Math.floor((speed - 128.0) * 2.0 / 128.0);
+        }
+        return 15;
+    }
+
     public int getFrozenTicks() {
-        return this.frozenTicks;
+        if (this.level == null || this.frozenEntityId == null) {
+            return 0;
+        }
+        return (int) Math.clamp(this.level.getGameTime() - this.frozenSince, 0, StasisTimeFreezeManager.MAX_FREEZE_TICKS);
     }
 }

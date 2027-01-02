@@ -3,6 +3,9 @@ package dev.anvilcraft.pigeonplus.fluid;
 import dev.anvilcraft.pigeonplus.init.AddonFluids;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.ItemAccessResourceHandler;
 import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -15,23 +18,23 @@ public class PotionBottleFluidHandler extends ItemAccessResourceHandler<FluidRes
         super(itemAccess, 1);
     }
 
-    private static PotionContents contentsOf(ItemResource resource) {
-        return resource.toStack().get(DataComponents.POTION_CONTENTS);
-    }
-
     @Override
     protected FluidResource getResourceFrom(ItemResource accessResource, int index) {
-        PotionContents contents = contentsOf(accessResource);
-        if (contents == null) {
+        var stack = accessResource.toStack();
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+        if (!PotionBottleTypes.isFilledBottle(stack) || contents == null || contents.potion().isEmpty()) {
             return FluidResource.EMPTY;
         }
+        if (contents.is(Potions.WATER)) {
+            return FluidResource.of(Fluids.WATER);
+        }
         return FluidResource.of(PotionFluidUtil.withContents(
-            new net.neoforged.neoforge.fluids.FluidStack(AddonFluids.POTION.get(), FLUID_PER_BOTTLE), contents));
+            new FluidStack(AddonFluids.POTION.get(), FLUID_PER_BOTTLE), contents));
     }
 
     @Override
     protected int getAmountFrom(ItemResource accessResource, int index) {
-        return contentsOf(accessResource) == null ? 0 : FLUID_PER_BOTTLE;
+        return this.getResourceFrom(accessResource, index).isEmpty() ? 0 : FLUID_PER_BOTTLE;
     }
 
     @Override

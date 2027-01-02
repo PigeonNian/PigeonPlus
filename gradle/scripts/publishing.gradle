@@ -1,14 +1,11 @@
-artifacts {
-    archives tasks.jar
-    archives tasks.sourcesJar
+tasks.named('assemble') {
+    dependsOn tasks.jar, tasks.sourcesJar
 }
 
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
             groupId = project.group
-            // Gradle 9 移除了 project.archivesBaseName（在 Gradle 8 已弃用）。
-            // 归档名现在统一由 base.archivesName 提供，见 jars.gradle。
             artifactId = project.base.archivesName.get()
             version = project.version
 
@@ -21,15 +18,15 @@ publishing {
         def MAVEN_URL = System.getenv("MAVEN_URL")
         if (MAVEN_URL != null) {
             maven {
-                url MAVEN_URL
+                url = MAVEN_URL
                 credentials {
-                    username System.getenv("MAVEN_USERNAME")
-                    password System.getenv("MAVEN_PASSWORD")
+                    username = System.getenv("MAVEN_USERNAME")
+                    password = System.getenv("MAVEN_PASSWORD")
                 }
             }
         } else {
             maven {
-                url "file://${project.projectDir}/repo"
+                url = "file://${project.projectDir}/repo"
             }
             mavenLocal()
         }
