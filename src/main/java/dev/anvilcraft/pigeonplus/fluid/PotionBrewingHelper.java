@@ -14,6 +14,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -33,9 +34,8 @@ public final class PotionBrewingHelper {
         return null;
     }
 
-    // 数值越小越优先：0 = 下界疣制粗制，1 = 酿造材料出效果，2 = 红石/萤石强化。
-    // -1 表示无用药水（平凡、浓稠），永不选择——否则水加红石会先变成平凡药水而白白浪费。
-    public static Selection select(PotionBrewing brewing, PotionContents contents, IItemHandler input) {
+    // 只降低虚弱产物的优先级，保留发酵蜘蛛眼将夜视转为隐身等配方的原有顺序。
+    public static @Nullable Selection select(PotionBrewing brewing, PotionContents contents, IItemHandler input) {
         ItemStack potionItem = new ItemStack(Items.POTION);
         potionItem.set(DataComponents.POTION_CONTENTS, contents);
         int chosenSlot = -1;
@@ -46,7 +46,7 @@ public final class PotionBrewingHelper {
             if (ingredient.isEmpty()) {
                 continue;
             }
-            // hasMix 是 (药水, 材料)，而 mix 是 (材料, 药水)——两者参数顺序相反。
+            // hasMix 和 mix 的药水、材料参数顺序相反。
             if (!brewing.hasMix(potionItem, ingredient)) {
                 continue;
             }
@@ -59,8 +59,7 @@ public final class PotionBrewingHelper {
             if (result == null || result.potion().isEmpty()) {
                 continue;
             }
-            // 结果与当前药水相同时说明该配方对本药水无效（药水已到该链条能到达的状态）。
-            // 若不拦截，材料会被消耗而锅里的药水毫无变化——即「白白消耗材料」。
+            // 药水已经到达这条配方链的终点时，继续消耗材料不会改变效果。
             if (contents.potion().isPresent() && result.potion().get().is(contents.potion().get())) {
                 continue;
             }
@@ -72,12 +71,23 @@ public final class PotionBrewingHelper {
             chosenSlot = slot;
             chosenResult = result;
         }
-        return chosenSlot < 0 ? null : new Selection(chosenSlot, chosenResult);
+        if (chosenResult == null) {
+            return null;
+        }
+        // 金胡萝卜等材料在水中还没有有效配方，也要为它们保留发酵蜘蛛眼。
+        if (chosenResult.is(Potions.WEAKNESS) && findSourceSlot(input,
+            stack -> !stack.is(Items.FERMENTED_SPIDER_EYE) && brewing.isIngredient(stack), 1) >= 0) {
+            return null;
+        }
+        return new Selection(chosenSlot, chosenResult);
     }
 
     private static int brewTier(ItemStack ingredient, Holder<Potion> result) {
         if (result.is(Potions.MUNDANE) || result.is(Potions.THICK)) {
             return -1;
+        }
+        if (result.is(Potions.WEAKNESS)) {
+            return 3;
         }
         if (ingredient.is(Items.NETHER_WART)) {
             return 0;

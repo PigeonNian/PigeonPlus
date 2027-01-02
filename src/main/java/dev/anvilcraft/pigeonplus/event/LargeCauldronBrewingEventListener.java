@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -79,6 +80,8 @@ public class LargeCauldronBrewingEventListener {
         LargeCauldronInputHandler input
     ) {
         PotionBrewing brewing = level.potionBrewing();
+        FluidStack weaknessBase = FluidStack.EMPTY;
+        PotionBrewingHelper.Selection weakness = null;
         for (FluidStack stored : fluids.copyFluids()) {
             if (stored.isEmpty()) {
                 continue;
@@ -91,11 +94,19 @@ public class LargeCauldronBrewingEventListener {
             if (selection == null) {
                 continue;
             }
+            // 水和夜视可能分层存放，先遇到水时仍要把蜘蛛眼留给夜视转化。
+            if (selection.result().is(Potions.WEAKNESS)) {
+                if (weakness == null) {
+                    weaknessBase = stored;
+                    weakness = selection;
+                }
+                continue;
+            }
             if (brew(level, main, fluids, input, stored, selection)) {
                 return true;
             }
         }
-        return false;
+        return weakness != null && brew(level, main, fluids, input, weaknessBase, weakness);
     }
 
     private static boolean brew(
