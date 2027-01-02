@@ -12,18 +12,11 @@ import dev.dubhe.anvilcraft.util.BlockInfo;
 import java.util.Set;
 
 public final class AddonHeaterInfos {
-    public static final HeaterInfo<NozzleExhaustBlockEntity> NO_MAGNET_NOZZLE_EXHAUST = HeatRecorder.registerProducerInfo(
+    public static final HeaterInfo<NozzleExhaustBlockEntity> NOZZLE_EXHAUST = HeatRecorder.registerProducerInfo(
         HeaterInfo.blockEntity(
             ModBlockEntities.NOZZLE_EXHAUST,
-            rocketExhaust -> rocketExhaust.getHeatingPoses().getFirst(),
-            HeatTierLine.always(HeatTier.INCANDESCENT, 2)
-        )
-    );
-
-    public static final HeaterInfo<NozzleExhaustBlockEntity> MAGNET_NOZZLE_EXHAUST = HeatRecorder.registerProducerInfo(
-        HeaterInfo.blockEntity(
-            ModBlockEntities.NOZZLE_EXHAUST,
-            rocketExhaust -> rocketExhaust.getHeatingPoses().getSecond(),
+            NozzleExhaustBlockEntity::getHeatingPositions,
+            NozzleExhaustBlockEntity::heatTierOffset,
             HeatTierLine.always(HeatTier.INCANDESCENT, 20)
         )
     );
