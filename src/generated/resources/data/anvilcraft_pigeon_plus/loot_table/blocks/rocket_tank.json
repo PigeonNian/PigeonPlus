@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "anvilcraft_pigeon_plus:rocket_tank",
+            "state": {
+              "part": "bottom_center"
+            }
+          },
+          "name": "anvilcraft_pigeon_plus:rocket_tank"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "anvilcraft_pigeon_plus:blocks/rocket_tank"
+}

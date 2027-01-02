@@ -129,8 +129,12 @@ public final class NozzleExhaustRenderer {
     private NozzleExhaustRenderer() {
     }
 
-    public record Jet(float time, BlockPos pos, BlockPos outlet, Direction facing, Propellant propellant,
+    public record Jet(float time, BlockPos pos, BlockPos outlet, Direction facing, NozzleExhaustUtil.JetPropellant propellant,
                       float ignition, float shutdown, float length, float[] mask, int xShift, int zShift) {
+    }
+
+    public record RocketJet(float time, NozzleExhaustUtil.JetPropellant propellant, float ignition, float power,
+                            float length, float[] mask, int xShift, int zShift, float heightOffset) {
     }
 
     @SubscribeEvent
@@ -293,17 +297,39 @@ public final class NozzleExhaustRenderer {
     }
 
     public static void render(PoseStack poseStack, Jet jet, CameraRenderState camera) {
-        float length = Math.min(jet.length() / SCALE, NozzleExhaustUtil.JET_VISUAL_HEIGHT);
+        BlockPos pos = jet.pos();
+        int progress = Math.round(jet.ignition() * 255) | (Math.round(jet.shutdown() * 127) << 8);
+        poseStack.pushPose();
+        poseStack.translate(jet.outlet().getX() - pos.getX() + 0.5, jet.outlet().getY() - pos.getY() + 0.5,
+            jet.outlet().getZ() - pos.getZ() + 0.5);
+        drawJet(poseStack, jet.time() + (pos.hashCode() & 255), jet.facing(), jet.propellant(),
+            progress, jet.length(), jet.mask(), jet.xShift(), jet.zShift(), 0f, RENDER_LENGTH, camera);
+        poseStack.popPose();
+    }
+
+    public static void renderRocket(PoseStack poseStack, RocketJet jet, CameraRenderState camera) {
+        // 固定喷管使用高七位记录关机进度。移动喷管用符号位区分，复用这七位传递油门响应。
+        int response = Math.round(jet.power() * 127);
+        if (response <= 0) {
+            return;
+        }
+        int progress = 0x8000 | (response << 8) | Math.round(jet.ignition() * 255);
+        drawJet(poseStack, jet.time(), Direction.DOWN, jet.propellant(), progress, jet.length(), jet.mask(),
+            jet.xShift(), jet.zShift(), jet.heightOffset(), NozzleExhaustUtil.rocketLength(response / 127f), camera);
+    }
+
+    private static void drawJet(
+        PoseStack poseStack, float clock, Direction facing, NozzleExhaustUtil.JetPropellant propellant,
+        int progress, float occlusionLength, float[] mask, int xShift, int zShift,
+        float heightOffset, float maxLength, CameraRenderState camera
+    ) {
+        float length = Math.min(occlusionLength + heightOffset, maxLength) / SCALE;
         if (length < 0.001F || IrisState.isRenderingShadows()) {
             return;
         }
         NozzleExhaustRenderer volume = FRAME;
-        float[] mask = jet.mask();
-        BlockPos pos = jet.pos();
         poseStack.pushPose();
-        poseStack.translate(jet.outlet().getX() - pos.getX() + 0.5, jet.outlet().getY() - pos.getY() + 0.5,
-            jet.outlet().getZ() - pos.getZ() + 0.5);
-        poseStack.rotate(jet.facing().getRotation());
+        poseStack.rotate(facing.getRotation());
         poseStack.translate(0, ORIGIN_OFFSET, 0);
         poseStack.scale(SCALE, SCALE, SCALE);
         PoseStack.Pose pose = poseStack.last();
@@ -320,8 +346,6 @@ public final class NozzleExhaustRenderer {
             volume.pending = true;
         }
         Vector3f eye = volume.inverse.set(pose.pose()).invert().transformPosition(volume.eyeOffset, volume.localEye);
-        float clock = jet.time() + (pos.hashCode() & 255);
-        int progress = Math.round(jet.ignition() * 255) | (Math.round(jet.shutdown() * 127) << 8);
         float radius = (progress & 255) < 255 ? IGNITION_RADIUS : RUNNING_RADIUS;
         volume.region.include(volume.viewProjection, pose.pose(), radius, length);
         // 近裁剪面可能切进入口面，靠近喷流时改用出口面覆盖整条视线。
@@ -330,8 +354,13 @@ public final class NozzleExhaustRenderer {
         VolumeBatch batch = volume.batchFor(mask.length);
         VertexConsumer buffer = batch.vertices();
         // 低三位留给角点，接着的 14 位可寻址整个 2048×2048 批次。两个方向各占三位。
-        int maskData = (batch.appendMask(mask) << 3) | (jet.xShift() << 17) | (jet.zShift() << 20);
-        int material = ((int) Math.sqrt(mask.length) / 16 << 2) | jet.propellant().id;
+        int maskData = (batch.appendMask(mask, heightOffset) << 3) | (xShift << 17) | (zShift << 20);
+        int fuel = switch (propellant) {
+            case METHANE -> 0;
+            case KEROSENE -> 1;
+            case HYDROGEN -> 2;
+        };
+        int material = ((int) Math.sqrt(mask.length) / 16 << 2) | fuel;
         int eyeX = fixed(eye.x);
         int eyeY = fixed(eye.y);
         int eyeZ = fixed(eye.z);
@@ -364,16 +393,6 @@ public final class NozzleExhaustRenderer {
         return Math.clamp(Math.round(value * 64), -32768, 32767);
     }
 
-    public enum Propellant {
-        METHANE(0), KEROSENE(1), HYDROGEN(2);
-
-        private final int id;
-
-        Propellant(int id) {
-            this.id = id;
-        }
-    }
-
     private static final class VolumeBatch implements AutoCloseable {
         // 每张遮挡图最多使用 2048 行，以便同一批次在不同显卡上使用相同的寻址范围。
         private static final int MASK_WIDTH = 2048;
@@ -401,14 +420,20 @@ public final class NozzleExhaustRenderer {
             indices.clear();
         }
 
-        private int appendMask(float[] mask) {
+        private int appendMask(float[] mask, float heightOffset) {
             int offset = maskSize;
             maskSize += mask.length;
             if (maskSize > masks.length) {
                 int size = Math.max(masks.length * 2, Math.ceilDiv(maskSize, MASK_WIDTH) * MASK_WIDTH);
                 masks = Arrays.copyOf(masks, Math.min(CAPACITY, size));
             }
-            if (!Arrays.equals(masks, offset, maskSize, mask, 0, mask.length)) {
+            if (heightOffset != 0 && mask.length > 0) {
+                // 遮挡缓存相对于整数出口格，向上移动会增加喷口到每个碰撞面的距离。
+                for (int i = 0; i < mask.length; i++) {
+                    masks[offset + i] = mask[i] + heightOffset;
+                }
+                dirty = true;
+            } else if (!Arrays.equals(masks, offset, maskSize, mask, 0, mask.length)) {
                 System.arraycopy(mask, 0, masks, offset, mask.length);
                 dirty = true;
             }

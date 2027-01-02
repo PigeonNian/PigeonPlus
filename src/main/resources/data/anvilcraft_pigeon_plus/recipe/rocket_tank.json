@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "HPH",
+    "PTP",
+    "HPH"
+  ],
+  "key": {
+    "H": "anvilcraft:heavy_iron_block",
+    "P": "anvilcraft:pipe",
+    "T": "anvilcraft:large_fluid_tank"
+  },
+  "result": {
+    "id": "anvilcraft_pigeon_plus:rocket_tank",
+    "count": 1
+  }
+}
