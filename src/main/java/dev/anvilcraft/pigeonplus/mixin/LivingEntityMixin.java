@@ -18,8 +18,9 @@ public abstract class LivingEntityMixin {
     // 原版以同一份列表判定拥挤伤害和实体推挤，必须在两者之前过滤。
     @ModifyExpressionValue(
         method = "pushEntities",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getPushableEntities("
-            + "Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntities("
+            + "Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;"
+            + "Ljava/util/function/Predicate;)Ljava/util/List;")
     )
     private List<Entity> pigeonplus$filterIntakeNeighbors(List<Entity> neighbors) {
         AirIntakeBlockEntity.excludePulledNeighbors((LivingEntity) (Object) this, neighbors);
