@@ -14,6 +14,7 @@ import dev.dubhe.anvilcraft.advancements.criterion.InWorldRecipeTrigger;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementRequirements;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.advancements.Criterion;
 import net.minecraft.advancements.critereon.InventoryChangeTrigger;
@@ -23,6 +24,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
+
+import java.util.List;
 
 public class AddonAdvancements {
     public static final AdvancementHolder ROOT;
@@ -74,10 +77,15 @@ public class AddonAdvancements {
             InventoryChangeTrigger.TriggerInstance.hasItems(AddonItems.SPLASH_BOTTLE.get())
         );
 
-        LIQUID_CHOCOLATE = AddonAdvancements.build(
-            ROOT, "liquid_chocolate", AddonItems.LIQUID_CHOCOLATE_BUCKET.get(), AdvancementType.TASK,
-            InWorldRecipeTrigger.TriggerInstance.inWorldRecipeType(AnvilCraftPigeonPlus.of("blending"))
+        var chocolate = builder(
+            ROOT, "liquid_chocolate", AddonItems.LIQUID_CHOCOLATE_BUCKET.get(), AdvancementType.TASK
         );
+        for (String id : List.of("liquid_chocolate", "liquid_chocolate_dark", "liquid_chocolate_white")) {
+            var recipe = AnvilCraftPigeonPlus.of("blending/" + id);
+            chocolate.addCriterion(id, InWorldRecipeTrigger.TriggerInstance.inWorldRecipe(recipe));
+        }
+        LIQUID_CHOCOLATE = chocolate.requirements(AdvancementRequirements.Strategy.OR)
+            .build(AnvilCraftPigeonPlus.of("liquid_chocolate"));
         CHOCOLATE_COOKIE_PILLAR = AddonAdvancements.build(
             LIQUID_CHOCOLATE, "chocolate_cookie_pillar", ModBlocks.COOKIE_PILLAR.get(), AdvancementType.TASK,
             CookiePillarFilledTrigger.TriggerInstance.filled()
@@ -177,6 +185,17 @@ public class AddonAdvancements {
         AdvancementType frame,
         Criterion<?> criterion
     ) {
+        return builder(parent, id, icon, frame)
+            .addCriterion(id, criterion)
+            .build(AnvilCraftPigeonPlus.of(id));
+    }
+
+    private static Advancement.Builder builder(
+        AdvancementHolder parent,
+        String id,
+        ItemLike icon,
+        AdvancementType frame
+    ) {
         return Advancement.Builder.advancement()
             .parent(parent)
             .display(
@@ -188,9 +207,7 @@ public class AddonAdvancements {
                 true,
                 true,
                 false
-            )
-            .addCriterion(id, criterion)
-            .build(AnvilCraftPigeonPlus.of(id));
+            );
     }
 
     private static Component text(String id, String part) {

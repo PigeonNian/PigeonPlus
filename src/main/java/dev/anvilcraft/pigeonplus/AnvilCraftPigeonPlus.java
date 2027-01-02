@@ -1,6 +1,7 @@
 package dev.anvilcraft.pigeonplus;
 
 import com.mojang.logging.LogUtils;
+import dev.anvilcraft.pigeonplus.block.entity.AirIntakeBlockEntity;
 import dev.anvilcraft.pigeonplus.block.entity.ModBlockEntities;
 import dev.anvilcraft.pigeonplus.data.AddonDatagen;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
@@ -71,6 +72,7 @@ public class AnvilCraftPigeonPlus {
     private static void loadComplete(FMLLoadCompleteEvent event) {
         event.enqueueWork(AddonInteractionMap::init);
         event.enqueueWork(AddonHeaterInfos::init);
+        event.enqueueWork(AirIntakeBlockEntity::registerGravity);
         event.enqueueWork(() -> {
             DispenseItemBehavior previous = DispenserBlock.DISPENSER_REGISTRY.get(Items.GLASS_BOTTLE);
             DispenserBlock.registerBehavior(

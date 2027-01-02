@@ -106,7 +106,10 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
     }
 
     public static boolean hasStasisEffect(Entity entity) {
-        return ACTIVE_STASIS_EFFECT_ENTITY_IDS.contains(entity.getId()) && StasisTimeFreezeManager.isFrozen(entity);
+        // 仅用于渲染的实体可能尚未分配 ID，直接读取会抛出异常。
+        return entity.isAddedToLevel()
+            && ACTIVE_STASIS_EFFECT_ENTITY_IDS.contains(entity.getId())
+            && StasisTimeFreezeManager.isFrozen(entity);
     }
 
     public static void publishStasisEffectEntities() {

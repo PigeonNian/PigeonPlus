@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -31,6 +30,11 @@ public final class NozzleLightBlock extends AirBlock {
     public NozzleLightBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(CAVE, false));
+    }
+
+    @Override
+    public boolean isAir(BlockState state) {
+        return true;
     }
 
     @Override
