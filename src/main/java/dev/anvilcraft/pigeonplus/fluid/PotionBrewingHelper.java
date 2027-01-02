@@ -10,6 +10,7 @@ import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.BrewingInput;
+import net.minecraft.world.item.crafting.RecipePropertySet;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -37,8 +38,7 @@ public final class PotionBrewingHelper {
         return null;
     }
 
-    // 数值越小越优先：0 = 下界疣制粗制，1 = 酿造材料出效果，2 = 红石/萤石强化。
-    // -1 表示无用药水（平凡、浓稠），跳过，否则水加红石会先变成平凡药水而白白浪费。
+    // 只降低虚弱产物的优先级，保留发酵蜘蛛眼将夜视转为隐身等配方的原有顺序。
     public static @Nullable Selection select(
         ServerLevel level, PotionContents contents, ResourceHandler<ItemResource> input
     ) {
@@ -78,12 +78,28 @@ public final class PotionBrewingHelper {
             chosenSlot = slot;
             chosenResult = result;
         }
-        return chosenResult == null ? null : new Selection(chosenSlot, chosenResult);
+        if (chosenResult == null) {
+            return null;
+        }
+        // 金胡萝卜等材料要等基底制好才能参与反应，不能只检查当前液体匹配的配方。
+        if (chosenResult.is(Potions.WEAKNESS)) {
+            var reagents = level.getServer().getRecipeManager().propertySet(RecipePropertySet.BREWING_REAGENTS);
+            for (int slot = 0; slot < input.size(); slot++) {
+                var item = input.getResource(slot);
+                if (!item.is(Items.FERMENTED_SPIDER_EYE) && reagents.test(item)) {
+                    return null;
+                }
+            }
+        }
+        return new Selection(chosenSlot, chosenResult);
     }
 
     private static int brewTier(ItemStack ingredient, Holder<Potion> result) {
         if (result.is(Potions.MUNDANE) || result.is(Potions.THICK)) {
             return -1;
+        }
+        if (result.is(Potions.WEAKNESS)) {
+            return 3;
         }
         if (ingredient.is(Items.NETHER_WART)) {
             return 0;

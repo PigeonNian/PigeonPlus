@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -53,7 +54,8 @@ public class LargeCauldronBrewingEventListener {
         LargeCauldronInputHandler input = main.getInputHandler();
         if (BrewingBlender.hasBulkBrewingBlenderArrayBelow(
             level, main.getBlockPos(), level.getBlockState(main.getBlockPos()))) {
-            if (brewAny(level, main, fluids, input)) {
+            if (brewAny(level, fluids, input)) {
+                level.playSound(null, main.getBlockPos(), SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1, 1);
                 // 热量来自燃烧加热器时扣一份燃烧时间；电加热不烧燃料。
                 BrewingBlender.consumeBulkBrewingFuel(
                     level, main.getBlockPos(), level.getBlockState(main.getBlockPos()));
@@ -69,10 +71,11 @@ public class LargeCauldronBrewingEventListener {
 
     private static boolean brewAny(
         ServerLevel level,
-        LargeCauldronBlockEntity main,
         LargeCauldronFluidHandler fluids,
         LargeCauldronInputHandler input
     ) {
+        FluidStack weaknessBase = FluidStack.EMPTY;
+        PotionBrewingHelper.Selection weakness = null;
         for (FluidStack stored : fluids.copyFluids()) {
             if (stored.isEmpty()) {
                 continue;
@@ -85,12 +88,21 @@ public class LargeCauldronBrewingEventListener {
             if (selection == null) {
                 continue;
             }
+            // 排在前面的水层不能抢走后续液层转化所需的发酵蜘蛛眼。
+            if (selection.result().is(Potions.WEAKNESS)) {
+                if (weakness == null) {
+                    weaknessBase = stored;
+                    weakness = selection;
+                }
+                continue;
+            }
             if (PotionBrewingHelper.brew(fluids, input, stored, selection, Math.min(stored.getAmount(), BREW_AMOUNT))) {
-                level.playSound(null, main.getBlockPos(), SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 1, 1);
                 return true;
             }
         }
-        return false;
+        return weakness != null && PotionBrewingHelper.brew(
+            fluids, input, weaknessBase, weakness, Math.min(weaknessBase.getAmount(), BREW_AMOUNT)
+        );
     }
 
     private static boolean isDuplicate(Level level, BlockPos pos) {
