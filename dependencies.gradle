@@ -1,9 +1,13 @@
 dependencies {
     // Anvil Lib
     implementation(libs.anvillib)
+    interfaceInjectionData(libs.anvillibRecipe)
+    interfaceInjectionData(libs.anvillibMoveableEntityBlock)
+    implementation(libs.ageratum)
 
     // AnvilCraft
     implementation(libs.anvilcraft) { transitive = false }
+    interfaceInjectionData(libs.anvilcraft) { transitive = false }
 
     // Iris 由玩家自行安装，仅用其公开接口判断光影和阴影阶段。
     compileOnly('maven.modrinth:iris:1.8.1+1.21.1-neoforge@jar')
