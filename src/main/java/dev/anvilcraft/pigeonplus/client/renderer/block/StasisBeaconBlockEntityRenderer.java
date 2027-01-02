@@ -86,9 +86,11 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
         int beamTopY = blockEntity.getBeamHeight();
         int posY = blockEntity.getBlockPos().getY();
         if (beamTopY > posY + 1) {
-            VertexConsumer beamConsumer = bufferSource.getBuffer(ModRenderTypes.CORRUPTED_BEACON_BEAM);
-            float beamHeight = (float) (beamTopY - posY) - BEAM_BASE_Y;
-            renderBeam(beamConsumer, poseStack.last(), 0.5f, BEAM_BASE_Y, 0.5f, beamHeight);
+            float apexY = beamTopY - posY;
+            emitBeamPyramid(bufferSource.getBuffer(ModRenderTypes.CORRUPTED_BEACON_BEAM_CORE), poseStack.last(),
+                0.5f, BEAM_BASE_Y, 0.5f, BEAM_INNER_HALF, apexY, 1f, 1f);
+            renderBeamGlow(bufferSource.getBuffer(ModRenderTypes.CORRUPTED_BEACON_BEAM), poseStack.last(),
+                0.5f, BEAM_BASE_Y, 0.5f, apexY);
         }
 
         if (level instanceof ClientLevel clientLevel && blockEntity.getFrozenEntityClientId() >= 0) {
@@ -106,7 +108,8 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
     }
 
     public static boolean hasStasisEffect(Entity entity) {
-        return ACTIVE_STASIS_EFFECT_ENTITY_IDS.contains(entity.getId()) && StasisTimeFreezeManager.isFrozen(entity);
+        return entity.isAddedToLevel() && ACTIVE_STASIS_EFFECT_ENTITY_IDS.contains(entity.getId())
+            && StasisTimeFreezeManager.isFrozen(entity);
     }
 
     public static void publishStasisEffectEntities() {
@@ -224,15 +227,14 @@ public class StasisBeaconBlockEntityRenderer implements BlockEntityRenderer<Stas
         }
     }
 
-    private static void renderBeam(
+    private static void renderBeamGlow(
         VertexConsumer vertexConsumer,
         PoseStack.Pose pose,
         float centerX,
         float baseY,
         float centerZ,
-        float length
+        float apexY
     ) {
-        float apexY = baseY + length;
         for (int layer = BEAM_GLOW_LAYERS; layer >= 1; layer--) {
             float half = BEAM_INNER_HALF + BEAM_GLOW_HALF_STEP * layer;
             float falloff = 1.0f / (layer + 1);

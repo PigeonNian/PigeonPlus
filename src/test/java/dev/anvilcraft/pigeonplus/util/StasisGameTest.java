@@ -6,12 +6,14 @@ import dev.anvilcraft.pigeonplus.block.entity.StasisBeaconBlockEntity;
 import dev.anvilcraft.pigeonplus.init.AddonBlocks;
 import dev.dubhe.anvilcraft.init.block.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -44,8 +46,7 @@ public final class StasisGameTest {
         });
     }
 
-    @GameTest(template = "stasis")
-    public static void redstone(GameTestHelper helper) {
+    private static BlockPos placePoweredBeacon(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
         var base = ModBlocks.FROST_METAL_BLOCK.get().defaultBlockState();
@@ -54,6 +55,59 @@ public final class StasisGameTest {
         }
         level.setBlockAndUpdate(pos.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
         level.setBlockAndUpdate(pos, AddonBlocks.STASIS_BEACON.get().defaultBlockState());
+        return pos;
+    }
+
+    @GameTest(template = "stasis", timeoutTicks = 120)
+    public static void comparator(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = placePoweredBeacon(helper);
+        BlockPos comparator = pos.west();
+        var state = Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.EAST);
+        level.setBlockAndUpdate(comparator, state);
+        var mob = helper.spawn(EntityType.VILLAGER, 2.5f, 4, 2.5f);
+        mob.setNoAi(true);
+        mob.setNoGravity(true);
+
+        // 在两次底座检查之间完成整个开关周期，并留出比较器自身的更新延迟。
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(level.getGameTime() % 80 == 1, "等待底座检查结束"))
+            .thenExecute(() -> level.removeBlock(pos.east(), false))
+            .thenExecuteAfter(1, () -> {
+                helper.assertTrue(StasisTimeFreezeManager.isFrozenBy(mob, pos), "断电首刻应重新冻结实体");
+                checkSignal(helper, comparator, 0, "目标静止");
+                StasisTimeFreezeManager.captureMomentum(mob, new Vec3(0, -32, 0));
+            })
+            .thenExecuteAfter(4, () -> {
+                checkSignal(helper, comparator, 9, "累计速度达到 32");
+                StasisTimeFreezeManager.captureMomentum(mob, new Vec3(0, -96, 0));
+            })
+            .thenExecuteAfter(4, () -> {
+                checkSignal(helper, comparator, 13, "累计速度达到 128");
+                StasisTimeFreezeManager.captureMomentum(mob, new Vec3(0, -128, 0));
+            })
+            .thenExecuteAfter(4, () -> {
+                checkSignal(helper, comparator, 15, "累计速度达到 256");
+                level.setBlockAndUpdate(pos.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            })
+            .thenExecuteAfter(1, () -> {
+                helper.assertTrue(!StasisTimeFreezeManager.isFrozen(mob), "通电首刻应释放实体");
+                helper.assertTrue(level.getBlockState(pos).getAnalogOutputSignal(level, pos) == 0, "释放时应立即清空信标输出");
+                mob.discard();
+            })
+            .thenExecuteAfter(3, () -> checkSignal(helper, comparator, 0, "信标通电"))
+            .thenSucceed();
+    }
+
+    private static void checkSignal(GameTestHelper helper, BlockPos comparator, int expected, String condition) {
+        int actual = helper.getLevel().getSignal(comparator, Direction.EAST);
+        helper.assertTrue(actual == expected, condition + "时比较器应输出 " + expected + "，实际输出 " + actual);
+    }
+
+    @GameTest(template = "stasis")
+    public static void redstone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = placePoweredBeacon(helper);
         if (!(level.getBlockEntity(pos) instanceof StasisBeaconBlockEntity beacon)) {
             helper.fail("静滞信标缺失");
             return;
@@ -77,7 +131,7 @@ public final class StasisGameTest {
         helper.assertTrue(!StasisTimeFreezeManager.isFrozen(mob), "底座残缺时不能重新锁定");
         level.setBlockAndUpdate(pos.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
         tick.run();
-        level.setBlockAndUpdate(pos.below(), base);
+        level.setBlockAndUpdate(pos.below(), ModBlocks.FROST_METAL_BLOCK.get().defaultBlockState());
         level.setBlockAndUpdate(pos.above(), Blocks.STONE.defaultBlockState());
         level.removeBlock(pos.east(), false);
         tick.run();

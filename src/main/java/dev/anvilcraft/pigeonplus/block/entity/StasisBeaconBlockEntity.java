@@ -181,7 +181,7 @@ public class StasisBeaconBlockEntity extends BlockEntity {
                 if (this.frozenAccumulatedDamage != info.damage() || this.frozenAccumulatedSpeed != info.speed()) {
                     this.frozenAccumulatedDamage = info.damage();
                     this.frozenAccumulatedSpeed = info.speed();
-                    this.level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
+                    level.updateNeighbourForOutputSignal(this.worldPosition, this.getBlockState().getBlock());
                     this.syncToClient();
                 }
             }
