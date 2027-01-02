@@ -6,6 +6,7 @@ import dev.anvilcraft.pigeonplus.util.PotionContainerGeometry;
 import dev.dubhe.anvilcraft.api.event.FishTankEvent;
 import dev.dubhe.anvilcraft.api.event.LargeCauldronEvent;
 import dev.dubhe.anvilcraft.api.fluid.LargeCauldronFluidHandler;
+import dev.dubhe.anvilcraft.block.LargeCauldronBlock;
 import dev.dubhe.anvilcraft.block.entity.LargeCauldronBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -48,7 +49,13 @@ public class PotionSoakEffectListener {
         if (level.isClientSide()) {
             return;
         }
-        LargeCauldronBlockEntity main = mainCauldron(level, event.getPos(), event.getState());
+        // 玻璃窗向内凹，贴在窗外也会触发方块事件，只有碰到内腔才检查液面。
+        BlockState state = event.getState();
+        if (!(state.getBlock() instanceof LargeCauldronBlock block)
+            || !block.getCauldronInnerArea(event.getPos(), state).intersects(event.getEntity().getBoundingBox())) {
+            return;
+        }
+        LargeCauldronBlockEntity main = mainCauldron(level, event.getPos(), state);
         if (main == null) {
             return;
         }
