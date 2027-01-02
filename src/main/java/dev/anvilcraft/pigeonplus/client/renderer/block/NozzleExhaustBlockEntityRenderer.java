@@ -88,11 +88,8 @@ public class NozzleExhaustBlockEntityRenderer
             return;
         }
         state.jet = new NozzleExhaustRenderer.Jet(level.getGameTime() + partialTick, pos, outletPos, facing,
-            switch (blockEntity.getActivePropellant()) {
-                case METHANE -> NozzleExhaustRenderer.Propellant.METHANE;
-                case HYDROGEN -> NozzleExhaustRenderer.Propellant.HYDROGEN;
-                default -> NozzleExhaustRenderer.Propellant.KEROSENE;
-            }, flame.ignition(), flame.shutdown(), length, occlusion.mask(), occlusion.xShift(), occlusion.zShift());
+            blockEntity.getActivePropellant(), flame.ignition(), flame.shutdown(), length, occlusion.mask(),
+            occlusion.xShift(), occlusion.zShift());
     }
 
     @Override
@@ -124,7 +121,7 @@ public class NozzleExhaustBlockEntityRenderer
         return bounds(blockEntity.getBlockPos(), facing, NozzleExhaustRenderer.RENDER_LENGTH, NozzleExhaustRenderer.IGNITION_RADIUS);
     }
 
-    private static boolean visible(AABB box) {
+    public static boolean visible(AABB box) {
         var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         var fog = camera.fogData;
         return camera.cullFrustum.isVisible(box) && withinFogRange(box, camera.pos, fog.renderDistanceEnd, fog.environmentalEnd);

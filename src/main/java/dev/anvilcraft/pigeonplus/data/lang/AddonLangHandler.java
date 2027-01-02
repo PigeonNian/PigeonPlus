@@ -240,6 +240,23 @@ public class AddonLangHandler {
             "message.anvilcraft_pigeon_plus.large_fireworks_rocket.pearl_full",
             "This large firework already holds the maximum %s ender pearls"
         );
+        provider.add("message.anvilcraft_pigeon_plus.rocket.countdown", "Liquid rocket launch in %s seconds");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.launch", "Liquid rocket launched");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.ready", "Rocket ready: %s tanks, target %s blocks, flight %s ticks");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.height", "Rocket target height: %s blocks");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.invalid", "Rocket structure is incomplete");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.need_nozzle", "Need a downward-facing nozzle at the bottom");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.need_cauldron", "Need a large cauldron above the nozzle");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.need_tank", "Need at least one complete rocket tank");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.need_controller", "Need a rocket controller at the top");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.need_legs", "Need four landing legs");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.need_propellant", "Tanks must contain a valid fuel and oxidizer pair");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.weak_thrust", "The installed nozzle cannot lift this rocket");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.not_enough_fuel", "There is not enough propellant for the round trip");
+        provider.add("message.anvilcraft_pigeon_plus.rocket.spawn_failed", "Rocket launch failed; the structure was kept");
+        provider.add("message.anvilcraft_pigeon_plus.rocket_tank.contents", "%1$s: %2$s / %3$s mB");
+        provider.add("message.anvilcraft_pigeon_plus.rocket_tank.empty", "Empty rocket tank, capacity %s mB");
+        provider.add("message.anvilcraft_pigeon_plus.rocket_tank.rejected", "A rocket tank accepts one fluid only");
         provider.add("gui.anvilcraft_pigeon_plus.category.gas_liquefaction", "Gas Liquefaction");
         provider.add("gui.anvilcraft_pigeon_plus.gas_liquefaction.fill_then", "After Full");
         provider.add("gui.anvilcraft_pigeon_plus.gas_liquefaction.keep_pumping", "Keep Pumping");

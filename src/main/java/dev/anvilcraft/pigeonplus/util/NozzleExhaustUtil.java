@@ -54,6 +54,10 @@ public final class NozzleExhaustUtil {
         }
     }
 
+    public static float rocketLength(float power) {
+        return JET_RENDER_LENGTH * (0.35f + 0.65f * power);
+    }
+
     public static boolean hasAnyPropellant(LargeCauldronBlockEntity cauldron) {
         return findRecipe(cauldron) != null;
     }

@@ -49,11 +49,20 @@ public class ModBlockEntities {
         BLOCK_ENTITIES.register("large_fireworks_rocket", () ->
             new BlockEntityType<>(LargeFireworksRocketBlockEntity::new, AddonBlocks.LARGE_FIREWORKS_ROCKET.get()));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RocketLaunchPadBlockEntity>> ROCKET_LAUNCH_PAD =
+        BLOCK_ENTITIES.register("rocket_launch_pad", () ->
+            new BlockEntityType<>(RocketLaunchPadBlockEntity::new, AddonBlocks.ROCKET_LAUNCH_PAD.get()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RocketTankBlockEntity>> ROCKET_TANK =
+        BLOCK_ENTITIES.register("rocket_tank", () ->
+            new BlockEntityType<>(RocketTankBlockEntity::new, AddonBlocks.ROCKET_TANK.get()));
+
     public static void register(IEventBus bus) {
         BLOCK_ENTITIES.register(bus);
     }
 
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.Fluid.BLOCK, ROCKET_TANK.get(), RocketTankBlockEntity::getFluidHandler);
         event.registerBlockEntity(
             Capabilities.Fluid.BLOCK,
             BLENDER.get(),

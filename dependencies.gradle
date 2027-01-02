@@ -1,6 +1,8 @@
 dependencies {
     // Anvil Lib
     implementation(libs.anvillib)
+    interfaceInjectionData(libs.anvillibRecipe)
+    interfaceInjectionData(libs.anvillibMoveableEntityBlock)
     implementation(libs.ageratum)
 
     // AnvilCraft
